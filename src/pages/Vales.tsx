@@ -3,8 +3,6 @@ import { Link, useSearchParams } from 'react-router-dom'
 import {
   AlertTriangle,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   FileDown,
   History,
   Lock,
@@ -41,11 +39,11 @@ import {
   nomeMes,
   paraCentavos,
   rotuloMes,
-  somarMeses,
   totalDosGrupos,
   type GrupoFuncionario,
 } from '../lib/vales'
 import type { HistoricoVale, MesValesFechado, Vale } from '../types/fechamento'
+import { SeletorMes } from '../components/ui'
 
 function formatarDia(iso: string): string {
   const [, mes, dia] = iso.split('-')
@@ -76,11 +74,11 @@ interface DadosMes {
 
 const caixa = 'rounded-2xl bg-white dark:bg-gray-900 shadow-sm'
 const botaoEscuro =
-  'rounded-xl bg-gray-900 dark:bg-gray-700 px-3.5 py-2 text-sm font-semibold text-white disabled:opacity-40'
+  'rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 px-3.5 py-2 text-sm font-semibold text-white disabled:opacity-40'
 const botaoClaro =
   'rounded-xl bg-gray-100 dark:bg-gray-800 px-3.5 py-2 text-sm font-semibold text-gray-700 dark:text-gray-300 disabled:opacity-40'
 const campoTexto =
-  'w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-transparent px-3 py-2 text-sm outline-none focus:border-gray-400'
+  'w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-transparent px-3 py-2 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500'
 
 export default function Vales() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -304,7 +302,7 @@ export default function Vales() {
     <div className="max-w-2xl mx-auto p-4 space-y-3 pb-24">
       <AbasPessoal mes={mes} />
       <header className="flex items-center justify-between">
-        <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100">Vales</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">Vales</h1>
         {fechado ? (
           <span className="flex items-center gap-1.5 rounded-xl bg-gray-100 dark:bg-gray-800 px-3.5 py-2 text-sm font-medium text-gray-400">
             <Lock size={14} /> Mês fechado
@@ -317,39 +315,10 @@ export default function Vales() {
       </header>
 
       {/* Mês */}
-      <section className={`${caixa} p-3 flex items-center gap-2`}>
-        <button
-          type="button"
-          onClick={() => trocarMes(somarMeses(mes, -1))}
-          className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
-          aria-label="Mês anterior"
-        >
-          <ChevronLeft size={18} />
-        </button>
-        <label className="flex-1 flex flex-col items-center">
-          <span className="sr-only">Mês</span>
-          <input
-            type="month"
-            className="w-full max-w-[12rem] text-center rounded-lg border border-gray-200 dark:border-gray-700 bg-transparent px-3 py-2 text-sm outline-none focus:border-gray-400"
-            value={mes}
-            onChange={(e) => trocarMes(e.target.value)}
-          />
-          <span className="text-xs text-gray-400 dark:text-gray-500 mt-1">
-            {nomeMes(mes).charAt(0).toUpperCase() + nomeMes(mes).slice(1)}
-          </span>
-        </label>
-        <button
-          type="button"
-          onClick={() => trocarMes(somarMeses(mes, 1))}
-          className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
-          aria-label="Próximo mês"
-        >
-          <ChevronRight size={18} />
-        </button>
-      </section>
+      <SeletorMes mes={mes} nome={nomeMes(mes)} onTrocar={trocarMes} className={`${caixa}`} />
 
       {erro && (
-        <div className="rounded-xl bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-700 dark:text-red-400 space-y-2">
+        <div className="rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/70 px-4 py-3 text-sm text-red-800 dark:text-red-300 space-y-2">
           <p>{erro}</p>
           <button type="button" onClick={() => carregar(mes)} className="font-semibold underline">
             Tentar de novo
@@ -357,7 +326,7 @@ export default function Vales() {
         </div>
       )}
       {aviso && (
-        <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-sm text-amber-800 dark:text-amber-300 flex justify-between gap-2">
+        <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/70 px-4 py-3 text-sm text-amber-800 dark:text-amber-300 flex justify-between gap-2">
           <span>{aviso}</span>
           <button type="button" onClick={() => setAviso(null)} className="shrink-0 font-semibold" aria-label="Fechar aviso">
             ✕
@@ -369,13 +338,13 @@ export default function Vales() {
       {dadosDoMes && (
         <>
           {/* Total do mês */}
-          <div className="rounded-2xl bg-gray-900 dark:bg-gray-800 text-white p-4 space-y-3">
+          <div className="cartao-destaque p-4 space-y-3">
             <div className="flex items-end justify-between gap-3">
               <div>
-                <p className="text-xs text-gray-400">Total a descontar em {rotuloMes(mes)}</p>
+                <p className="text-xs text-white/70">Total a descontar em {rotuloMes(mes)}</p>
                 <p className="text-2xl font-bold tabular-nums">{formatarMoeda(totalGeral)}</p>
               </div>
-              <p className="text-xs text-gray-400 text-right">
+              <p className="text-xs text-white/70 text-right">
                 {quantidadeAtivos} vale(s) · {grupos.length} funcionário(s)
                 {carregando && <span className="block">atualizando...</span>}
               </p>
@@ -416,7 +385,7 @@ export default function Vales() {
             {fechamento ? (
               <>
                 <div className="flex items-start gap-2">
-                  <Lock size={16} className="mt-0.5 text-green-600 dark:text-green-400 shrink-0" />
+                  <Lock size={16} className="mt-0.5 text-green-700 dark:text-green-400 shrink-0" />
                   <div className="text-sm">
                     <p className="font-semibold text-gray-900 dark:text-gray-100">
                       Mês fechado em {formatarDataHora(fechamento.fechadoEm)}
@@ -431,7 +400,7 @@ export default function Vales() {
                   </div>
                 </div>
                 {divergencias.length > 0 && (
-                  <div className="rounded-lg bg-red-50 dark:bg-red-950/40 p-3 text-xs text-red-700 dark:text-red-400 space-y-1">
+                  <div className="rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/70 p-3 text-xs text-red-800 dark:text-red-300 space-y-1">
                     <p className="font-semibold flex items-center gap-1">
                       <AlertTriangle size={14} /> Os valores de hoje não batem com o fechamento:
                     </p>
@@ -600,7 +569,7 @@ export default function Vales() {
                             )}
                           </div>
                           {excluindo?.id === v.id && (
-                            <div className="mt-2 rounded-lg bg-red-50 dark:bg-red-950/30 p-3 space-y-2">
+                            <div className="mt-2 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/70 p-3 space-y-2">
                               <p className="text-xs text-red-700 dark:text-red-400">
                                 Excluir o vale de {formatarMoeda(v.valor)} de {g.funcionario} ({formatarDia(v.data)})? Ele
                                 sai do total, mas fica guardado e pode ser restaurado.

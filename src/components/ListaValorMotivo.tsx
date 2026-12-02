@@ -44,8 +44,8 @@ export default function ListaValorMotivo({
                 placeholder={placeholderMotivo}
                 aria-label={`Motivo ${nomeLinha(i)}`}
                 aria-invalid={semMotivo}
-                className={`flex-1 min-w-0 rounded-lg border bg-transparent px-2.5 py-1.5 text-sm outline-none focus:border-gray-500 ${
-                  semMotivo ? 'border-red-400 dark:border-red-700' : 'border-gray-200 dark:border-gray-700'
+                className={`flex-1 min-w-0 rounded-lg border bg-transparent px-2.5 py-1.5 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500 ${
+                  semMotivo ? 'border-red-400 dark:border-red-700' : 'border-gray-300 dark:border-gray-600'
                 }`}
                 value={s.motivo}
                 onChange={(e) => atualizar(i, 'motivo', e.target.value)}

@@ -112,7 +112,7 @@ function fech(data, caixa, dif = 0) {
   ok(t.includes('R$ 8.400,00'), 'vendas da semana: R$ 8.400,00')
   ok(t.includes('Vendas 8% maiores que os mesmos 2 dia(s) da semana passada'), 'compara com os mesmos dias da semana passada')
   ok((await page.locator('figure svg path').count()) >= 4, 'gráficos: vendas por dia e sobra/falta')
-  ok(await page.getByRole('link', { name: 'Resumos' }).evaluate((a) => a.className.includes('text-gray-900')), 'menu "Resumos" marcado')
+  ok(await page.getByRole('link', { name: 'Resumos' }).evaluate((a) => a.getAttribute('aria-current') === 'page'), 'menu "Resumos" marcado')
   await shot('34-semanal')
   const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'PDF', exact: true }).click()])
   await d.saveAs(`${SHOTS}/semanal.pdf`)

@@ -1,20 +1,119 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
-:root {
-  color-scheme: light;
+/*
+ * Cores do sistema.
+ *
+ * Modo claro: mais suave para os olhos (fundo cinza-claro e cartões
+ * off-white, em vez de branco puro) e textos mais escuros para dar
+ * contraste — o cinza "de ajuda" passa a ser legível.
+ * Modo escuro: mais neutro e com textos de apoio mais claros.
+ *
+ * Os tons de cinza do Tailwind são trocados aqui, então toda tela usa
+ * as cores novas sem precisar mexer classe por classe.
+ * Laranja "marca" (do logo) para destaques: botões principais, aba ativa.
+ */
+@theme {
+  --color-white: #f6f7f9;
+
+  --color-gray-50: #eceef2;
+  --color-gray-100: #e1e5ea;
+  --color-gray-200: #cfd5dd;
+  --color-gray-300: #b3bbc6;
+  --color-gray-400: #677080;
+  --color-gray-500: #4f5767;
+  --color-gray-600: #414856;
+  --color-gray-700: #323844;
+  --color-gray-800: #21252d;
+  --color-gray-900: #15181e;
+  --color-gray-950: #0c0e12;
+
+  --color-marca-50: #fef3ee;
+  --color-marca-100: #fde3d6;
+  --color-marca-200: #f9c4aa;
+  --color-marca-300: #f4a07c;
+  --color-marca-400: #f08a5d;
+  --color-marca-500: #eb6834;
+  --color-marca-600: #d4521d;
+  --color-marca-700: #b8441a;
+  --color-marca-800: #943818;
+  --color-marca-900: #6f2b14;
+  --color-marca-950: #3d160a;
+
+  /* Cartões com contorno leve + sombra curta (separam bem do fundo). */
+  --shadow-sm: 0 0 0 1px rgb(21 24 30 / 0.07), 0 1px 2px 0 rgb(21 24 30 / 0.06);
 }
+
 .dark {
   color-scheme: dark;
+  --color-white: #ffffff;
+
+  --color-gray-50: #f8f9fa;
+  --color-gray-100: #eef0f3;
+  --color-gray-200: #dfe3e8;
+  --color-gray-300: #c3c9d2;
+  --color-gray-400: #a4acb9;
+  --color-gray-500: #858e9c;
+  --color-gray-600: #5d6573;
+  --color-gray-700: #39404b;
+  --color-gray-800: #262b33;
+  --color-gray-900: #181b21;
+  --color-gray-950: #0e1014;
+}
+
+:root {
+  color-scheme: light;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  background-color: #f4f5f7;
-  color: #111827;
+  background-color: #e3e6eb;
+  color: var(--color-gray-900);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 .dark body {
-  background-color: #0a0a0b;
-  color: #f3f4f6;
+  background-color: #0e1014;
+  color: var(--color-gray-100);
+}
+
+::selection {
+  background-color: var(--color-marca-200);
+  color: var(--color-gray-900);
+}
+
+/* Foco do teclado bem visível (laranja da marca). */
+:focus-visible {
+  outline: 2px solid var(--color-marca-500);
+  outline-offset: 2px;
+}
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+}
+
+/* Números alinhados em valores de dinheiro. */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Peças repetidas em várias telas. */
+@utility cartao {
+  @apply rounded-2xl bg-white shadow-sm dark:bg-gray-900;
+}
+/* Cartão escuro de destaque (totais do mês, da semana, dos vales). */
+@utility cartao-destaque {
+  @apply rounded-2xl bg-gray-900 text-white shadow-sm ring-1 ring-black/5 dark:bg-gray-800 dark:ring-white/5;
+}
+@utility botao-primario {
+  @apply rounded-xl bg-marca-700 font-semibold text-white shadow-sm transition-colors hover:bg-marca-800 active:bg-marca-800 disabled:opacity-50 dark:bg-marca-700 dark:hover:bg-marca-600;
+}
+@utility botao-secundario {
+  @apply rounded-xl bg-gray-100 font-semibold text-gray-800 transition-colors hover:bg-gray-200 disabled:opacity-50 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700;
+}
+@utility titulo-bloco {
+  @apply text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400;
 }
 
 @media print {

@@ -63,7 +63,7 @@ export default function CampoMoeda({
           {label}
         </label>
       )}
-      <div className="flex items-stretch rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 focus-within:border-gray-500 dark:focus-within:border-gray-400 focus-within:ring-2 focus-within:ring-gray-200 dark:focus-within:ring-gray-800 transition">
+      <div className="flex items-stretch rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 focus-within:border-marca-500 dark:focus-within:border-marca-500 focus-within:ring-2 focus-within:ring-marca-500/20 transition">
         <span className="pl-2.5 flex items-center text-gray-400 dark:text-gray-500 text-sm select-none">R$</span>
         <input
           id={id}
@@ -98,7 +98,7 @@ export default function CampoMoeda({
             aria-pressed={somando}
             className={`px-2.5 flex items-center border-l rounded-r-lg ${
               somando
-                ? 'bg-gray-900 dark:bg-gray-700 text-white border-gray-900 dark:border-gray-700'
+                ? 'bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 text-white border-marca-700 dark:border-marca-700'
                 : 'border-gray-200 dark:border-gray-700 text-gray-400 dark:text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
             }`}
           >
@@ -115,7 +115,7 @@ export default function CampoMoeda({
             inputMode="decimal"
             placeholder="Valor do comprovante"
             aria-label="Valor do comprovante a somar"
-            className="flex-1 min-w-0 rounded-lg border border-gray-200 dark:border-gray-700 bg-transparent px-2 py-1.5 text-xs outline-none focus:border-gray-400"
+            className="flex-1 min-w-0 rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent px-2 py-1.5 text-xs outline-none focus:border-marca-500 dark:focus:border-marca-500"
             value={somaRapida}
             onChange={(e) => setSomaRapida(sanitizarDigitacao(e.target.value))}
             onKeyDown={(e) => {
@@ -132,7 +132,7 @@ export default function CampoMoeda({
           <button
             type="button"
             onClick={adicionar}
-            className="shrink-0 rounded-lg bg-gray-900 dark:bg-gray-700 px-3 text-xs font-medium text-white"
+            className="shrink-0 rounded-lg bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 px-3 text-xs font-medium text-white"
           >
             Somar
           </button>

@@ -182,13 +182,13 @@ export default function Historico() {
   const mediaPeriodo = comVenda.length ? Math.round((somarValores(comVenda.map((d) => d.vendas ?? 0)) / comVenda.length) * 100) / 100 : 0
 
   const campoData =
-    'rounded-lg border border-gray-200 dark:border-gray-700 bg-transparent px-3 py-2 text-sm outline-none focus:border-gray-500'
+    'rounded-lg border border-gray-200 dark:border-gray-700 bg-transparent px-3 py-2 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500'
 
   return (
     <div className="max-w-2xl mx-auto p-4 space-y-3 pb-24">
       <header>
-        <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100">Histórico</h1>
-        <p className="text-xs text-gray-400 dark:text-gray-500">Fechamentos e relatórios por dia.</p>
+        <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">Histórico</h1>
+        <p className="text-sm text-gray-500 dark:text-gray-400">Fechamentos e relatórios por dia.</p>
       </header>
 
       <section className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-3">
@@ -202,7 +202,7 @@ export default function Historico() {
                 onClick={() => mudarPeriodo(a.inicio, a.fim)}
                 aria-pressed={ativo}
                 className={`rounded-full px-3 py-1.5 text-xs font-medium ${
-                  ativo ? 'bg-gray-900 dark:bg-gray-700 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
+                  ativo ? 'bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
                 }`}
               >
                 {a.rotulo}
@@ -220,7 +220,7 @@ export default function Historico() {
             <input type="date" className={campoData} value={dataFim} onChange={(e) => e.target.value && mudarPeriodo(dataInicio, e.target.value)} />
           </label>
         </div>
-        <label className="flex items-center gap-2 rounded-lg border border-gray-200 dark:border-gray-700 px-3 py-2 focus-within:border-gray-500">
+        <label className="flex items-center gap-2 rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 focus-within:border-gray-500">
           <Search size={16} className="text-gray-400 shrink-0" />
           <input
             type="search"
@@ -292,18 +292,18 @@ export default function Historico() {
       {!buscaAtiva && (
         <>
         {atual && resumo && (
-          <section className="rounded-2xl bg-gray-900 dark:bg-gray-800 text-white p-4 space-y-2">
+          <section className="cartao-destaque p-4 space-y-2">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <p className="text-xs text-gray-400">Total do caixa no período</p>
+                <p className="text-xs text-white/70">Total do caixa no período</p>
                 <p className="text-lg font-bold tabular-nums">{formatarMoeda(resumo.caixa)}</p>
               </div>
               <div>
-                <p className="text-xs text-gray-400">Diferença somada</p>
+                <p className="text-xs text-white/70">Diferença somada</p>
                 <p className="text-lg font-bold tabular-nums">{formatarMoeda(resumo.diferenca)}</p>
               </div>
             </div>
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-white/70">
               {atual.fechamentos.length} fechamento(s) · {resumo.faltou} com falta · {resumo.sobrou} com sobra
             </p>
           </section>
@@ -374,7 +374,7 @@ export default function Historico() {
                   to={dia.relatorio ? `/relatorios/${dia.relatorio.id}` : `/relatorios/novo?data=${dia.data}`}
                   className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium transition ${
                     dia.relatorio
-                      ? 'bg-gray-900 dark:bg-gray-700 text-white'
+                      ? 'bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 text-white'
                       : 'border border-dashed border-gray-300 dark:border-gray-700 text-gray-500 dark:text-gray-400'
                   }`}
                 >

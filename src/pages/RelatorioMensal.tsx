@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, FileDown, FileText, Share2 } from 'lucide-react'
+import { FileDown, FileText, Share2 } from 'lucide-react'
 import { listarFechamentos } from '../lib/fechamentoService'
 import { listarRelatorios } from '../lib/relatorioService'
 import { listarValesDoMes } from '../lib/valeService'
@@ -25,6 +25,7 @@ import PainelDiasSemFechamento from '../components/PainelDiasSemFechamento'
 import { listarDiasLojaFechada, semDiasFechados, type DiaLojaFechada } from '../lib/lojaFechadaService'
 import { retiradasDoPeriodo } from '../lib/sangrias'
 import { formasDePagamento, statusPorDiferenca } from '../lib/relatorioResumo'
+import { SeletorMes } from '../components/ui'
 
 function agruparPorDia(fechamentos: Fechamento[]): (LinhaRelatorioMensal & { fechamentoId: string })[] {
   const porDia = new Map<string, Fechamento[]>()
@@ -43,7 +44,7 @@ function agruparPorDia(fechamentos: Fechamento[]): (LinhaRelatorioMensal & { fec
 }
 
 function corDiferenca(v: number): string {
-  if (Math.abs(v) < 0.005) return 'text-green-600 dark:text-green-400'
+  if (Math.abs(v) < 0.005) return 'text-green-700 dark:text-green-400'
   return v > 0 ? 'text-blue-600 dark:text-blue-400' : 'text-red-600 dark:text-red-400'
 }
 
@@ -62,7 +63,7 @@ function SeloVariacao({ v, menorEhMelhor }: { v: Variacao; menorEhMelhor?: boole
   if (v.sentido === 'igual') return <span className="text-[11px] text-gray-500">= igual</span>
   const bom = menorEhMelhor ? v.sentido === 'caiu' : v.sentido === 'subiu'
   return (
-    <span className={`text-[11px] font-semibold ${bom ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+    <span className={`text-[11px] font-semibold ${bom ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
       {v.sentido === 'subiu' ? '▲' : '▼'} {v.texto}
     </span>
   )
@@ -222,7 +223,7 @@ export default function RelatorioMensal() {
     <div className="max-w-2xl mx-auto p-4 space-y-3 pb-24">
       <AbasResumo />
       <header className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100">Relatório mensal</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">Relatório mensal</h1>
         <div className="flex gap-2">
           {podeCompartilhar && (
             <button
@@ -238,41 +239,14 @@ export default function RelatorioMensal() {
             type="button"
             disabled={linhas.length === 0}
             onClick={() => exportarPdf()}
-            className="flex items-center gap-1.5 rounded-xl bg-gray-900 dark:bg-gray-700 px-3.5 py-2 text-sm font-semibold text-white disabled:opacity-40"
+            className="flex items-center gap-1.5 rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 px-3.5 py-2 text-sm font-semibold text-white disabled:opacity-40"
           >
             <FileDown size={16} /> PDF
           </button>
         </div>
       </header>
 
-      <section className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-3 flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => trocarMes(somarMeses(mes, -1))}
-          className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
-          aria-label="Mês anterior"
-        >
-          <ChevronLeft size={18} />
-        </button>
-        <label className="flex-1 flex flex-col items-center">
-          <span className="sr-only">Mês</span>
-          <input
-            type="month"
-            className="w-full max-w-[12rem] text-center rounded-lg border border-gray-200 dark:border-gray-700 bg-transparent px-3 py-2 text-sm outline-none focus:border-gray-500"
-            value={mes}
-            onChange={(e) => trocarMes(e.target.value)}
-          />
-          <span className="text-xs text-gray-400 dark:text-gray-500 mt-1">{nome.charAt(0).toUpperCase() + nome.slice(1)}</span>
-        </label>
-        <button
-          type="button"
-          onClick={() => trocarMes(somarMeses(mes, 1))}
-          className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
-          aria-label="Próximo mês"
-        >
-          <ChevronRight size={18} />
-        </button>
-      </section>
+      <SeletorMes mes={mes} nome={nome} onTrocar={trocarMes} />
 
       {erroAtual && (
         <CaixaErro
@@ -289,31 +263,31 @@ export default function RelatorioMensal() {
 
       {atual && (
         <>
-          <section className="rounded-2xl bg-gray-900 dark:bg-gray-800 text-white p-4 space-y-3">
+          <section className="cartao-destaque p-4 space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <p className="text-xs text-gray-400">Total do caixa</p>
+                <p className="text-xs text-white/70">Total do caixa</p>
                 <p className="text-xl font-bold tabular-nums">{formatarMoeda(resumo.caixa)}</p>
               </div>
               <div>
-                <p className="text-xs text-gray-400">Diferença do mês</p>
+                <p className="text-xs text-white/70">Diferença do mês</p>
                 <p className="text-xl font-bold tabular-nums">{formatarMoeda(resumo.diferenca)}</p>
               </div>
               <div>
-                <p className="text-xs text-gray-400">Total do sistema</p>
+                <p className="text-xs text-white/70">Total do sistema</p>
                 <p className="font-semibold tabular-nums">{formatarMoeda(resumo.sistema)}</p>
               </div>
               <div>
-                <p className="text-xs text-gray-400">Marmitas vendidas</p>
+                <p className="text-xs text-white/70">Marmitas vendidas</p>
                 <p className="font-semibold tabular-nums">{resumo.marmitas}</p>
               </div>
             </div>
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-white/70">
               {linhas.length} dia(s) com fechamento · {linhas.length - resumo.faltou.length - resumo.sobrou} fecharam ·{' '}
               {resumo.sobrou} sobrou · {resumo.faltou.length} faltou
             </p>
             {atual.totalVales !== null && (
-              <Link to={`/vales?mes=${mes}`} className="block text-xs text-gray-300 underline">
+              <Link to={`/vales?mes=${mes}`} className="block text-xs text-white/85 underline">
                 Vales (adiantamentos) do mês: {formatarMoeda(atual.totalVales)}
               </Link>
             )}

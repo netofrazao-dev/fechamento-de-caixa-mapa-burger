@@ -185,10 +185,10 @@ export default function NovoVale() {
   if (editando && !valeOriginal) {
     return (
       <div className="max-w-2xl mx-auto p-4 space-y-3">
-        <Link to={`/vales?mes=${mesVoltar}`} className="text-sm text-gray-500 dark:text-gray-400 hover:underline">
+        <Link to={`/vales?mes=${mesVoltar}`} className="inline-flex items-center gap-1 rounded-full bg-white dark:bg-gray-900 px-3 py-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-800">
           ← Voltar aos vales
         </Link>
-        <div className="rounded-xl bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-700 dark:text-red-400">
+        <div className="rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/70 px-4 py-3 text-sm text-red-800 dark:text-red-300">
           {erro ?? 'Vale não encontrado.'}
         </div>
       </div>
@@ -198,10 +198,10 @@ export default function NovoVale() {
   if (valeOriginal?.excluidoEm) {
     return (
       <div className="max-w-2xl mx-auto p-4 space-y-3">
-        <Link to={`/vales?mes=${mesVoltar}`} className="text-sm text-gray-500 dark:text-gray-400 hover:underline">
+        <Link to={`/vales?mes=${mesVoltar}`} className="inline-flex items-center gap-1 rounded-full bg-white dark:bg-gray-900 px-3 py-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-800">
           ← Voltar aos vales
         </Link>
-        <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
+        <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/70 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
           Este vale foi excluído ({valeOriginal.motivoExclusao}). Para editar, restaure-o primeiro na lista de vales excluídos.
         </div>
       </div>
@@ -222,22 +222,22 @@ export default function NovoVale() {
 
   return (
     <div className="max-w-2xl mx-auto p-4 space-y-3 pb-40">
-      <Link to={`/vales?mes=${mesVoltar}`} className="text-sm text-gray-500 dark:text-gray-400 hover:underline">
+      <Link to={`/vales?mes=${mesVoltar}`} className="inline-flex items-center gap-1 rounded-full bg-white dark:bg-gray-900 px-3 py-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-800">
         ← Voltar aos vales
       </Link>
       <header>
-        <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100">{editando ? 'Editar vale' : 'Novo vale'}</h1>
-        <p className="text-xs text-gray-400 dark:text-gray-500">Adiantamento de salário — será descontado na folha do mês da data.</p>
+        <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">{editando ? 'Editar vale' : 'Novo vale'}</h1>
+        <p className="text-sm text-gray-500 dark:text-gray-400">Adiantamento de salário, descontado na folha do mês.</p>
       </header>
 
       {sucesso && (
-        <div className="flex items-center gap-2 rounded-xl bg-green-50 dark:bg-green-950/40 px-4 py-3 text-sm text-green-700 dark:text-green-400">
+        <div className="flex items-center gap-2 rounded-xl bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-900/70 px-4 py-3 text-sm text-green-800 dark:text-green-300">
           <CheckCircle2 size={16} className="shrink-0" /> {sucesso}
         </div>
       )}
 
       {mesFechado && (
-        <div className="flex items-start gap-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
+        <div className="flex items-start gap-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/70 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
           <Lock size={16} className="shrink-0 mt-0.5" />
           <span>
             O mês {rotuloMes(mesFechado.mes)} já foi fechado (descontado na folha). Não dá para lançar nem alterar vales
@@ -265,7 +265,7 @@ export default function NovoVale() {
           <input
             type="date"
             required
-            className="rounded-lg border border-gray-200 dark:border-gray-700 bg-transparent px-3 py-2 text-sm outline-none focus:border-gray-400"
+            className="rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent px-3 py-2 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500"
             value={data}
             onChange={(e) => setData(e.target.value)}
           />
@@ -277,7 +277,7 @@ export default function NovoVale() {
             type="text"
             maxLength={OBSERVACAO_MAX}
             placeholder="Ex: adiantamento pra compra de remédio"
-            className="rounded-lg border border-gray-200 dark:border-gray-700 bg-transparent px-3 py-2 text-sm outline-none focus:border-gray-400"
+            className="rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent px-3 py-2 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500"
             value={observacao}
             onChange={(e) => setObservacao(e.target.value)}
           />
@@ -291,13 +291,13 @@ export default function NovoVale() {
       </section>
 
       {erroContexto && erroContexto.mes === mesDaData && (
-        <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
+        <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/70 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
           {erroContexto.mensagem}
         </div>
       )}
 
       <div ref={alertasRef} className="space-y-3 scroll-mb-40">
-        {erro && <div className="rounded-xl bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-700 dark:text-red-400">{erro}</div>}
+        {erro && <div className="rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/70 px-4 py-3 text-sm text-red-800 dark:text-red-300">{erro}</div>}
 
         {avisosVisiveis && (
           <div className="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 p-4 space-y-3">
@@ -346,7 +346,7 @@ export default function NovoVale() {
             type="button"
             disabled={salvando || bloqueado}
             onClick={() => salvar(false)}
-            className="flex-1 rounded-xl bg-gray-900 dark:bg-gray-700 py-3 text-sm font-semibold text-white disabled:opacity-50"
+            className="flex-1 rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 py-3 text-sm font-semibold text-white disabled:opacity-50"
           >
             {salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Salvar'}
           </button>

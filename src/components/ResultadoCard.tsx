@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Minus, Plus } from 'lucide-react'
+import { Minus, Plus, Scale } from 'lucide-react'
 import type { Ajuste, ResultadoCalculado } from '../types/fechamento'
 import { formatarMoeda, STATUS_COLOR, STATUS_LABEL } from '../lib/calculations'
 import CampoMoeda from './CampoMoeda'
+import { CabecalhoBloco } from './ui'
 
 interface Props {
   resultado: ResultadoCalculado
@@ -25,22 +26,11 @@ export default function ResultadoCard({
 }: Props) {
   const [mostrarObs, setMostrarObs] = useState(false)
   const obsObrigatoria = Boolean(ajuste.tipo && ajuste.valor > 0)
+  const temAjuste = obsObrigatoria
 
   return (
-    <section className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-4">
-      <div>
-        <h2 className="text-[15px] font-semibold text-gray-900 dark:text-gray-100">3. Conferência com o sistema</h2>
-        <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
-          Caixa (LC + Brendi) comparado com o Sistema (LC Sistema + Brendi + dinheiro Brendi).
-        </p>
-      </div>
-
-      <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm rounded-xl bg-gray-50 dark:bg-gray-800 p-3">
-        <Linha label="Total LC" valor={resultado.totalLC} />
-        <Linha label="Total Brendi" valor={resultado.totalBrendi} />
-        <Linha label="Total Caixa" valor={resultado.totalCaixa} destaque />
-        <Linha label="Total Sistema" valor={resultado.totalSistema} destaque />
-      </div>
+    <section className="cartao p-4 space-y-4">
+      <CabecalhoBloco icone={Scale} titulo="3. Conferência com o sistema" subtitulo="O que foi contado no caixa comparado com o que o sistema diz." />
 
       <CampoMoeda
         label="Total LC Sistema"
@@ -50,14 +40,14 @@ export default function ResultadoCard({
         helper="O total que aparece no computador do LC."
       />
 
-      <div className="flex justify-between items-center text-sm px-1">
-        <span className="text-gray-400 dark:text-gray-500">Diferença original</span>
-        <span className="font-medium tabular-nums text-gray-700 dark:text-gray-300">{formatarMoeda(resultado.diferencaOriginal)}</span>
+      <div className="grid grid-cols-2 gap-2">
+        <Comparativo titulo="Caixa" valor={resultado.totalCaixa} detalhe={`LC ${formatarMoeda(resultado.totalLC)} + Brendi ${formatarMoeda(resultado.totalBrendi)}`} />
+        <Comparativo titulo="Sistema" valor={resultado.totalSistema} detalhe="LC Sistema + Brendi + dinheiro Brendi" />
       </div>
 
       <div className="space-y-2 border-t border-gray-100 dark:border-gray-800 pt-3">
-        <span className="text-[13px] font-medium text-gray-600 dark:text-gray-300">Ajuste manual (opcional)</span>
-        <p className="text-[11px] text-gray-400 dark:text-gray-500 -mt-1">
+        <span className="text-[13px] font-semibold text-gray-700 dark:text-gray-200">Ajuste manual (opcional)</span>
+        <p className="text-[11px] text-gray-500 dark:text-gray-400 -mt-1">
           Só para corrigir algo que você sabe explicar (ex.: troco convertido em PIX). Exige observação.
         </p>
         <div className="flex gap-2">
@@ -66,7 +56,7 @@ export default function ResultadoCard({
             aria-pressed={ajuste.tipo === 'adicionar'}
             onClick={() => onAjusteChange({ ...ajuste, tipo: ajuste.tipo === 'adicionar' ? null : 'adicionar' })}
             className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-medium transition-colors ${
-              ajuste.tipo === 'adicionar' ? 'bg-green-600 text-white' : 'bg-gray-50 dark:bg-gray-800 text-gray-500 dark:text-gray-400'
+              ajuste.tipo === 'adicionar' ? 'bg-green-700 text-white shadow-sm' : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
             }`}
           >
             <Plus size={14} /> Adicionar
@@ -76,7 +66,7 @@ export default function ResultadoCard({
             aria-pressed={ajuste.tipo === 'remover'}
             onClick={() => onAjusteChange({ ...ajuste, tipo: ajuste.tipo === 'remover' ? null : 'remover' })}
             className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-medium transition-colors ${
-              ajuste.tipo === 'remover' ? 'bg-red-600 text-white' : 'bg-gray-50 dark:bg-gray-800 text-gray-500 dark:text-gray-400'
+              ajuste.tipo === 'remover' ? 'bg-red-700 text-white shadow-sm' : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
             }`}
           >
             <Minus size={14} /> Remover
@@ -101,8 +91,8 @@ export default function ResultadoCard({
             autoFocus={mostrarObs && !observacoes}
             maxLength={2000}
             aria-invalid={obsObrigatoria && !observacoes.trim()}
-            className={`rounded-lg border bg-transparent px-3 py-2 text-sm outline-none focus:border-gray-500 ${
-              obsObrigatoria && !observacoes.trim() ? 'border-red-400 dark:border-red-700' : 'border-gray-200 dark:border-gray-700'
+            className={`rounded-lg border bg-transparent px-3 py-2 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500 ${
+              obsObrigatoria && !observacoes.trim() ? 'border-red-400 dark:border-red-700' : 'border-gray-300 dark:border-gray-600'
             }`}
             rows={3}
             placeholder="Explique diferenças, ajustes ou algo fora do normal no dia."
@@ -115,32 +105,38 @@ export default function ResultadoCard({
         <button
           type="button"
           onClick={() => setMostrarObs(true)}
-          className="text-sm text-gray-400 dark:text-gray-500 hover:text-gray-700 hover:underline"
+          className="text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100 hover:underline"
         >
           + Adicionar observação
         </button>
       )}
 
-      <div className="border-t border-gray-100 dark:border-gray-800 pt-3 space-y-2">
-        <div className="flex justify-between items-center text-sm px-1">
-          <span className="text-gray-400 dark:text-gray-500">Diferença final</span>
-          <span className="font-semibold tabular-nums text-gray-900 dark:text-gray-100">{formatarMoeda(resultado.diferencaFinal)}</span>
+      <div
+        className={`rounded-2xl border-2 px-4 py-3.5 ${STATUS_COLOR[resultado.status]}`}
+        aria-live="polite"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-base font-extrabold tracking-wide">{STATUS_LABEL[resultado.status]}</span>
+          {resultado.status !== 'fechou' && (
+            <span className="text-lg font-extrabold tabular-nums">{formatarMoeda(Math.abs(resultado.diferencaFinal))}</span>
+          )}
         </div>
-        <div className={`rounded-xl border px-4 py-3 text-center font-semibold ${STATUS_COLOR[resultado.status]}`}>
-          {STATUS_LABEL[resultado.status]}
-        </div>
+        {temAjuste && (
+          <p className="text-xs font-medium opacity-90 mt-0.5">
+            Diferença antes do ajuste: {formatarMoeda(resultado.diferencaOriginal)}
+          </p>
+        )}
       </div>
     </section>
   )
 }
 
-function Linha({ label, valor, destaque }: { label: string; valor: number; destaque?: boolean }) {
+function Comparativo({ titulo, valor, detalhe }: { titulo: string; valor: number; detalhe: string }) {
   return (
-    <div className="flex flex-col">
-      <span className="text-[11px] text-gray-400 dark:text-gray-500">{label}</span>
-      <span className={destaque ? 'font-semibold text-gray-900 dark:text-gray-100' : 'text-gray-600 dark:text-gray-300'}>
-        {formatarMoeda(valor)}
-      </span>
+    <div className="rounded-xl bg-gray-50 dark:bg-gray-800/60 p-3 min-w-0">
+      <span className="block text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">{titulo}</span>
+      <span className="block text-lg font-bold tabular-nums text-gray-900 dark:text-gray-50">{formatarMoeda(valor)}</span>
+      <span className="block text-[11px] leading-snug text-gray-500 dark:text-gray-400">{detalhe}</span>
     </div>
   )
 }

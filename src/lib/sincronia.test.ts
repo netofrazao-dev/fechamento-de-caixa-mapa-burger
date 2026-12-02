@@ -179,6 +179,24 @@ describe('sincronia entre PC e celular', () => {
     expect(pc.motor.estadoAtual.pendente).toBe(true) // ainda não foi salvo no banco
   })
 
+  it('abrir a tela de um dia que já tem registro salvo não mostra "chegou do outro aparelho"', async () => {
+    const nuvem = new NuvemFalsa()
+    const banco = new BancoFalso()
+    banco.gravarDireto({ ...RELATORIO_VAZIO(DIA), sangrias: [sangria(12.5, 'pão')] })
+    const cel = aparelho('celular', nuvem, banco)
+    await cel.motor.iniciar()
+    expect(cel.tela.conteudo.sangrias).toEqual([sangria(12.5, 'pão')]) // carregou o salvo
+    expect(cel.motor.estadoAtual.chegou).toBeNull()
+
+    // depois de aberta, o que o outro aparelho manda continua avisando
+    const pc = aparelho('pc', nuvem, banco)
+    await pc.motor.iniciar()
+    pc.editar((c) => ({ sangrias: [...c.sangrias, sangria(30, 'gás')] }))
+    await pc.motor.enviarAgora()
+    await cel.motor.puxar()
+    expect(cel.motor.estadoAtual.chegou?.campos).toEqual(['Sangrias'])
+  })
+
   it('os dois mexendo ao mesmo tempo: quem manda depois junta e ninguém perde nada', async () => {
     const nuvem = new NuvemFalsa()
     const banco = new BancoFalso()

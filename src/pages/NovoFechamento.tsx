@@ -34,7 +34,7 @@ import { diaDaSemana, formatarDataBr, hojeLocal as hoje, somarDias } from '../li
 const TURNO_PADRAO: Turno = 'manha'
 
 const COR_STATUS_RODAPE = {
-  fechou: 'text-green-600 dark:text-green-400',
+  fechou: 'text-green-700 dark:text-green-400',
   sobrou: 'text-blue-600 dark:text-blue-400',
   faltou: 'text-red-600 dark:text-red-400',
 } as const
@@ -242,7 +242,7 @@ export default function NovoFechamento() {
   if (erroCarregar) {
     return (
       <div className="max-w-2xl mx-auto p-4 space-y-3">
-        <Link to="/historico" className="text-sm text-gray-500 dark:text-gray-400 hover:underline">
+        <Link to="/historico" className="inline-flex items-center gap-1 rounded-full bg-white dark:bg-gray-900 px-3 py-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-800">
           ← Voltar ao histórico
         </Link>
         <CaixaErro>{erroCarregar}</CaixaErro>
@@ -258,18 +258,17 @@ export default function NovoFechamento() {
   return (
     <div className="max-w-2xl mx-auto p-4 space-y-3 pb-44">
       {editando && (
-        <Link to={`/fechamento/${id}`} className="text-sm text-gray-500 dark:text-gray-400 hover:underline">
+        <Link to={`/fechamento/${id}`} className="inline-flex items-center gap-1 rounded-full bg-white dark:bg-gray-900 px-3 py-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-800">
           ← Cancelar edição
         </Link>
       )}
       <header>
-        <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100">
+        <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">
           {editando ? 'Editar fechamento' : jaSalvo ? `Fechamento de ${formatarDataBr(data)}` : 'Fechamento do caixa'}
         </h1>
         {!editando && (
-          <p className="text-xs text-gray-400 dark:text-gray-500">
-            Preencha de cima para baixo. O resultado aparece embaixo, na hora. Dá para preencher no PC e no celular ao mesmo
-            tempo.
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Preencha de cima para baixo — o resultado aparece embaixo, na hora.
           </p>
         )}
       </header>
@@ -284,7 +283,7 @@ export default function NovoFechamento() {
               type="date"
               required
               max={hoje()}
-              className="rounded-lg border border-gray-200 dark:border-gray-700 bg-transparent px-3 py-2 text-sm outline-none focus:border-gray-500"
+              className="rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent px-3 py-2 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500"
               value={data}
               onChange={(e) => (editando ? setData(e.target.value) : void trocarDia(e.target.value))}
             />
@@ -292,7 +291,7 @@ export default function NovoFechamento() {
           </div>
         </label>
         {!editando && jaSalvo && sinc.estado.banco && (
-          <p className="mt-3 flex gap-2 rounded-xl bg-sky-50 dark:bg-sky-950/40 px-3.5 py-2.5 text-sm text-sky-900 dark:text-sky-200">
+          <p className="mt-3 flex gap-2 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/70 px-3.5 py-2.5 text-sm text-sky-900 dark:text-sky-200">
             <Info size={16} className="shrink-0 mt-0.5" />
             <span>
               Este dia já tem fechamento salvo (antes ou no outro aparelho): você está continuando ele. O que mudar aqui é
@@ -394,7 +393,7 @@ export default function NovoFechamento() {
             type="button"
             disabled={salvando}
             onClick={() => salvar()}
-            className="w-full rounded-xl bg-gray-900 dark:bg-gray-700 py-3 text-white text-sm font-semibold disabled:opacity-50"
+            className="w-full rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 py-3 text-white text-sm font-semibold disabled:opacity-50"
           >
             {salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Salvar e gerar PDF'}
           </button>

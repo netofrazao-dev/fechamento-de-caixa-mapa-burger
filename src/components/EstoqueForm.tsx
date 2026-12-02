@@ -67,7 +67,7 @@ export default function EstoqueForm({ value, onChange }: Props) {
               inputMode="numeric"
               placeholder="0"
               aria-label={`Quantidade de ${item.produto}`}
-              className="w-14 rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-1.5 py-1.5 text-sm text-right tabular-nums outline-none focus:border-gray-500"
+              className="w-14 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-1.5 py-1.5 text-sm text-right tabular-nums outline-none focus:border-marca-500 dark:focus:border-marca-500"
               value={item.quantidade ? String(item.quantidade) : ''}
               onChange={(e) => {
                 const digitos = e.target.value.replace(/\D/g, '').slice(0, 5)

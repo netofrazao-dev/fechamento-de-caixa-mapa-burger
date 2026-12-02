@@ -1,6 +1,24 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Camera, CheckCircle2, ImagePlus, Images, Info, Loader2, Printer, X } from 'lucide-react'
+import {
+  Banknote,
+  Bike,
+  Camera,
+  CheckCircle2,
+  Coffee,
+  CupSoda,
+  Gift,
+  Image as ImageIcon,
+  ImagePlus,
+  Images,
+  Info,
+  Loader2,
+  PackageX,
+  Printer,
+  Users,
+  UtensilsCrossed,
+  X,
+} from 'lucide-react'
 import {
   adaptadorRelatorio,
   buscarIdRelatorioPorData,
@@ -370,7 +388,7 @@ export default function RelatorioForm() {
   if (erroCarregar) {
     return (
       <div className="max-w-2xl mx-auto p-4 space-y-3">
-        <Link to="/relatorios" className="text-sm text-gray-500 dark:text-gray-400 hover:underline">
+        <Link to="/relatorios" className="inline-flex items-center gap-1 rounded-full bg-white dark:bg-gray-900 px-3 py-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-800">
           ← Voltar aos relatórios
         </Link>
         <CaixaErro>{erroCarregar}</CaixaErro>
@@ -384,21 +402,20 @@ export default function RelatorioForm() {
 
   return (
     <div className="max-w-2xl mx-auto p-4 space-y-3 pb-44">
-      <Link to="/relatorios" className="text-sm text-gray-500 dark:text-gray-400 hover:underline">
+      <Link to="/relatorios" className="inline-flex items-center gap-1 rounded-full bg-white dark:bg-gray-900 px-3 py-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-800">
         ← Voltar aos relatórios
       </Link>
       <header>
-        <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100">
+        <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">
           {editando || jaSalvo ? `Relatório de ${formatarDataBr(data)}` : 'Novo relatório do dia'}
         </h1>
-        <p className="text-xs text-gray-400 dark:text-gray-500">
-          Só o que aconteceu de diferente no dia. Seções vazias não aparecem no PDF. Dá para preencher no PC e no celular ao
-          mesmo tempo.
+        <p className="text-sm text-gray-500 dark:text-gray-400">
+          Preencha só o que aconteceu. O que ficar vazio não sai no PDF.
         </p>
       </header>
 
       {recemCriado && !info && (
-        <div role="status" className="flex items-start gap-2 rounded-xl bg-green-50 dark:bg-green-950/40 px-4 py-3 text-sm text-green-700 dark:text-green-400">
+        <div role="status" className="flex items-start gap-2 rounded-xl bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-900/70 px-4 py-3 text-sm text-green-800 dark:text-green-300">
           <CheckCircle2 size={16} className="shrink-0 mt-0.5" /> Relatório salvo.{estadoNavegacao?.aviso ? ` ${estadoNavegacao.aviso}` : ''}
         </div>
       )}
@@ -413,7 +430,7 @@ export default function RelatorioForm() {
               type="date"
               required
               max={hoje()}
-              className="rounded-lg border border-gray-200 dark:border-gray-700 bg-transparent px-3 py-2 text-sm outline-none focus:border-gray-500"
+              className="rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent px-3 py-2 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500"
               value={data}
               onChange={(e) => (editando ? setData(e.target.value) : void trocarDia(e.target.value))}
             />
@@ -421,7 +438,7 @@ export default function RelatorioForm() {
           </div>
         </label>
         {!editando && jaSalvo && idRegistro && (
-          <p className="flex gap-2 rounded-xl bg-sky-50 dark:bg-sky-950/40 px-3.5 py-2.5 text-sm text-sky-900 dark:text-sky-200">
+          <p className="flex gap-2 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/70 px-3.5 py-2.5 text-sm text-sky-900 dark:text-sky-200">
             <Info size={16} className="shrink-0 mt-0.5" />
             <span>
               Este dia já tem relatório salvo (antes ou no outro aparelho): você está continuando ele. O que mudar aqui é juntado
@@ -430,7 +447,7 @@ export default function RelatorioForm() {
           </p>
         )}
         {outroId && (
-          <p role="alert" className="rounded-xl bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2.5 text-sm text-amber-900 dark:text-amber-200">
+          <p role="alert" className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/70 px-3.5 py-2.5 text-sm text-amber-900 dark:text-amber-200">
             Já existe um relatório de {formatarDataBr(data)}.{' '}
             <Link to={`/relatorios/${outroId}`} className="font-semibold underline">
               Abrir o relatório
@@ -494,13 +511,15 @@ export default function RelatorioForm() {
         </div>
       </section>
 
+      <TituloGrupo>Vendas</TituloGrupo>
       <Secao
         titulo="Marmitas vendidas"
-        resumo={`Total: ${totalMarmitas(marmitas)}`}
+        icone={UtensilsCrossed}
+        resumo={totalMarmitas(marmitas) > 0 ? `${totalMarmitas(marmitas)} marmita(s)` : 'Nenhuma contada'}
         ajuda="Toque no + de cada prato vendido. Dá para ir contando durante o dia, no PC ou no celular (os dois somam)."
       >
         {marmitasNoFechamento > 0 && (
-          <p className="rounded-lg bg-blue-50 dark:bg-blue-950/40 px-3 py-2 text-xs text-blue-900 dark:text-blue-200">
+          <p className="rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/70 px-3 py-2 text-xs text-blue-900 dark:text-blue-200">
             Neste dia as marmitas foram contadas no fechamento do caixa: {marmitasNoFechamento}. É esse número que vale enquanto
             não contar aqui.
           </p>
@@ -508,8 +527,10 @@ export default function RelatorioForm() {
         <ContadorPratos value={marmitas} onChange={setMarmitas} />
       </Secao>
 
+      <TituloGrupo>Ocorrências do dia</TituloGrupo>
       <Secao
         titulo="Estragou"
+        icone={PackageX}
         resumo={estragou.length > 0 ? `${estragou.length} item(ns)` : 'Nenhum'}
         ajuda="Comida ou produto que foi perdido. Escreva quantidade e o que era."
       >
@@ -518,6 +539,7 @@ export default function RelatorioForm() {
 
       <Secao
         titulo="Funcionários que comeram"
+        icone={Users}
         resumo={funcionariosQueComeram.length > 0 ? funcionariosQueComeram.join(', ') : 'Nenhum'}
         ajuda="Toque no nome de quem comeu na loja hoje."
       >
@@ -526,11 +548,12 @@ export default function RelatorioForm() {
 
       <Secao
         titulo="Consumo de funcionários"
-        resumo={`${consumoLojaMensal.length} lançamento(s)${consumoTravado ? ' · acerto fechado' : ''}`}
+        icone={Coffee}
+        resumo={`${consumoLojaMensal.length > 0 ? `${consumoLojaMensal.length} lançamento(s) · ${formatarMoeda(somarConsumo(consumoLojaMensal))}` : 'Nenhum'}${consumoTravado ? ' · acerto fechado' : ''}`}
         ajuda="O que o funcionário consumiu na loja. Entra no Acerto do mês e é descontado do salário."
       >
         {consumoTravado && (
-          <p className="rounded-lg bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+          <p className="rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/70 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
             O acerto deste mês já foi fechado: o consumo de funcionários está travado. Para corrigir, reabra o acerto em
             Vales → Acerto do mês.
           </p>
@@ -544,19 +567,31 @@ export default function RelatorioForm() {
         />
       </Secao>
 
-      <Secao titulo="Consumo loja motoboys" resumo={`${consumoLojaMotoboys.length} lançamento(s)`} ajuda="O que os motoboys consumiram.">
+      <Secao
+        titulo="Consumo dos motoboys"
+        icone={Bike}
+        resumo={consumoLojaMotoboys.length > 0 ? `${consumoLojaMotoboys.length} lançamento(s) · ${formatarMoeda(somarConsumo(consumoLojaMotoboys))}` : 'Nenhum'}
+        ajuda="O que os motoboys consumiram."
+      >
         <ListaConsumo value={consumoLojaMotoboys} onChange={setConsumoLojaMotoboys} placeholderPessoa="Motoboy" />
       </Secao>
 
-      <Secao titulo="Cortesia clientes" resumo={`${cortesiaClientes.length} lançamento(s)`} ajuda="O que foi dado de cortesia a clientes.">
+      <Secao
+        titulo="Cortesia a clientes"
+        icone={Gift}
+        resumo={cortesiaClientes.length > 0 ? `${cortesiaClientes.length} lançamento(s) · ${formatarMoeda(somarConsumo(cortesiaClientes))}` : 'Nenhuma'}
+        ajuda="O que foi dado de cortesia a clientes."
+      >
         <ListaConsumo value={cortesiaClientes} onChange={setCortesiaClientes} placeholderPessoa="Cliente" />
       </Secao>
 
+      <TituloGrupo>Dinheiro que saiu</TituloGrupo>
       <Secao
-        titulo="Sangrias"
+        titulo="Sangrias e vales"
+        icone={Banknote}
         resumo={resumoSecaoSangrias(sangrias, valesAtuais?.vales ?? [])}
         alerta={sangrias.some((s) => s.valor > 0 && !s.motivo.trim())}
-        ajuda="Compras, pagamentos e vales com dinheiro do caixa (entram no total de sangrias) e compras no PIX do patrão (só registradas). Saem no PDF do dia junto com o fechamento. Não mexem no Total LC."
+        ajuda="Compras, pagamentos e vales pagos com dinheiro do caixa entram no total de sangrias. Compras no PIX do patrão ficam só registradas. Não mexem no Total LC."
       >
         <SangriasRelatorio
           value={sangrias}
@@ -579,15 +614,22 @@ export default function RelatorioForm() {
         />
       </Secao>
 
-      <Secao titulo="Estoque quente" ajuda="Quantidade de cada bebida/produto contada agora.">
+      <TituloGrupo>Estoque e prints</TituloGrupo>
+      <Secao
+        titulo="Estoque quente"
+        icone={CupSoda}
+        resumo={resumoEstoque(estoqueQuente)}
+        ajuda="Quantidade de cada bebida/produto contada agora."
+      >
         <EstoqueForm value={estoqueQuente} onChange={setEstoqueQuente} />
       </Secao>
 
-      <Secao titulo="Anexos (PDF WhatsApp)" resumo={`${[imagem1, imagem2].filter(Boolean).length}/2 imagem(ns)`}>
-        <p className="text-xs text-gray-400 dark:text-gray-500 -mt-1">
-          Os 2 prints ou fotos que você manda por fora todo dia: tire a foto na hora ou escolha da galeria. Entram como
-          páginas extras só no PDF para WhatsApp e ficam salvos junto com o relatório.
-        </p>
+      <Secao
+        titulo="Anexos (PDF WhatsApp)"
+        icone={ImageIcon}
+        resumo={[imagem1, imagem2].some(Boolean) ? `${[imagem1, imagem2].filter(Boolean).length} de 2 fotos` : 'Nenhuma foto'}
+        ajuda="Os 2 prints ou fotos que você manda por fora todo dia: tire a foto na hora ou escolha da galeria. Entram como páginas extras só no PDF para WhatsApp."
+      >
         <div className="grid grid-cols-2 gap-3">
           <AnexoImagem valor={imagem1} onChange={setImagem1} label="Print 1" onErro={setErro} />
           <AnexoImagem valor={imagem2} onChange={setImagem2} label="Print 2" onErro={setErro} />
@@ -596,7 +638,7 @@ export default function RelatorioForm() {
 
       <div ref={alertasRef} className="space-y-3 scroll-mb-44">
         {info && (
-          <div role="status" className="flex items-start gap-2 rounded-xl bg-green-50 dark:bg-green-950/40 px-4 py-3 text-sm text-green-700 dark:text-green-400">
+          <div role="status" className="flex items-start gap-2 rounded-xl bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-900/70 px-4 py-3 text-sm text-green-800 dark:text-green-300">
             <CheckCircle2 size={16} className="shrink-0 mt-0.5" /> {info}
           </div>
         )}
@@ -658,7 +700,7 @@ export default function RelatorioForm() {
             type="button"
             disabled={salvando}
             onClick={salvar}
-            className="flex-1 rounded-xl bg-gray-900 dark:bg-gray-700 py-3 text-sm font-semibold text-white disabled:opacity-50"
+            className="flex-1 rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 py-3 text-sm font-semibold text-white disabled:opacity-50"
           >
             {salvando ? 'Salvando...' : 'Salvar'}
           </button>
@@ -788,7 +830,7 @@ function AnexoImagem({
         <ImagePlus size={14} /> {carregando ? 'Preparando a foto...' : label}
       </p>
       {/* No celular, "capture" abre a câmera direto (câmera de trás). */}
-      <label className={`${botao} bg-gray-900 dark:bg-gray-700 text-white`}>
+      <label className={`${botao} bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 text-white`}>
         <Camera size={15} /> Tirar foto
         <input
           type="file"
@@ -834,3 +876,16 @@ function textoJuntou(juntou: string[], conflitos: string[]): string {
   return partes.join(' ')
 }
 
+/** Título de um grupo de seções ("Vendas", "Ocorrências do dia"...). */
+function TituloGrupo({ children }: { children: string }) {
+  return <h2 className="titulo-bloco px-1 pt-3">{children}</h2>
+}
+
+function somarConsumo(itens: ConsumoItem[]): number {
+  return Math.round(itens.reduce((a, c) => a + (Number(c.valor) || 0) * 100, 0)) / 100
+}
+
+function resumoEstoque(estoque: EstoqueSnapshot): string {
+  const contados = estoque.itens.filter((i) => i.quantidade > 0).length
+  return contados > 0 ? `${contados} produto(s) contado(s)` : 'Nada contado'
+}

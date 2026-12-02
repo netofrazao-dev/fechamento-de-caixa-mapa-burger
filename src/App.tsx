@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Navigate, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import {
   BarChart3,
   History,
@@ -81,7 +81,7 @@ function NaoEncontrado() {
       <div className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-6 text-center space-y-3">
         <p className="text-lg font-bold text-gray-900 dark:text-gray-100">Página não encontrada</p>
         <p className="text-sm text-gray-500 dark:text-gray-400">O endereço pode estar errado ou o item foi removido.</p>
-        <Link to="/hoje" className="inline-block rounded-xl bg-gray-900 dark:bg-gray-700 px-4 py-2.5 text-sm font-semibold text-white">
+        <Link to="/hoje" className="inline-block rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 px-4 py-2.5 text-sm font-semibold text-white">
           Ir para o início
         </Link>
       </div>
@@ -191,10 +191,13 @@ function Sistema() {
 
   return (
     <div className="min-h-screen pb-16">
-      <header className="flex items-center gap-2 px-4 py-2 max-w-2xl mx-auto">
-        <Link to="/hoje" className="flex items-center gap-2 min-w-0">
-          <img src="/logo-pequeno.jpg" alt="" className="w-8 h-8 rounded-full object-cover shrink-0" />
-          <span className="font-bold text-gray-900 dark:text-gray-100 tracking-tight">Mapa Burger</span>
+      <header className="flex items-center gap-2.5 px-4 pt-3 pb-1 max-w-2xl mx-auto">
+        <Link to="/hoje" className="flex items-center gap-2.5 min-w-0 rounded-full">
+          <img src="/logo-pequeno.jpg" alt="" className="w-9 h-9 rounded-full object-cover shrink-0 ring-2 ring-marca-500/70" />
+          <span className="leading-tight">
+            <span className="block font-extrabold text-gray-900 dark:text-gray-100 tracking-tight">Mapa Burger</span>
+            <span className="block text-[11px] font-medium text-gray-500 dark:text-gray-400">Caixa e relatórios</span>
+          </span>
         </Link>
         <div className="ml-auto">
           <MenuConta escuro={escuro} alternarTema={alternarTema} />
@@ -203,7 +206,7 @@ function Sistema() {
 
       {!online && (
         <div role="status" className="max-w-2xl mx-auto px-4">
-          <div className="flex items-center gap-2 rounded-xl bg-amber-100 dark:bg-amber-950/60 px-3.5 py-2.5 text-sm text-amber-900 dark:text-amber-200">
+          <div className="flex items-center gap-2 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-100 dark:bg-amber-950/60 px-3.5 py-2.5 text-sm font-medium text-amber-950 dark:text-amber-200">
             <WifiOff size={16} className="shrink-0" />
             Sem internet. Você pode continuar preenchendo (fica no rascunho), mas só dá para salvar quando a conexão voltar.
           </div>
@@ -236,29 +239,36 @@ function Sistema() {
 
       <nav
         aria-label="Navegação principal"
-        className="fixed bottom-0 left-0 right-0 z-20 bg-white dark:bg-gray-900 border-t border-gray-100 dark:border-gray-800 pb-[env(safe-area-inset-bottom)]"
+        className="fixed bottom-0 left-0 right-0 z-20 bg-white/95 dark:bg-gray-900/95 backdrop-blur border-t border-gray-200 dark:border-gray-800 pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="flex max-w-2xl mx-auto">
-          {abas.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              className={({ isActive }) =>
-                `flex-1 flex flex-col items-center gap-0.5 py-2.5 text-[10px] font-medium ${
-                  isActive || (to === '/vales' && pathname.startsWith('/acerto')) || (to === '/mensal' && pathname.startsWith('/semanal'))
-                    ? 'text-gray-900 dark:text-gray-100'
-                    : 'text-gray-400 dark:text-gray-500'
-                }`
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <Icon size={20} strokeWidth={isActive || (to === '/vales' && pathname.startsWith('/acerto')) || (to === '/mensal' && pathname.startsWith('/semanal')) ? 2.4 : 1.8} />
-                  {label}
-                </>
-              )}
-            </NavLink>
-          ))}
+        <div className="flex max-w-2xl mx-auto px-1">
+          {abas.map(({ to, label, icon: Icon }) => {
+            const ativa =
+              pathname === to ||
+              pathname.startsWith(`${to}/`) ||
+              (to === '/novo' && pathname.startsWith('/fechamento/')) ||
+              (to === '/vales' && pathname.startsWith('/acerto')) ||
+              (to === '/mensal' && pathname.startsWith('/semanal'))
+            return (
+              <Link
+                key={to}
+                to={to}
+                aria-current={ativa ? 'page' : undefined}
+                className={`flex-1 flex flex-col items-center gap-0.5 pt-1.5 pb-2 text-[10.5px] ${
+                  ativa ? 'font-bold text-marca-800 dark:text-marca-300' : 'font-medium text-gray-500 dark:text-gray-400'
+                }`}
+              >
+                <span
+                  className={`flex items-center justify-center w-12 h-7 rounded-full transition-colors ${
+                    ativa ? 'bg-marca-100 dark:bg-marca-950/70' : ''
+                  }`}
+                >
+                  <Icon size={20} strokeWidth={ativa ? 2.4 : 1.8} />
+                </span>
+                {label}
+              </Link>
+            )
+          })}
         </div>
       </nav>
     </div>
@@ -287,7 +297,7 @@ export default function App() {
         titulo="Acesso não autorizado"
         texto="Seu login funciona, mas este e-mail não está na lista de pessoas autorizadas a usar o sistema. Peça ao responsável para incluir você."
         acao={
-          <button type="button" onClick={sair} className="rounded-xl bg-gray-900 dark:bg-gray-700 px-4 py-2.5 text-sm font-semibold text-white">
+          <button type="button" onClick={sair} className="rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 px-4 py-2.5 text-sm font-semibold text-white">
             Sair
           </button>
         }

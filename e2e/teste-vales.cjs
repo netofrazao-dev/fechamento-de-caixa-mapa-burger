@@ -151,7 +151,7 @@ const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if 
   await page.getByPlaceholder('Nome').fill('  pamela ')
   await page.getByRole('button', { name: 'Adicionar' }).click()
   ok(db.funcionarios.filter((f) => norm(f.nome) === 'pamela').length === 1, 'não criou "pamela" duplicada')
-  ok(await page.getByRole('button', { name: 'Pâmela', exact: true }).evaluate((b) => b.className.includes('bg-gray-900')), 'selecionou "Pâmela" do cadastro')
+  ok(await page.getByRole('button', { name: 'Pâmela', exact: true }).evaluate((b) => b.getAttribute('aria-pressed') === 'true'), 'selecionou "Pâmela" do cadastro')
 
   console.log('12. Reabrir exige motivo')
   await page.goto(`${BASE}/vales?mes=2026-10`)

@@ -1,16 +1,19 @@
 import { forwardRef, useState, type ReactNode } from 'react'
-import { AlertTriangle, Trash2 } from 'lucide-react'
+import { AlertCircle, AlertTriangle, Trash2 } from 'lucide-react'
 
 /** Caixa vermelha de erro (com botão "Tentar de novo" quando dá pra repetir a busca). */
 export function CaixaErro({ children, onTentarDeNovo }: { children: ReactNode; onTentarDeNovo?: () => void }) {
   return (
-    <div role="alert" className="rounded-xl bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-700 dark:text-red-400 space-y-2">
-      <div>{children}</div>
-      {onTentarDeNovo && (
-        <button type="button" onClick={onTentarDeNovo} className="font-semibold underline">
-          Tentar de novo
-        </button>
-      )}
+    <div role="alert" className="flex items-start gap-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/70 px-4 py-3 text-sm text-red-800 dark:text-red-300">
+      <AlertCircle size={17} className="shrink-0 mt-0.5" aria-hidden />
+      <div className="space-y-2 min-w-0">
+        <div>{children}</div>
+        {onTentarDeNovo && (
+          <button type="button" onClick={onTentarDeNovo} className="font-semibold underline">
+            Tentar de novo
+          </button>
+        )}
+      </div>
     </div>
   )
 }
@@ -39,7 +42,7 @@ export const PainelAvisos = forwardRef<
         <button
           type="button"
           onClick={onCorrigir}
-          className="flex-1 rounded-xl bg-white dark:bg-gray-800 py-2.5 text-sm font-semibold text-gray-700 dark:text-gray-300"
+          className="flex-1 rounded-xl bg-white dark:bg-gray-800 py-2.5 text-sm font-semibold text-gray-800 dark:text-gray-100 shadow-sm"
         >
           Corrigir
         </button>
@@ -47,7 +50,7 @@ export const PainelAvisos = forwardRef<
           type="button"
           disabled={ocupado}
           onClick={onConfirmar}
-          className="flex-1 rounded-xl bg-amber-600 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+          className="flex-1 rounded-xl bg-amber-700 hover:bg-amber-800 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
         >
           {textoConfirmar}
         </button>
@@ -96,14 +99,14 @@ export function BotaoExcluir({
     )
   }
   return (
-    <div className="w-full rounded-xl bg-red-50 dark:bg-red-950/30 p-3 space-y-2">
-      <p className="text-sm text-red-700 dark:text-red-400">{descricao}</p>
-      {erro && <p className="text-sm font-semibold text-red-700 dark:text-red-400">{erro}</p>}
+    <div className="w-full rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/70 p-3 space-y-2">
+      <p className="text-sm font-medium text-red-800 dark:text-red-300">{descricao}</p>
+      {erro && <p className="text-sm font-semibold text-red-800 dark:text-red-300">{erro}</p>}
       <div className="flex gap-2">
         <button
           type="button"
           onClick={() => setConfirmando(false)}
-          className="flex-1 rounded-xl bg-white dark:bg-gray-800 py-2 text-sm font-semibold text-gray-700 dark:text-gray-300"
+          className="flex-1 rounded-xl bg-white dark:bg-gray-800 py-2 text-sm font-semibold text-gray-800 dark:text-gray-100 shadow-sm"
         >
           Cancelar
         </button>

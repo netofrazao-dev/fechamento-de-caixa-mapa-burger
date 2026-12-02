@@ -23,7 +23,7 @@ export default function ListaConsumo({ value, onChange, placeholderPessoa = 'Pes
 
   const total = somarValores(value.map((it) => it.valor))
   const campo =
-    'flex-1 min-w-0 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-2.5 py-1.5 text-sm outline-none focus:border-gray-500'
+    'flex-1 min-w-0 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-2.5 py-1.5 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500'
 
   return (
     <div className="space-y-2">

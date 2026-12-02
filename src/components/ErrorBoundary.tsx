@@ -54,7 +54,7 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, St
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="rounded-xl bg-gray-900 dark:bg-gray-700 px-4 py-2.5 text-sm font-semibold text-white"
+            className="rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 px-4 py-2.5 text-sm font-semibold text-white"
           >
             Recarregar
           </button>
