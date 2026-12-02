@@ -18,6 +18,7 @@ const CAMPOS_FECHAMENTO: Record<string, string> = {
   credito_online_brendi: 'Crédito online Brendi',
   dinheiro_brendi: 'Dinheiro Brendi',
   total_lc_sistema: 'Total LC Sistema',
+  total_vendas_lc: 'Total de vendas (LC)',
   ajuste_tipo: 'Tipo de ajuste',
   ajuste_valor: 'Valor do ajuste',
   diferenca_final: 'Diferença final',

@@ -8,6 +8,7 @@ import {
   calcularTotalLC,
   comMarmitasDoRelatorio,
   totalMarmitas,
+  totalVendasDoDia,
 } from './calculations'
 import type { DadosBrendi, DadosLC } from '../types/fechamento'
 
@@ -148,5 +149,13 @@ describe('marmitas contadas no relatório do dia', () => {
       ['Estrogonofe', 12],
       ['Picadinho', 9],
     ])
+  })
+})
+
+describe('Total de vendas do dia', () => {
+  it('= "Total de vendas" do LC + Total Brendi; sem o do LC (fechamento antigo) fica sem total', () => {
+    expect(totalVendasDoDia({ totalVendasLC: 1850.4, resultado: { totalBrendi: 240.1 } })).toBe(2090.5)
+    expect(totalVendasDoDia({ totalVendasLC: 0, resultado: { totalBrendi: 240 } })).toBeNull()
+    expect(totalVendasDoDia({ resultado: { totalBrendi: 240 } })).toBeNull()
   })
 })

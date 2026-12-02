@@ -50,6 +50,7 @@ interface FechamentoRow {
   marmitas: MarmitaItem[]
   suprimento?: number | null
   suprimento_obs?: string | null
+  total_vendas_lc?: number | null
   sangrias?: { id: string; valor: number; motivo: string }[]
 }
 
@@ -80,6 +81,7 @@ function rowToFechamento(row: FechamentoRow): Fechamento {
     sangrias: (row.sangrias ?? []).map((s) => ({ id: s.id, valor: s.valor, motivo: s.motivo })),
     marmitas: row.marmitas ?? [],
     totalLCSistema: row.total_lc_sistema,
+    totalVendasLC: Number(row.total_vendas_lc) || 0,
     ajuste: { tipo: row.ajuste_tipo, valor: row.ajuste_valor },
     observacoes: row.observacoes ?? '',
     suprimento: Number(row.suprimento) || 0,
@@ -118,6 +120,7 @@ function montarLinha(input: NovoFechamentoInput, resultado: ResultadoCalculado) 
     total_brendi: resultado.totalBrendi,
     total_caixa: resultado.totalCaixa,
     total_lc_sistema: input.totalLCSistema,
+    total_vendas_lc: input.totalVendasLC || 0,
     total_sistema: resultado.totalSistema,
     diferenca_original: resultado.diferencaOriginal,
     ajuste_tipo: input.ajuste.tipo,
@@ -277,6 +280,7 @@ export function conteudoDoFechamento(f: Fechamento): ConteudoFechamento {
     sangrias: f.sangrias.map((s) => ({ valor: s.valor, motivo: s.motivo })),
     marmitas: f.marmitas,
     totalLCSistema: f.totalLCSistema,
+    totalVendasLC: f.totalVendasLC,
     ajuste: f.ajuste.tipo ? { tipo: f.ajuste.tipo, valor: f.ajuste.valor } : { tipo: null, valor: 0 },
     observacoes: f.observacoes,
     suprimento: f.suprimento,

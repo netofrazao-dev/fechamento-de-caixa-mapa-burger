@@ -36,7 +36,7 @@ export default function LCForm({ value, onChange, defaultAberto, suprimento, sup
             label="Dinheiro no fechamento"
             value={value.dinheiroFechamento}
             onChange={(v) => set('dinheiroFechamento', v)}
-            helper="Contado na gaveta."
+            helper="Em espécie, o que ficou na gaveta no fim."
           />
           <CampoMoeda label="PIX" value={value.pix} onChange={(v) => set('pix', v)} />
           <CampoMoeda label="Débito" value={value.debito} onChange={(v) => set('debito', v)} />

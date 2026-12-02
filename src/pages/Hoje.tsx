@@ -16,7 +16,7 @@ import { listarRelatorios } from '../lib/relatorioService'
 import { listarValesDoMes } from '../lib/valeService'
 import { buscarAcerto } from '../lib/acertoService'
 import { copiaAtrasada as calcularCopiaAtrasada, ultimaCopiaBaixada } from '../lib/copiaService'
-import { comMarmitasDoRelatorio, formatarMoeda, STATUS_COLOR, STATUS_LABEL } from '../lib/calculations'
+import { comMarmitasDoRelatorio, formatarMoeda, STATUS_COLOR, STATUS_LABEL, totalVendasDoDia } from '../lib/calculations'
 import { compararMeses, variacao } from '../lib/comparacao'
 import GraficoVendasDia from '../components/GraficoVendasDia'
 import { IconeBloco } from '../components/ui'
@@ -231,7 +231,17 @@ export default function Hoje() {
             <p className="flex items-center gap-1.5 text-xs font-semibold text-green-700 dark:text-green-400">
               <CheckCircle2 size={14} /> Fechamento feito
             </p>
-            <p className="text-lg font-bold tabular-nums text-gray-900 dark:text-gray-100">{formatarMoeda(fechamentoHoje.resultado.totalCaixa)}</p>
+            {totalVendasDoDia(fechamentoHoje) !== null ? (
+              <div>
+                <p className="text-lg font-bold tabular-nums text-gray-900 dark:text-gray-100">{formatarMoeda(totalVendasDoDia(fechamentoHoje)!)}</p>
+                <p className="text-[11px] text-gray-500 dark:text-gray-400">vendas do dia</p>
+              </div>
+            ) : (
+              <div>
+                <p className="text-lg font-bold tabular-nums text-gray-900 dark:text-gray-100">{formatarMoeda(fechamentoHoje.resultado.totalCaixa)}</p>
+                <p className="text-[11px] text-gray-500 dark:text-gray-400">total do caixa</p>
+              </div>
+            )}
             <span className={`inline-block text-[10px] font-semibold rounded-full border px-2 py-0.5 ${STATUS_COLOR[fechamentoHoje.resultado.status]}`}>
               {STATUS_LABEL[fechamentoHoje.resultado.status]}
             </span>

@@ -105,10 +105,14 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   await page.getByRole('button', { name: 'Salvar e gerar PDF' }).click()
   await page.getByText('Confira antes de salvar').waitFor()
   ok((await texto()).includes('Total LC Sistema" está zerado'), 'avisa Total LC Sistema zerado')
+  ok((await texto()).includes('"Total de vendas" do LC está zerado'), 'avisa Total de vendas do LC zerado')
   await shot('11-fechamento-avisos')
   await page.getByRole('button', { name: 'Corrigir' }).click()
   await campo('Total LC Sistema').fill('350,50')
   await esperarTexto('CAIXA FECHOU')
+  // Total de vendas do dia = "Total de vendas" do LC (já sem a abertura) + Total Brendi.
+  await preencher(campo('Total de vendas (LC)'), '300', '300,00')
+  ok((await texto()).includes('Total de vendas do dia') && (await texto()).includes('R$ 300,00'), 'mostra o total de vendas do dia no fechamento')
   const [pdf] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Salvar e gerar PDF' }).click()])
   ok(/^fechamento_\d{4}-\d{2}-\d{2}_manha\.pdf$/.test(pdf.suggestedFilename()), 'PDF do fechamento baixado: ' + pdf.suggestedFilename())
   await pdf.saveAs(`${SHOTS}/recibo-fechamento.pdf`)
@@ -119,10 +123,12 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
     ok(/Pages:\s+1\b/.test(info) && alturaMm < 200, `recibo: 1 página da altura do conteúdo (${Math.round(alturaMm)} mm, não 297)`)
     ok(/\(PIX +R\$ 200,00\) Tj/.test(bruto) && /\(Dinheiro fechamento +R\$ 150,50\) Tj/.test(bruto), 'recibo: nome e valor na mesma linha, separados por espaços')
     ok(/\(Suprimento +R\$ 50,00\) Tj/.test(bruto) && bruto.includes('troco trazido pelo patr'), 'recibo: suprimento com a observação')
+    ok(/\(TOTAL DE VENDAS +R\$ 300,00\) Tj/.test(bruto), 'recibo: total de vendas do dia')
   }
   await page.getByText('Fechamento salvo.').waitFor()
   const f = db.fechamentos[0]
   ok(f && f.dinheiro_fechamento === 150.5 && f.total_lc === 350.5 && f.status === 'fechou', 'gravado: 150,50 + 200 = 350,50, CAIXA FECHOU')
+  ok(f && f.total_vendas_lc === 300, 'gravado: total de vendas do LC R$ 300,00')
   ok(f && f.suprimento === 50 && f.suprimento_obs === 'troco trazido pelo patrão', 'suprimento gravado com a observação (fora do total)')
   ok(db.sangrias.length === 0, 'fechamento salvo sem sangrias')
   await shot('12-detalhe')
@@ -269,6 +275,7 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   const [pdfDia] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'PDF WhatsApp', exact: true }).click()])
   await pdfDia.saveAs(`${SHOTS}/dia.pdf`)
   const textoDia = require('child_process').execSync(`pdftotext -layout ${SHOTS}/dia.pdf -`).toString().replace(/\u00a0/g, ' ')
+  ok(/TOTAL DE VENDAS DO DIA/i.test(textoDia) && /= Total de vendas do dia\s+R\$ 300,00/.test(textoDia), 'PDF do dia: total de vendas do dia (LC + Brendi)')
   ok(db.relatorios[0].imagem1?.startsWith('data:image/jpeg') && /Pages:\s+3\b/.test(require('child_process').execSync(`pdfinfo ${SHOTS}/dia.pdf`).toString()),
     'foto anexada salva no relatório e vira página extra no PDF do WhatsApp')
   ok(/RETIRADAS \(SANGRIAS\)/.test(textoDia) && textoDia.includes('R$ 142,50'), 'PDF do dia: card de retiradas R$ 142,50 (com o vale, sem o PIX)')
@@ -278,7 +285,7 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   ok(/COMPRAS NO PIX DO PATRÃO/i.test(textoDia) && textoDia.includes('carne no açougue') && /Total no PIX \(fora do total de sangrias\)\s+R\$ 80,00/.test(textoDia),
     'PDF do dia: compras no PIX separadas, fora do total')
   ok(textoDia.includes('Caixa LC') && textoDia.includes('150,50'), 'PDF do dia: fechamento completo junto')
-  ok(!/VENDAS NO CAIXA|REGISTRADO NO SISTEMA/.test(textoDia) && /Total do caixa \(Caixa LC \+ Brendi\)/.test(textoDia) && textoDia.includes('Dinheiro na gaveta'),
+  ok(!/VENDAS NO CAIXA|REGISTRADO NO SISTEMA/.test(textoDia) && /Total do caixa \(Caixa LC \+ Brendi\)/.test(textoDia) && textoDia.includes('Dinheiro em espécie'),
     'PDF do dia: sem "vendas no caixa"/"registrado no sistema"; totais só na conferência e "dinheiro na gaveta"')
   ok(/MARMITAS VENDIDAS POR PRATO/i.test(textoDia) && /Frango Grelhado\s+1/.test(textoDia) && textoDia.includes('Suprimento no caixa: R$ 50,00'),
     'PDF do dia: marmitas contadas no relatório (por prato) e o suprimento nos destaques')

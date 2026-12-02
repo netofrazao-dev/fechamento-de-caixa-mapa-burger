@@ -84,6 +84,7 @@ export function normalizarFechamento(input: NovoFechamentoInput): NovoFechamento
       .filter((s) => s.valor > 0 || s.motivo),
     marmitas: limparMarmitas(input.marmitas),
     totalLCSistema: dinheiro(input.totalLCSistema),
+    totalVendasLC: dinheiro(input.totalVendasLC ?? 0),
     ajuste: input.ajuste.tipo ? { tipo: input.ajuste.tipo, valor: dinheiro(input.ajuste.valor) } : { tipo: null, valor: 0 },
     observacoes: input.observacoes.trim().slice(0, 2000),
     suprimento: dinheiro(input.suprimento ?? 0),

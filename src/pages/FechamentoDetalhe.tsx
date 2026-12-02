@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { Banknote, CheckCircle2, ChevronDown, FileDown, FileText, History, Pencil, PieChart, Scale, Smartphone, Store, UtensilsCrossed, type LucideIcon } from 'lucide-react'
+import { Banknote, CheckCircle2, ChevronDown, FileDown, FileText, History, Pencil, PieChart, Scale, Smartphone, Store, TrendingUp, UtensilsCrossed, type LucideIcon } from 'lucide-react'
 import { buscarFechamentoPorId, excluirFechamento } from '../lib/fechamentoService'
 import { buscarRelatorioDoDia } from '../lib/relatorioService'
 import { listarValesDoDia } from '../lib/valeService'
 import { resumoSangrias } from '../lib/sangrias'
 import { listarAuditoria } from '../lib/auditoriaService'
 import { mudancasFechamento, ROTULO_OPERACAO_AUDITORIA } from '../lib/auditoria'
-import { formatarMoeda, STATUS_COLOR, STATUS_LABEL, totalMarmitas } from '../lib/calculations'
+import { formatarMoeda, STATUS_COLOR, STATUS_LABEL, totalMarmitas, totalVendasDoDia } from '../lib/calculations'
 import { carregarPdf, DICA_PAPEL_80MM } from '../lib/pdfSobDemanda'
 import { mensagemErro } from '../lib/erros'
 import { useAtualizacaoAutomatica, useEsquecerAvisoDaNavegacao, veioDaAtualizacao } from '../lib/useAtualizarAoVoltar'
@@ -103,6 +103,7 @@ export default function FechamentoDetalhe() {
   const totalSangrias = somarValores(f.sangrias.map((s) => s.valor))
   // Marmitas: contadas no relatório do dia (fechamentos antigos: contadas aqui).
   const marmitasDoDia = doDia?.marmitas.length ? doDia.marmitas : f.marmitas
+  const vendasDia = totalVendasDoDia(f)
   return (
     <div className="max-w-2xl mx-auto p-4 space-y-3 pb-24">
       <Link to="/historico" className="inline-flex items-center gap-1 rounded-full bg-white dark:bg-gray-900 px-3 py-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-800">
@@ -141,6 +142,14 @@ export default function FechamentoDetalhe() {
           </div>
         </div>
       </section>
+
+      {vendasDia !== null && (
+        <Bloco icone={TrendingUp} titulo="Total de vendas do dia">
+          <Linha label="Total de vendas (LC)" valor={f.totalVendasLC} />
+          <Linha label="+ Total Brendi" valor={f.resultado.totalBrendi} />
+          <Linha label="= Total de vendas do dia" valor={vendasDia} destaque />
+        </Bloco>
+      )}
 
       {/* Ações */}
       <div className="grid grid-cols-3 gap-2">

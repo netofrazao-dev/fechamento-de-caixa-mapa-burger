@@ -162,11 +162,13 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await pc.page.getByRole('heading', { name: 'Fechamento do caixa' }).waitFor()
   await pc.preencher(pc.campo('Dinheiro no fechamento'), '150,50')
   await pc.preencher(pc.campo('Total LC Sistema'), '150,50')
+  await pc.preencher(pc.campo('Total de vendas (LC)'), '120')
   await noBanco(() => db.rascunhos.find((r) => r.chave === `mapa-burger-rascunho-fechamento-do-dia-${DIA}`)?.dados?.conteudo?.lc?.dinheiroFechamento === 150.5, 'PC mandar o fechamento')
   await cel.page.goto(`${BASE}/novo`)
   await cel.page.getByRole('heading', { name: 'Fechamento do caixa' }).waitFor()
   await cel.page.waitForFunction(() => [...document.querySelectorAll('input')].some((i) => i.value === '150,50'), null, { timeout: 15000 })
-  ok(true, 'celular: abre o fechamento do dia com os valores que o PC digitou')
+  await cel.page.waitForFunction(() => [...document.querySelectorAll('input')].some((i) => i.value === '120,00'), null, { timeout: 15000 })
+  ok(true, 'celular: abre o fechamento do dia com os valores que o PC digitou (inclusive o total de vendas do LC)')
   ok(await cel.page.getByRole('button', { name: /Marmitas vendidas/ }).count() === 0, 'fechamento não tem mais o contador de marmitas (fica no relatório)')
   await cel.preencher(cel.campo('Suprimento'), '30')
   await cel.page.getByLabel('Observação do suprimento').fill('troco trazido pelo patrão')
@@ -177,7 +179,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   ok(/fechamento_2026-11-03/.test(pdf.suggestedFilename()), 'PC salva o fechamento e baixa o recibo')
   await pc.esperar('Fechamento salvo.')
   const f = db.fechamentos.find((x) => x.data === DIA)
-  ok(f && f.dinheiro_fechamento === 150.5 && f.suprimento === 30 && f.suprimento_obs === 'troco trazido pelo patrão' && f.total_lc === 150.5,
+  ok(f && f.dinheiro_fechamento === 150.5 && f.suprimento === 30 && f.suprimento_obs === 'troco trazido pelo patrão' && f.total_lc === 150.5 && f.total_vendas_lc === 120,
     'fechamento salvo com os valores do PC e o suprimento do celular (suprimento não entra no total)')
   await cel.page.getByRole('heading', { name: 'Fechamento de 03/11/2026' }).waitFor({ timeout: 15000 })
   ok(true, 'celular: percebe que o PC salvou o fechamento do dia')

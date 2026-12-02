@@ -11,6 +11,7 @@ const base: NovoFechamentoInput = {
   sangrias: [],
   marmitas: [],
   totalLCSistema: 500,
+  totalVendasLC: 500,
   ajuste: { tipo: null, valor: 0 },
   observacoes: '',
   suprimento: 0,
@@ -43,6 +44,8 @@ describe('avisosFechamento', () => {
     expect(avisosFechamento(vazio, res(vazio), '2026-11-03').join(' ')).toContain('Nenhum valor')
     const semSistema = { ...base, totalLCSistema: 0 }
     expect(avisosFechamento(semSistema, res(semSistema), '2026-11-03').join(' ')).toContain('Total LC Sistema')
+    const semVendas = { ...base, totalVendasLC: 0 }
+    expect(avisosFechamento(semVendas, res(semVendas), '2026-11-03').join(' ')).toContain('"Total de vendas" do LC está zerado')
   })
   it('pede observação quando a diferença é grande', () => {
     const faltou = { ...base, totalLCSistema: 600 }
@@ -58,6 +61,7 @@ describe('avisosValoresFora (valor fora do normal)', () => {
     lc: { dinheiroAbertura: 100, dinheiroFechamento: 280 + i * 5, pix: 1400 + i * 20, debito: 400, credito: 300, consumoLoja: 20, aPrazo: 0, ticket: 50 + i },
     brendi: { pix: 300, debito: 0, credito: 100, creditoOnline: 80, dinheiro: 40 },
     totalLCSistema: 2500,
+    totalVendasLC: 2500,
   }))
   const normal = { ...historico[0], lc: { ...historico[0].lc } }
 

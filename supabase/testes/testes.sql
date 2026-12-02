@@ -210,6 +210,17 @@ reset role;
 select public.t_confere(not exists (select 1 from fechamentos where suprimento <> 0), 'fechamentos antigos ficam com suprimento zero');
 select public.t_confere(not exists (select 1 from relatorios where marmitas <> '[]'::jsonb), 'relatórios antigos ficam sem marmitas (continuam as do fechamento)');
 
+-- ---------------- Total de vendas do LC no fechamento (v13) ----------------
+select public.t_como('dono@teste.com');
+set role authenticated;
+insert into fechamentos (data, turno, total_lc, total_brendi, total_caixa, total_sistema, diferenca_original, diferenca_final, status, total_vendas_lc)
+  values ('2026-10-25', 'manha', 0, 0, 0, 0, 0, 0, 'fechou', 1850.40);
+select public.t_confere((select total_vendas_lc = 1850.40 and diferenca_final = 0 from fechamentos where data = '2026-10-25'), 'total de vendas do LC fica guardado e não mexe na conta do caixa');
+select public.t_deve_falhar($$update fechamentos set total_vendas_lc = -1 where data = '2026-10-25'$$, 'fechamentos_total_vendas_lc_valido', 'total de vendas do LC negativo é recusado');
+delete from fechamentos where data = '2026-10-25';
+reset role;
+select public.t_confere(not exists (select 1 from fechamentos where total_vendas_lc <> 0), 'fechamentos antigos ficam com total de vendas do LC zero (não informado)');
+
 -- ---------------- Login da cozinha removido (v12) ----------------
 select public.t_confere(to_regclass('public.estragos_cozinha') is null and to_regprocedure('public.papel_usuario()') is null
   and to_regprocedure('public.usuario_cozinha()') is null, 'login da cozinha removido (tabela e funções)');
