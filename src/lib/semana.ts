@@ -84,6 +84,6 @@ export function fraseComparacaoSemana(c: ComparacaoSemana): string {
   const periodo = c.diasDecorridos ? `os mesmos ${c.diasDecorridos} dia(s) da semana passada` : 'a semana passada'
   if (!c.anterior.vendas) return 'Sem fechamentos na semana passada para comparar.'
   const v = variacao(c.atual.vendas, c.anterior.vendas)
-  if (v.sentido === 'igual') return `Vendas iguais às de ${periodo} (${formatarMoeda(c.anterior.vendas)}).`
-  return `Vendas ${Math.abs(v.pct ?? 0)}% ${v.sentido === 'subiu' ? 'maiores' : 'menores'} que ${periodo}: ${formatarMoeda(c.atual.vendas)} contra ${formatarMoeda(c.anterior.vendas)}.`
+  if (v.sentido === 'igual') return `Total do caixa igual ao de ${periodo} (${formatarMoeda(c.anterior.vendas)}).`
+  return `Total do caixa ${Math.abs(v.pct ?? 0)}% ${v.sentido === 'subiu' ? 'maior' : 'menor'} que ${periodo}: ${formatarMoeda(c.atual.vendas)} contra ${formatarMoeda(c.anterior.vendas)}.`
 }

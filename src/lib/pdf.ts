@@ -7,7 +7,7 @@ import { descricaoVale, infoTipoSangria, resumoSangrias, tipoDaSangria, type Ret
 import { centralizar, COLUNAS_RECIBO, linhaComValor, quebrarTexto, separadorTexto } from './reciboTexto'
 import { LOGO_MAPA_BURGER_JPEG } from './brand'
 import { compartilharOuBaixar, type ResultadoEntrega } from './arquivos'
-import { formasDePagamento, resumoDoMes, situacaoDoCaixa, type ItemPagamento } from './relatorioResumo'
+import { formasDePagamento, notaDinheiroGaveta, resumoDoMes, situacaoDoCaixa, type ItemPagamento } from './relatorioResumo'
 
 function formatarData(iso: string): string {
   const [ano, mes, dia] = iso.split('-')
@@ -309,7 +309,7 @@ interface TextosPeriodo {
   subtitulo: string
   prefixo: string // "NO MÊS" / "NA SEMANA"
   resumo: string // "Resumo do mês"
-  dinheiro: string // "Como o dinheiro entrou no mês"
+  dinheiro: string // "Formas de pagamento no mês"
   rodape: string
   arquivo: string
   periodoFrase: 'o mês' | 'a semana'
@@ -333,7 +333,7 @@ export async function gerarPdfSemanal(params: Omit<Parameters<typeof gerarPdfMen
       subtitulo: `Segunda ${br(inicio)} a domingo ${br(fim)}`,
       prefixo: 'NA SEMANA',
       resumo: 'Resumo da semana',
-      dinheiro: 'Como o dinheiro entrou na semana',
+      dinheiro: 'Formas de pagamento na semana',
       rodape: `Mapa Burger — Relatório da semana ${br(inicio).slice(0, 5)} a ${br(fim)}`,
       arquivo: `Mapa-Burger_relatorio-semanal_${br(inicio).replace(/\//g, '-')}.pdf`,
       periodoFrase: 'a semana',
@@ -381,7 +381,7 @@ export async function gerarPdfMensal(params: {
     subtitulo: `${nomeMes.charAt(0).toUpperCase()}${nomeMes.slice(1)} de ${ano}`,
     prefixo: 'NO MÊS',
     resumo: 'Resumo do mês',
-    dinheiro: 'Como o dinheiro entrou no mês',
+    dinheiro: 'Formas de pagamento no mês',
     rodape: `Mapa Burger — Relatório do mês ${mesLabel}`,
     arquivo: `Mapa-Burger_relatorio-mensal_${m}-${ano}.pdf`,
     periodoFrase: 'o mês',
@@ -397,8 +397,6 @@ export async function gerarPdfMensal(params: {
   }
 
   const fechamentos = linhas.flatMap((l) => [l.manha, l.noite].filter(Boolean) as Fechamento[])
-  const totalCaixa = somaCentavos(linhas.map((l) => l.totalCaixaDia))
-  const totalSistema = somaCentavos(linhas.map((l) => l.totalSistemaDia))
   const totalDiferenca = somaCentavos(linhas.map((l) => l.diferencaFinalDia))
   const totalMarmitasMes = vendasPorPrato.reduce((acc, [, q]) => acc + q, 0)
 
@@ -407,13 +405,13 @@ export async function gerarPdfMensal(params: {
   y = faixaSituacao(doc, margem, y, larguraUtil, linhas.length ? `${textos.prefixo}: ${situacao.titulo}` : 'SEM FECHAMENTOS NO PERÍODO', linhas.length ? situacao.status : null)
 
   // Cards
+  // Sem "total do caixa" somado: o dinheiro contado na gaveta inclui o troco de abertura,
+  // então a soma do período não é "vendas" (os totais de cada dia ficam na tabela "Dia a dia").
   const cards = [
-    { label: 'Vendas no caixa', valor: formatarMoeda(totalCaixa) },
-    { label: 'Registrado no sistema', valor: formatarMoeda(totalSistema) },
     { label: 'Dias com fechamento', valor: String(linhas.length) },
     { label: 'Marmitas vendidas', valor: String(totalMarmitasMes) },
   ]
-  const larguraCard = (larguraUtil - 3 * 4) / 4
+  const larguraCard = (larguraUtil - (cards.length - 1) * 4) / cards.length
   cards.forEach((c, i) =>
     desenharCardResumo(doc, { x: margem + i * (larguraCard + 4), y, largura: larguraCard, altura: 18, label: c.label, valor: c.valor }),
   )
@@ -468,7 +466,7 @@ export async function gerarPdfMensal(params: {
   // Gráfico: vendas por dia
   if (grafico && grafico.dias.some((d) => (d.vendas ?? 0) > 0)) {
     garantir(68)
-    y = tituloSecaoPdf(doc, 'Vendas por dia', y, margem, larguraUtil)
+    y = tituloSecaoPdf(doc, 'Total do caixa por dia', y, margem, larguraUtil)
     y = desenharColunas(doc, grafico, margem, y + 1, larguraUtil, 48)
     y += 4
     if (grafico.dias.some((d) => d.diferenca !== undefined && Math.abs(d.diferenca) >= 0.005)) {
@@ -485,6 +483,16 @@ export async function gerarPdfMensal(params: {
     garantir(16 + pagamentos.length * 7.5)
     y = tituloSecaoPdf(doc, textos.dinheiro, y, margem, larguraUtil)
     y = desenharBarras(doc, pagamentos, margem, y, larguraUtil)
+    const nota = notaDinheiroGaveta(fechamentos)
+    if (nota) {
+      doc.setFont('helvetica', 'italic')
+      doc.setFontSize(8.5)
+      doc.setTextColor(120)
+      const l = doc.splitTextToSize(nota, larguraUtil)
+      doc.text(l, margem, y)
+      doc.setTextColor(0)
+      y += l.length * 3.8 + 2
+    }
     y += 4
   }
 
@@ -534,7 +542,7 @@ export async function gerarPdfMensal(params: {
       margin: { left: margem, right: margem },
       head: [[
         'Dia',
-        { content: 'Vendas no caixa', styles: { halign: 'right' } },
+        { content: 'Total do caixa', styles: { halign: 'right' } },
         { content: 'No sistema', styles: { halign: 'right' } },
         { content: 'Diferença', styles: { halign: 'right' } },
         'Resultado',
@@ -556,10 +564,11 @@ export async function gerarPdfMensal(params: {
           if (data.column.index === 4) data.cell.styles.fontStyle = 'bold'
         }
       },
+      // Só a diferença é somada: o total do caixa de cada dia tem o troco de abertura dentro.
       foot: [[
-        'TOTAL',
-        { content: formatarMoeda(totalCaixa), styles: { halign: 'right' } },
-        { content: formatarMoeda(totalSistema), styles: { halign: 'right' } },
+        'SALDO',
+        '',
+        '',
         { content: formatarMoeda(totalDiferenca), styles: { halign: 'right' } },
         situacaoTexto(totalDiferenca),
       ]],
@@ -846,7 +855,7 @@ function desenharColunas(
   doc.setTextColor(90)
   doc.setFillColor(...COR_ACCENT)
   doc.rect(lx, ly - 2.4, 2.6, 2.6, 'F')
-  doc.text('Vendas do dia', lx + 4, ly)
+  doc.text('Caixa do dia', lx + 4, ly)
   lx += 30
   if (g.mediaAtual > 0) {
     linhaMediaLegenda(doc, lx, ly - 1, 40, [2, 1.2])
@@ -1041,8 +1050,6 @@ export async function gerarPdfWhatsApp(params: {
   }
 
   // ---------- Página 1: resumo ----------
-  const totalCaixa = somaCentavos(fechamentos.map((f) => f.resultado.totalCaixa))
-  const totalSistema = somaCentavos(fechamentos.map((f) => f.resultado.totalSistema))
   const diferenca = somaCentavos(fechamentos.map((f) => f.resultado.diferencaFinal))
   const ajuste = somaCentavos(fechamentos.map((f) => f.resultado.ajusteAplicado))
   // As sangrias agora são lançadas no relatório; fechamentos antigos podem ter as suas.
@@ -1063,13 +1070,12 @@ export async function gerarPdfWhatsApp(params: {
     y = faixaSituacao(doc, margem, y, larguraUtil, s.titulo, s.status, s.frase)
   }
 
+  // Os totais do caixa e do sistema ficam só na conferência (página 2), do jeito que foram preenchidos.
   const cards = [
-    { label: 'Vendas no caixa', valor: formatarMoeda(totalCaixa) },
-    { label: 'Registrado no sistema', valor: formatarMoeda(totalSistema) },
     { label: 'Marmitas vendidas', valor: String(marmitas || rel.quantidadeVendida || 0) },
     { label: 'Retiradas (sangrias)', valor: formatarMoeda(totalSangrias) },
   ]
-  const larguraCard = (larguraUtil - 3 * 4) / 4
+  const larguraCard = (larguraUtil - (cards.length - 1) * 4) / cards.length
   cards.forEach((c, i) =>
     desenharCardResumo(doc, { x: margem + i * (larguraCard + 4), y, largura: larguraCard, altura: 18, label: c.label, valor: c.valor }),
   )
@@ -1077,18 +1083,15 @@ export async function gerarPdfWhatsApp(params: {
 
   const pagamentos = formasDePagamento(fechamentos)
   if (pagamentos.length > 0) {
-    y = tituloSecaoPdf(doc, 'Como o dinheiro entrou', y, margem, larguraUtil)
+    y = tituloSecaoPdf(doc, 'Formas de pagamento', y, margem, larguraUtil)
     y = desenharBarras(doc, pagamentos, margem, y, larguraUtil)
-    const dinheiroBrendi = somaCentavos(fechamentos.map((f) => f.brendi.dinheiro))
-    if (dinheiroBrendi > 0) {
+    const nota = notaDinheiroGaveta(fechamentos)
+    if (nota) {
       doc.setFont('helvetica', 'italic')
       doc.setFontSize(8.5)
       doc.setTextColor(120)
       doc.text(
-        doc.splitTextToSize(
-          `O dinheiro recebido pelo Brendi (${formatarMoeda(dinheiroBrendi)}) não está nas vendas do caixa: ele entra só na conferência com o sistema.`,
-          larguraUtil,
-        ),
+        doc.splitTextToSize(nota, larguraUtil),
         margem,
         y,
       )
@@ -1172,11 +1175,11 @@ export async function gerarPdfWhatsApp(params: {
     garantir(60)
     y = tituloSecaoPdf(doc, `Conferência do caixa${sufixo}`, y, margem, larguraUtil)
     const conf: [string, string][] = [
-      linha('Vendas no caixa (Caixa LC + Brendi)', f.resultado.totalCaixa),
+      linha('Total do caixa (Caixa LC + Brendi)', f.resultado.totalCaixa),
       linha('Total no sistema do LC (computador)', f.totalLCSistema),
       linha('+ Brendi (cartões e PIX)', f.resultado.totalBrendi),
       linha('+ Dinheiro recebido pelo Brendi', f.brendi.dinheiro),
-      linha('= Total registrado no sistema', f.resultado.totalSistema),
+      linha('= Total do sistema', f.resultado.totalSistema),
       linha('Diferença (caixa - sistema)', f.resultado.diferencaOriginal),
     ]
     if (f.ajuste.tipo && f.resultado.ajusteAplicado !== 0) conf.push(linha('Ajuste manual', f.resultado.ajusteAplicado))

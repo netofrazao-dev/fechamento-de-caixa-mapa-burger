@@ -24,7 +24,7 @@ import RetiradasCaixa from '../components/RetiradasCaixa'
 import PainelDiasSemFechamento from '../components/PainelDiasSemFechamento'
 import { listarDiasLojaFechada, semDiasFechados, type DiaLojaFechada } from '../lib/lojaFechadaService'
 import { retiradasDoPeriodo } from '../lib/sangrias'
-import { formasDePagamento, statusPorDiferenca } from '../lib/relatorioResumo'
+import { formasDePagamento, notaDinheiroGaveta, statusPorDiferenca } from '../lib/relatorioResumo'
 import { SeletorMes } from '../components/ui'
 
 function agruparPorDia(fechamentos: Fechamento[]): (LinhaRelatorioMensal & { fechamentoId: string })[] {
@@ -195,7 +195,7 @@ export default function RelatorioMensal() {
                 titulo: `Comparado com ${nomeAnterior}`,
                 frase: fraseComparacao(comparacao, nomeAnterior),
                 linhas: [
-                  ['Vendas no caixa', formatarMoeda(comparacao.atual.vendas), formatarMoeda(comparacao.anterior.vendas), variacao(comparacao.atual.vendas, comparacao.anterior.vendas).texto],
+                  ['Total do caixa', formatarMoeda(comparacao.atual.vendas), formatarMoeda(comparacao.anterior.vendas), variacao(comparacao.atual.vendas, comparacao.anterior.vendas).texto],
                   ['Média por dia', formatarMoeda(comparacao.atual.mediaDia), formatarMoeda(comparacao.anterior.mediaDia), variacao(comparacao.atual.mediaDia, comparacao.anterior.mediaDia).texto],
                   ['Diferença (sobra/falta)', formatarMoeda(comparacao.atual.diferenca), formatarMoeda(comparacao.anterior.diferenca), ''],
                   ['Dias que faltou', String(comparacao.atual.diasFaltou), String(comparacao.anterior.diasFaltou), variacao(comparacao.atual.diasFaltou, comparacao.anterior.diasFaltou).texto],
@@ -301,7 +301,7 @@ export default function RelatorioMensal() {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  { rotulo: 'Vendas', atual: formatarMoeda(comparacao.atual.vendas), antes: formatarMoeda(comparacao.anterior.vendas), v: variacao(comparacao.atual.vendas, comparacao.anterior.vendas) },
+                  { rotulo: 'Total do caixa', atual: formatarMoeda(comparacao.atual.vendas), antes: formatarMoeda(comparacao.anterior.vendas), v: variacao(comparacao.atual.vendas, comparacao.anterior.vendas) },
                   { rotulo: 'Média por dia', atual: formatarMoeda(comparacao.atual.mediaDia), antes: formatarMoeda(comparacao.anterior.mediaDia), v: variacao(comparacao.atual.mediaDia, comparacao.anterior.mediaDia) },
                   { rotulo: 'Marmitas', atual: String(comparacao.atual.marmitas), antes: String(comparacao.anterior.marmitas), v: variacao(comparacao.atual.marmitas, comparacao.anterior.marmitas) },
                   { rotulo: 'Dias que faltou', atual: String(comparacao.atual.diasFaltou), antes: String(comparacao.anterior.diasFaltou), v: variacao(comparacao.atual.diasFaltou, comparacao.anterior.diasFaltou), menor: true },
@@ -322,7 +322,7 @@ export default function RelatorioMensal() {
 
           {linhas.length > 0 && (
             <section className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-2">
-              <h2 className="text-[15px] font-semibold text-gray-900 dark:text-gray-100">Vendas por dia</h2>
+              <h2 className="text-[15px] font-semibold text-gray-900 dark:text-gray-100">Total do caixa por dia</h2>
               <p className="text-xs text-gray-500 dark:text-gray-400 -mt-1">Toque numa coluna para ver o valor do dia.</p>
               <GraficoVendasDia
                 dias={diasGrafico}
@@ -347,8 +347,9 @@ export default function RelatorioMensal() {
 
           {linhas.length > 0 && (
             <section className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-3">
-              <h2 className="text-[15px] font-semibold text-gray-900 dark:text-gray-100">Como o dinheiro entrou</h2>
-              <BarrasHorizontais itens={formasDePagamento(atual.fechamentos)} porcentagem total descricao="Vendas do mês por forma de pagamento" />
+              <h2 className="text-[15px] font-semibold text-gray-900 dark:text-gray-100">Formas de pagamento</h2>
+              <BarrasHorizontais itens={formasDePagamento(atual.fechamentos)} porcentagem total descricao="Total do caixa do mês por forma de pagamento" />
+              {notaDinheiroGaveta(atual.fechamentos) && <p className="text-[11px] text-gray-500 dark:text-gray-400">{notaDinheiroGaveta(atual.fechamentos)}</p>}
             </section>
           )}
 

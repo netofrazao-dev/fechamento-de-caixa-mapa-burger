@@ -18,7 +18,7 @@ export interface ItemPagamento {
 export function formasDePagamento(fechamentos: Fechamento[]): ItemPagamento[] {
   const soma = (f: (x: Fechamento) => number) => somarValores(fechamentos.map(f))
   const itens: ItemPagamento[] = [
-    { rotulo: 'Dinheiro', valor: soma((f) => f.lc.dinheiroFechamento) },
+    { rotulo: 'Dinheiro na gaveta', valor: soma((f) => f.lc.dinheiroFechamento) },
     { rotulo: 'PIX', valor: soma((f) => f.lc.pix + f.brendi.pix) },
     { rotulo: 'Cartão de débito', valor: soma((f) => f.lc.debito + f.brendi.debito) },
     { rotulo: 'Cartão de crédito', valor: soma((f) => f.lc.credito + f.brendi.credito) },
@@ -28,6 +28,22 @@ export function formasDePagamento(fechamentos: Fechamento[]): ItemPagamento[] {
     { rotulo: 'A prazo (fiado)', valor: soma((f) => f.lc.aPrazo) },
   ]
   return itens.filter((i) => i.valor > 0).sort((a, b) => b.valor - a.valor)
+}
+
+/**
+ * Explica o "Dinheiro na gaveta": é o que foi contado no fechamento, então já tem
+ * o troco de abertura e o dinheiro do Brendi dentro, e já está sem o que saiu em
+ * sangrias. Por isso o total do caixa não é "vendas". Null se não há o que explicar.
+ */
+export function notaDinheiroGaveta(fechamentos: Fechamento[]): string | null {
+  const abertura = somarValores(fechamentos.map((f) => f.lc.dinheiroAbertura))
+  const brendi = somarValores(fechamentos.map((f) => f.brendi.dinheiro))
+  const dentro = [
+    abertura > 0 ? `o troco de abertura (${formatarMoeda(abertura)})` : '',
+    brendi > 0 ? `o dinheiro recebido pelo Brendi (${formatarMoeda(brendi)})` : '',
+  ].filter(Boolean)
+  if (dentro.length === 0) return null
+  return `Dinheiro na gaveta é o que foi contado no fechamento: já inclui ${dentro.join(' e ')}, e já está sem o que saiu em sangrias.`
 }
 
 export function statusPorDiferenca(diferenca: number): StatusFechamento {
@@ -83,8 +99,6 @@ export function resumoDoMes(params: {
 }): string[] {
   const { dias, diasSemFechamento, totalMarmitas, periodo = 'o mês' } = params
   if (dias.length === 0) return ['Nenhum fechamento de caixa registrado neste mês.']
-  const total = somarValores(dias.map((d) => d.totalCaixaDia))
-  const media = Math.round((total / dias.length) * 100) / 100
   const fechou = dias.filter((d) => statusPorDiferenca(d.diferencaFinalDia) === 'fechou').length
   const sobrou = dias.filter((d) => statusPorDiferenca(d.diferencaFinalDia) === 'sobrou').length
   const faltou = dias.length - fechou - sobrou
@@ -93,16 +107,16 @@ export function resumoDoMes(params: {
   const menor = [...dias].sort((a, b) => a.totalCaixaDia - b.totalCaixaDia)[0]
 
   const frases = [
-    `Vendas no caixa: ${formatarMoeda(total)} em ${dias.length} dia(s) — média de ${formatarMoeda(media)} por dia.`,
-    `O caixa fechou certinho em ${fechou} dia(s), sobrou em ${sobrou} e faltou em ${faltou}.`,
+    // Sem somar o total do caixa do período: o dinheiro contado tem o troco de abertura dentro (não é "vendas").
+    `${dias.length} dia(s) com fechamento: o caixa fechou certinho em ${fechou}, sobrou em ${sobrou} e faltou em ${faltou}.`,
     statusPorDiferenca(diferenca) === 'fechou'
       ? `Somando ${periodo}, as diferenças se compensaram: saldo zero.`
       : `Somando ${periodo}, ${diferenca > 0 ? 'sobraram' : 'faltaram'} ${formatarMoeda(Math.abs(diferenca))} no total.`,
   ]
   if (dias.length > 1) {
     frases.push(
-      `Melhor dia: ${diaMes(maior.data)} (${formatarMoeda(maior.totalCaixaDia)}). ` +
-        `Dia mais fraco: ${diaMes(menor.data)} (${formatarMoeda(menor.totalCaixaDia)}).`,
+      `Maior total no caixa: ${diaMes(maior.data)} (${formatarMoeda(maior.totalCaixaDia)}). ` +
+        `Menor: ${diaMes(menor.data)} (${formatarMoeda(menor.totalCaixaDia)}).`,
     )
   }
   if (totalMarmitas > 0) {

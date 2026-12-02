@@ -16,7 +16,7 @@ import { somarValores } from '../lib/vales'
 import { BotaoExcluir, CaixaErro } from '../components/Avisos'
 import BarrasHorizontais from '../components/graficos/BarrasHorizontais'
 import { IconeBloco } from '../components/ui'
-import { formasDePagamento } from '../lib/relatorioResumo'
+import { formasDePagamento, notaDinheiroGaveta } from '../lib/relatorioResumo'
 import type { Fechamento, MarmitaItem, RegistroAuditoria, Sangria, Vale } from '../types/fechamento'
 
 export default function FechamentoDetalhe() {
@@ -172,8 +172,9 @@ export default function FechamentoDetalhe() {
       {aviso && <CaixaErro>{aviso}</CaixaErro>}
 
       <section className="cartao p-4 space-y-3">
-        <TituloBloco icone={PieChart} titulo="Como o dinheiro entrou" />
-        <BarrasHorizontais itens={formasDePagamento([f])} porcentagem total rotuloTotal="Total do caixa" descricao="Vendas do dia por forma de pagamento" />
+        <TituloBloco icone={PieChart} titulo="Formas de pagamento" />
+        <BarrasHorizontais itens={formasDePagamento([f])} porcentagem total rotuloTotal="Total do caixa" descricao="Total do caixa por forma de pagamento" />
+        {notaDinheiroGaveta([f]) && <p className="text-[11px] text-gray-500 dark:text-gray-400">{notaDinheiroGaveta([f])}</p>}
       </section>
 
       <Bloco icone={Store} titulo="Caixa LC">
