@@ -81,11 +81,12 @@ export async function reabrirAcerto(mes: string, motivo: string): Promise<void> 
 export async function atribuirConsumo(consumo: ConsumoDoMes, funcionario: Pick<Funcionario, 'id' | 'nome'>): Promise<void> {
   const { data, error } = await supabase
     .from('relatorios')
-    .select('consumo_loja_mensal')
+    .select('consumo_loja_mensal, updated_at')
     .eq('id', consumo.relatorioId)
     .single()
   if (error) throw error
-  const lista = ((data as { consumo_loja_mensal: ConsumoItem[] | null }).consumo_loja_mensal ?? []).slice()
+  const linha = data as { consumo_loja_mensal: ConsumoItem[] | null; updated_at: string }
+  const lista = (linha.consumo_loja_mensal ?? []).slice()
   const atual = lista[consumo.indice]
   if (!atual || Math.round(Number(atual.valor) * 100) !== Math.round(consumo.valor * 100) || (atual.pessoa ?? '') !== consumo.pessoa) {
     throw new ErroAmigavel('Esse relatório foi alterado enquanto você corrigia. Recarregue a página e tente de novo.')
@@ -95,7 +96,11 @@ export async function atribuirConsumo(consumo: ConsumoDoMes, funcionario: Pick<F
     .from('relatorios')
     .update({ consumo_loja_mensal: lista })
     .eq('id', consumo.relatorioId)
+    // Só grava se ninguém salvou o relatório entre a leitura e agora (senão a lista pode ter mudado).
+    .eq('updated_at', linha.updated_at)
     .select('id')
   if (erroSalvar) throw erroSalvar
-  if (!salvo || salvo.length === 0) throw new ErroAmigavel('Não consegui salvar a correção (sem permissão?).')
+  if (!salvo || salvo.length === 0) {
+    throw new ErroAmigavel('Esse relatório foi salvo agora mesmo (no outro aparelho?). Recarregue a página e tente de novo.')
+  }
 }

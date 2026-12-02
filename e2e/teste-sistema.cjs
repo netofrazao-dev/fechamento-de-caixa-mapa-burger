@@ -78,6 +78,17 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
     return trocas === 0 && document.activeElement !== a
   })
   ok(focoFicou, 'campos de dinheiro tocados em seguida: o foco fica no último (sem vai e vem)')
+  // Digitado tecla por tecla com ponto de milhar (jeito comum no PC): antes virava R$ 1,44.
+  await campo('Débito').first().click()
+  await campo('Débito').first().pressSequentially('1.446,50')
+  await campo('Débito').first().press('Tab')
+  ok((await campo('Débito').first().inputValue()) === '1.446,50', 'campo de dinheiro: "1.446,50" digitado com ponto de milhar fica R$ 1.446,50')
+  // Apaga do jeito de uma pessoa (selecionar tudo e apagar).
+  await campo('Débito').first().click()
+  await page.keyboard.press('ControlOrMeta+A')
+  await page.keyboard.press('Backspace')
+  await campo('Débito').first().press('Tab')
+  ok((await campo('Débito').first().inputValue()) === '', 'apagar o campo deixa R$ 0,00')
   await preencher(campo('Dinheiro no fechamento'), '150,50', '150,50')
   await preencher(campo('PIX').first(), '200', '200,00')
   await esperarTexto('SOBROU DINHEIRO R$ 350,50')

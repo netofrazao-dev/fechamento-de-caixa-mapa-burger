@@ -28,4 +28,8 @@ if $PSQL -c "$(cat migration_v4_seguranca.sql)" >/dev/null 2>&1; then
 fi
 echo "v4 recusa rodar sem e-mail: ok"
 
+# Alguém roda de novo só o arquivo dos rascunhos (o README manda rodar "se ainda não tem a tabela"):
+# não pode reabrir a tabela. O teste confere logo abaixo.
+$PSQL -c "$(cat migration_rascunhos.sql)" >/dev/null 2>&1 || { echo "ERRO ao rodar de novo migration_rascunhos.sql"; exit 1; }
+
 $PSQL -f testes/testes.sql 2>&1 | sed -n 's/^psql:.*NOTICE:  //p; s/^NOTICE:  //p; /TODOS OS TESTES/p; /FALHOU/p; /ERROR/p'

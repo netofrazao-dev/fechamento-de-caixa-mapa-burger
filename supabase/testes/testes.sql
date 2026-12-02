@@ -187,6 +187,9 @@ reset role;
 set role anon;
 select public.t_deve_falhar('select count(*) from rascunhos', 'permission denied', 'sem login não lê os rascunhos compartilhados');
 reset role;
+select public.t_confere(
+  (select count(*) = 0 from pg_policies where schemaname = 'public' and tablename = 'rascunhos' and (qual = 'true' or roles @> '{public}')),
+  'rodar a migração dos rascunhos de novo não abre a tabela para qualquer login');
 
 -- ---------------- Marmitas no relatório e suprimento no fechamento (v10) ----------------
 select public.t_como('dono@teste.com');
