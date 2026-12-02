@@ -31,6 +31,11 @@ export function mensagemErro(e: unknown, padrao = 'Algo deu errado. Tente de nov
 
   if (e instanceof ErroAmigavel) return e.message
 
+  // Depois de publicar uma versão nova, arquivos da versão antiga (como o gerador de PDF) somem.
+  // Antes isso aparecia como "Sem conexão com a internet", o que confundia.
+  if (ehArquivoDeVersaoAntiga(msg)) {
+    return 'O sistema foi atualizado. Recarregue a página (feche e abra o app) e tente de novo — o que foi preenchido fica guardado.'
+  }
   if (/failed to fetch|networkerror|network request failed|load failed|fetch failed/i.test(msg)) {
     return 'Sem conexão com a internet. Nada foi salvo — confira a conexão e tente de novo.'
   }
@@ -51,9 +56,17 @@ export function mensagemErro(e: unknown, padrao = 'Algo deu errado. Tente de nov
   if (codigo === '23514') {
     return 'O banco recusou os valores porque as contas não batem ou há valor inválido. Confira os campos e tente de novo.'
   }
+  if (codigo === '22003' || /numeric field overflow|out of range/i.test(msg)) {
+    return 'Valor grande demais para guardar. Confira se não digitou zeros a mais.'
+  }
   if (codigo === 'P0001' && msg) return msg
 
   return msg ? `${padrao} (${msg})` : padrao
+}
+
+/** Erro de carregar um pedaço do app que não existe mais (versão nova publicada). */
+export function ehArquivoDeVersaoAntiga(msg: string): boolean {
+  return /dynamically imported module|importing a module script failed|error loading dynamically|chunkloaderror|module script/i.test(msg ?? '')
 }
 
 /** Código do erro do banco, se houver. */

@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { ehArquivoDeVersaoAntiga } from '../lib/erros'
 
 interface State {
   erro: Error | null
@@ -8,9 +9,7 @@ const CHAVE_RECARREGOU = 'mapa-burger-recarregou-apos-atualizacao'
 
 function ehVersaoNova(erro: Error): boolean {
   // Depois de publicar uma versão nova, arquivos antigos deixam de existir.
-  return /dynamically imported module|importing a module script failed|error loading dynamically|chunkloaderror/i.test(
-    erro.message,
-  )
+  return ehArquivoDeVersaoAntiga(erro.message)
 }
 
 /** Evita tela branca: se algo quebrar numa tela, mostra um aviso com botão de recarregar. */
@@ -25,8 +24,11 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, St
     console.error('[tela quebrou]', erro, info.componentStack)
     if (ehVersaoNova(erro)) {
       try {
-        if (!sessionStorage.getItem(CHAVE_RECARREGOU)) {
-          sessionStorage.setItem(CHAVE_RECARREGOU, '1')
+        // Recarrega sozinho uma vez por atualização (não fica recarregando sem parar se o problema for outro).
+        // Antes a marca nunca era apagada: com o app aberto por dias, só a primeira atualização recarregava.
+        const ultima = Number(sessionStorage.getItem(CHAVE_RECARREGOU) ?? 0)
+        if (!ultima || Date.now() - ultima > 60_000) {
+          sessionStorage.setItem(CHAVE_RECARREGOU, String(Date.now()))
           window.location.reload()
         }
       } catch {

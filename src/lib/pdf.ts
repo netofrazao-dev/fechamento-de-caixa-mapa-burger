@@ -1389,7 +1389,8 @@ export async function gerarPdfWhatsApp(params: {
   for (const dataUrl of imagens) {
     if (!dataUrl) continue
     indiceAnexo += 1
-    const { largura, altura } = await dimensoesImagem(dataUrl)
+    // Foto estragada (ou num formato que o PDF não aceita) não pode impedir o PDF de sair: avisa na página.
+    const dimensoes = await dimensoesImagem(dataUrl).catch(() => null)
     doc.addPage()
     const margemAnexo = 14
     doc.setFillColor(...COR_ACCENT)
@@ -1399,6 +1400,18 @@ export async function gerarPdfWhatsApp(params: {
     doc.setTextColor(20)
     doc.text(`Anexo ${indiceAnexo}`, margemAnexo + 5, margemAnexo + 4.8)
     doc.setTextColor(0)
+    const semImagem = () => {
+      doc.setFont('helvetica', 'italic')
+      doc.setFontSize(10)
+      doc.setTextColor(120)
+      doc.text('Não foi possível colocar esta imagem no PDF (arquivo com problema). Mande o print à parte.', margemAnexo, margemAnexo + 18)
+      doc.setTextColor(0)
+    }
+    if (!dimensoes || !dimensoes.largura || !dimensoes.altura) {
+      semImagem()
+      continue
+    }
+    const { largura, altura } = dimensoes
     const larguraDisp = 210 - margemAnexo * 2
     const alturaDisp = 297 - margemAnexo * 2 - 18
     const escala = Math.min(larguraDisp / largura, alturaDisp / altura, 1)
@@ -1406,7 +1419,11 @@ export async function gerarPdfWhatsApp(params: {
     const hFinal = altura * escala
     const xFinal = (210 - wFinal) / 2
     const formato = dataUrl.startsWith('data:image/png') ? 'PNG' : 'JPEG'
-    doc.addImage(dataUrl, formato, xFinal, margemAnexo + 10, wFinal, hFinal)
+    try {
+      doc.addImage(dataUrl, formato, xFinal, margemAnexo + 10, wFinal, hFinal)
+    } catch {
+      semImagem()
+    }
   }
 
   rodapePaginas(doc, margem, `Mapa Burger — Relatório do dia ${formatarData(rel.data)}`)

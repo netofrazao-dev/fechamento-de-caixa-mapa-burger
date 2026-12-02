@@ -110,11 +110,14 @@ export function calcularResultado(params: {
 }
 
 function round2(n: number): number {
-  return Math.round((n + Number.EPSILON) * 100) / 100
+  const r = Math.round((n + Number.EPSILON) * 100) / 100
+  return r === 0 ? 0 : r // sem "-0"
 }
 
+/** "R$ 1.234,50". Valor inválido vira R$ 0,00; "-0" não aparece como "-R$ 0,00". */
 export function formatarMoeda(valor: number): string {
-  return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+  const v = Number.isFinite(valor) && valor !== 0 ? valor : 0
+  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 }
 
 /** Soma as quantidades de todos os pratos contados num fechamento. */

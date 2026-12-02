@@ -131,16 +131,18 @@ export async function listarValesDoMes(mes: string): Promise<Vale[]> {
   garantirMes(mes)
   const { inicio, fim } = limitesDoMes(mes)
   try {
-    const { data, error } = await supabase
-      .from('vales')
-      .select(COLUNAS_VALE)
-      .gte('data', inicio)
-      .lte('data', fim)
-      .order('data', { ascending: true })
-      .order('created_at', { ascending: true })
-      .range(0, 9999)
-    if (error) throw error
-    return ((data ?? []) as unknown as ValeRow[]).map(rowToVale)
+    // Em páginas: o servidor devolve no máximo 1000 linhas por vez.
+    const linhas = await buscarTodasAsPaginas<ValeRow>((de, ate) =>
+      supabase
+        .from('vales')
+        .select(COLUNAS_VALE)
+        .gte('data', inicio)
+        .lte('data', fim)
+        .order('data', { ascending: true })
+        .order('created_at', { ascending: true })
+        .range(de, ate) as unknown as PromiseLike<{ data: ValeRow[] | null; error: unknown }>,
+    )
+    return linhas.map(rowToVale)
   } catch (e) {
     throw traduzirErro(e, 'Erro ao carregar os vales.')
   }
