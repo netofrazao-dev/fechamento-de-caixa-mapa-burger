@@ -72,7 +72,7 @@ export default function GraficoVendasDia({
   return (
     <figure className="relative" aria-labelledby={`${id}-titulo`}>
       <figcaption id={`${id}-titulo`} className="sr-only">
-        Vendas por dia no mês, com a média do mês{mediaAnterior ? ` e a média do ${rotuloAnterior}` : ''}.
+        Total do caixa de cada dia, com a média{mediaAnterior ? ` e a média do ${rotuloAnterior}` : ''}.
       </figcaption>
       <svg viewBox={`0 0 ${L} ${A}`} className="w-full h-auto select-none" role="img" aria-hidden="false">
         {/* grade e eixo */}
@@ -147,7 +147,7 @@ export default function GraficoVendasDia({
       {/* legenda das linhas */}
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-gray-500 dark:text-gray-400 mt-1">
         <span className="flex items-center gap-1.5">
-          <span className="inline-block w-2.5 h-2.5 rounded-sm bg-[#eb6834] dark:bg-[#d95926]" /> Vendas do dia
+          <span className="inline-block w-2.5 h-2.5 rounded-sm bg-[#eb6834] dark:bg-[#d95926]" /> Caixa do dia
         </span>
         {mediaAtual > 0 && (
           <span className="flex items-center gap-1.5">
@@ -175,7 +175,7 @@ export default function GraficoVendasDia({
             <p>Sem fechamento</p>
           ) : (
             <>
-              <p className="tabular-nums">Vendas {formatarMoeda(diaAtivo.vendas)}</p>
+              <p className="tabular-nums">Caixa {formatarMoeda(diaAtivo.vendas)}</p>
               {diaAtivo.status && (
                 <p>
                   {RESULTADO[diaAtivo.status]}

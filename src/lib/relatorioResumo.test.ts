@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formasDePagamento, resumoDoMes, situacaoDoCaixa } from './relatorioResumo'
+import { formasDePagamento, notaDinheiroGaveta, resumoDoMes, situacaoDoCaixa } from './relatorioResumo'
 import { calcularResultado } from './calculations'
 import type { Fechamento } from '../types/fechamento'
 
@@ -37,8 +37,19 @@ describe('situacaoDoCaixa', () => {
   })
 })
 
+describe('notaDinheiroGaveta', () => {
+  const f = (abertura: number, dinheiroBrendi: number) =>
+    ({ lc: { dinheiroAbertura: abertura }, brendi: { dinheiro: dinheiroBrendi } }) as unknown as Fechamento
+  it('explica que o dinheiro contado já tem o troco de abertura e o dinheiro do Brendi', () => {
+    expect(sem(notaDinheiroGaveta([f(150, 30), f(150, 0)])!)).toBe(
+      'Dinheiro na gaveta é o que foi contado no fechamento: já inclui o troco de abertura (R$ 300,00) e o dinheiro recebido pelo Brendi (R$ 30,00), e já está sem o que saiu em sangrias.',
+    )
+    expect(notaDinheiroGaveta([f(0, 0)])).toBeNull()
+  })
+})
+
 describe('resumoDoMes', () => {
-  it('conta dias, média, saldo e melhor/pior dia', () => {
+  it('conta dias e resultado, saldo e maior/menor caixa — sem somar o total do caixa (tem o troco de abertura)', () => {
     const frases = resumoDoMes({
       dias: [
         { data: '2026-11-01', totalCaixaDia: 4210.5, diferencaFinalDia: 0 },
@@ -48,11 +59,11 @@ describe('resumoDoMes', () => {
       diasSemFechamento: 0,
       totalMarmitas: 128,
     }).map(sem)
-    expect(frases[0]).toBe('Vendas no caixa: R$ 12.774,80 em 3 dia(s) — média de R$ 4.258,27 por dia.')
-    expect(frases[1]).toBe('O caixa fechou certinho em 1 dia(s), sobrou em 1 e faltou em 1.')
-    expect(frases[2]).toBe('Somando o mês, faltaram R$ 18,80 no total.')
-    expect(frases[3]).toContain('Melhor dia: 03/11')
-    expect(frases[4]).toBe('Marmitas vendidas: 128 (média de 43 por dia).')
+    expect(frases[0]).toBe('3 dia(s) com fechamento: o caixa fechou certinho em 1, sobrou em 1 e faltou em 1.')
+    expect(frases[1]).toBe('Somando o mês, faltaram R$ 18,80 no total.')
+    expect(frases[2]).toBe('Maior total no caixa: 03/11 (R$ 4.674,30). Menor: 02/11 (R$ 3.890,00).')
+    expect(frases[3]).toBe('Marmitas vendidas: 128 (média de 43 por dia).')
+    expect(frases.join(' ')).not.toMatch(/vendas no caixa|12\.774/i)
   })
   it('mês vazio', () => {
     expect(resumoDoMes({ dias: [], diasSemFechamento: 3, totalMarmitas: 0 })).toHaveLength(1)

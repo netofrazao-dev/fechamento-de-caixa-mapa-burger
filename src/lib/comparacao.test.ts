@@ -38,13 +38,13 @@ describe('compararMeses', () => {
     expect(c.ateDia).toBe(2)
     expect(c.anterior.vendas).toBe(2000) // sem o dia 25
     expect(sem(fraseComparacao(c, 'outubro'))).toBe(
-      'Vendas 8% maiores que no mesmo período de outubro (até o dia 2): R$ 2.160,00 contra R$ 2.000,00.',
+      'Total do caixa 8% maior que no mesmo período de outubro (até o dia 2): R$ 2.160,00 contra R$ 2.000,00.',
     )
     expect(c.mediaDiaAnteriorMesInteiro).toBe(2333.33)
   })
   it('mês passado: compara mês inteiro', () => {
     const c = compararMeses({ mes: '2026-11', fechamentos: [f('2026-11-01', 6300)], fechamentosAnterior: anterior, hoje: '2026-12-10' })
     expect(c.ateDia).toBeNull()
-    expect(sem(fraseComparacao(c, 'outubro'))).toBe('Vendas 10% menores que em outubro: R$ 6.300,00 contra R$ 7.000,00.')
+    expect(sem(fraseComparacao(c, 'outubro'))).toBe('Total do caixa 10% menor que em outubro: R$ 6.300,00 contra R$ 7.000,00.')
   })
 })

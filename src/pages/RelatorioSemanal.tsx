@@ -15,7 +15,7 @@ import { listarFechamentos } from '../lib/fechamentoService'
 import { listarRelatorios } from '../lib/relatorioService'
 import { listarValesDoMes } from '../lib/valeService'
 import { agregarVendasPorPrato, comMarmitasDoRelatorio, formatarMoeda } from '../lib/calculations'
-import { formasDePagamento, resumoDoMes, statusPorDiferenca } from '../lib/relatorioResumo'
+import { formasDePagamento, notaDinheiroGaveta, resumoDoMes, statusPorDiferenca } from '../lib/relatorioResumo'
 import { variacao, type Variacao } from '../lib/comparacao'
 import { compararSemanas, diasDaSemana, fimDaSemana, fraseComparacaoSemana, rotuloSemana, semanaDe, somarSemanas } from '../lib/semana'
 import { carregarPdf } from '../lib/pdfSobDemanda'
@@ -187,7 +187,7 @@ export default function RelatorioSemanal() {
                 titulo: 'Comparado com a semana passada',
                 frase: fraseComparacaoSemana(comparacao),
                 linhas: [
-                  ['Vendas no caixa', formatarMoeda(comparacao.atual.vendas), formatarMoeda(comparacao.anterior.vendas), variacao(comparacao.atual.vendas, comparacao.anterior.vendas).texto],
+                  ['Total do caixa', formatarMoeda(comparacao.atual.vendas), formatarMoeda(comparacao.anterior.vendas), variacao(comparacao.atual.vendas, comparacao.anterior.vendas).texto],
                   ['Média por dia', formatarMoeda(comparacao.atual.mediaDia), formatarMoeda(comparacao.anterior.mediaDia), variacao(comparacao.atual.mediaDia, comparacao.anterior.mediaDia).texto],
                   ['Diferença (sobra/falta)', formatarMoeda(comparacao.atual.diferenca), formatarMoeda(comparacao.anterior.diferenca), ''],
                   ['Dias que faltou', String(comparacao.atual.diasFaltou), String(comparacao.anterior.diasFaltou), variacao(comparacao.atual.diasFaltou, comparacao.anterior.diasFaltou).texto],
@@ -258,7 +258,7 @@ export default function RelatorioSemanal() {
           <section className="cartao-destaque p-4 space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <p className="text-xs text-white/70">Vendas no caixa</p>
+                <p className="text-xs text-white/70">Total do caixa</p>
                 <p className="text-xl font-bold tabular-nums">{formatarMoeda(total)}</p>
               </div>
               <div>
@@ -266,7 +266,7 @@ export default function RelatorioSemanal() {
                 <p className="text-xl font-bold tabular-nums">{formatarMoeda(diferenca)}</p>
               </div>
               <div>
-                <p className="text-xs text-white/70">Registrado no sistema</p>
+                <p className="text-xs text-white/70">Total do sistema</p>
                 <p className="font-semibold tabular-nums">{formatarMoeda(sistema)}</p>
               </div>
               <div>
@@ -301,7 +301,7 @@ export default function RelatorioSemanal() {
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     {[
-                      { r: 'Vendas', a: formatarMoeda(comparacao.atual.vendas), b: formatarMoeda(comparacao.anterior.vendas), v: variacao(comparacao.atual.vendas, comparacao.anterior.vendas) },
+                      { r: 'Total do caixa', a: formatarMoeda(comparacao.atual.vendas), b: formatarMoeda(comparacao.anterior.vendas), v: variacao(comparacao.atual.vendas, comparacao.anterior.vendas) },
                       { r: 'Média por dia', a: formatarMoeda(comparacao.atual.mediaDia), b: formatarMoeda(comparacao.anterior.mediaDia), v: variacao(comparacao.atual.mediaDia, comparacao.anterior.mediaDia) },
                       { r: 'Marmitas', a: String(comparacao.atual.marmitas), b: String(comparacao.anterior.marmitas), v: variacao(comparacao.atual.marmitas, comparacao.anterior.marmitas) },
                       { r: 'Dias que faltou', a: String(comparacao.atual.diasFaltou), b: String(comparacao.anterior.diasFaltou), v: variacao(comparacao.atual.diasFaltou, comparacao.anterior.diasFaltou), menor: true },
@@ -318,7 +318,7 @@ export default function RelatorioSemanal() {
               )}
 
               <section className={`${caixa} p-4 space-y-2`}>
-                <h2 className="text-[15px] font-semibold text-gray-900 dark:text-gray-100">Vendas por dia</h2>
+                <h2 className="text-[15px] font-semibold text-gray-900 dark:text-gray-100">Total do caixa por dia</h2>
                 <GraficoVendasDia
                   dias={diasGrafico}
                   mediaAtual={mediaDia}
@@ -335,8 +335,9 @@ export default function RelatorioSemanal() {
               </section>
 
               <section className={`${caixa} p-4 space-y-3`}>
-                <h2 className="text-[15px] font-semibold text-gray-900 dark:text-gray-100">Como o dinheiro entrou</h2>
-                <BarrasHorizontais itens={formasDePagamento(atual.fechamentos)} porcentagem total descricao="Vendas da semana por forma de pagamento" />
+                <h2 className="text-[15px] font-semibold text-gray-900 dark:text-gray-100">Formas de pagamento</h2>
+                <BarrasHorizontais itens={formasDePagamento(atual.fechamentos)} porcentagem total descricao="Total do caixa da semana por forma de pagamento" />
+                {notaDinheiroGaveta(atual.fechamentos) && <p className="text-[11px] text-gray-500 dark:text-gray-400">{notaDinheiroGaveta(atual.fechamentos)}</p>}
               </section>
 
               {retiradas && <RetiradasCaixa retiradas={retiradas} periodo="semana" />}

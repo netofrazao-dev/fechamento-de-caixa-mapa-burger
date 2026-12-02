@@ -336,7 +336,7 @@ export default function Hoje() {
           </div>
           <div className="grid grid-cols-3 gap-2">
             <div>
-              <p className="text-[11px] text-gray-500 dark:text-gray-400">Vendas</p>
+              <p className="text-[11px] text-gray-500 dark:text-gray-400">Total do caixa</p>
               <p className="font-semibold tabular-nums text-gray-900 dark:text-gray-100">{formatarMoeda(comparacao.atual.vendas)}</p>
             </div>
             <div>
@@ -367,7 +367,7 @@ export default function Hoje() {
               >
                 {vVendas.sentido === 'subiu' ? '▲' : vVendas.sentido === 'caiu' ? '▼' : '='} {vVendas.texto}
               </span>{' '}
-              em vendas comparado aos mesmos dias de {nomeAnterior}.
+              no total do caixa, comparado aos mesmos dias de {nomeAnterior}.
             </p>
           )}
         </Link>

@@ -311,7 +311,7 @@ export default function Historico() {
 
         {atual && graficoPeriodo && graficoPeriodo.some((d) => (d.vendas ?? 0) > 0) && (
           <section className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-3">
-            <h2 className="text-[15px] font-semibold text-gray-900 dark:text-gray-100">Vendas no período</h2>
+            <h2 className="text-[15px] font-semibold text-gray-900 dark:text-gray-100">Total do caixa por dia</h2>
             <GraficoVendasDia dias={graficoPeriodo} mediaAtual={mediaPeriodo} rotuloMedia="Média do período" />
             <h2 className="text-[15px] font-semibold text-gray-900 dark:text-gray-100 pt-2">Como o caixa fechou</h2>
             <BarraResultados
