@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { CheckCircle2, ChevronDown, FileDown, FileText, History, Pencil } from 'lucide-react'
+import { Banknote, CheckCircle2, ChevronDown, FileDown, FileText, History, Pencil, PieChart, Scale, Smartphone, Store, UtensilsCrossed, type LucideIcon } from 'lucide-react'
 import { buscarFechamentoPorId, excluirFechamento } from '../lib/fechamentoService'
 import { buscarRelatorioDoDia } from '../lib/relatorioService'
 import { listarValesDoDia } from '../lib/valeService'
@@ -15,6 +15,7 @@ import { diaDaSemana, formatarDataBr, formatarDataHora } from '../lib/datas'
 import { somarValores } from '../lib/vales'
 import { BotaoExcluir, CaixaErro } from '../components/Avisos'
 import BarrasHorizontais from '../components/graficos/BarrasHorizontais'
+import { IconeBloco } from '../components/ui'
 import { formasDePagamento } from '../lib/relatorioResumo'
 import type { Fechamento, MarmitaItem, RegistroAuditoria, Sangria, Vale } from '../types/fechamento'
 
@@ -90,7 +91,7 @@ export default function FechamentoDetalhe() {
   if (erro) {
     return (
       <div className="max-w-2xl mx-auto p-4 space-y-3">
-        <Link to="/historico" className="text-sm text-gray-500 dark:text-gray-400 hover:underline">
+        <Link to="/historico" className="inline-flex items-center gap-1 rounded-full bg-white dark:bg-gray-900 px-3 py-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-800">
           ← Voltar ao histórico
         </Link>
         <CaixaErro>{erro}</CaixaErro>
@@ -102,48 +103,42 @@ export default function FechamentoDetalhe() {
   const totalSangrias = somarValores(f.sangrias.map((s) => s.valor))
   // Marmitas: contadas no relatório do dia (fechamentos antigos: contadas aqui).
   const marmitasDoDia = doDia?.marmitas.length ? doDia.marmitas : f.marmitas
-  const corDiferenca =
-    f.resultado.status === 'fechou'
-      ? 'text-green-600 dark:text-green-400'
-      : f.resultado.status === 'sobrou'
-        ? 'text-blue-600 dark:text-blue-400'
-        : 'text-red-600 dark:text-red-400'
-
   return (
     <div className="max-w-2xl mx-auto p-4 space-y-3 pb-24">
-      <Link to="/historico" className="text-sm text-gray-500 dark:text-gray-400 hover:underline">
+      <Link to="/historico" className="inline-flex items-center gap-1 rounded-full bg-white dark:bg-gray-900 px-3 py-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-800">
         ← Voltar ao histórico
       </Link>
 
       {salvo && (
-        <div role="status" className="flex items-center gap-2 rounded-xl bg-green-50 dark:bg-green-950/40 px-4 py-3 text-sm text-green-700 dark:text-green-400">
+        <div role="status" className="flex items-center gap-2 rounded-xl bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-900/70 px-4 py-3 text-sm text-green-800 dark:text-green-300">
           <CheckCircle2 size={16} className="shrink-0" /> {salvo}
         </div>
       )}
 
       <header className="flex items-start justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">{formatarDataBr(f.data)}</h1>
-          <p className="text-sm text-gray-400 dark:text-gray-500">{diaDaSemana(f.data)}</p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">{formatarDataBr(f.data)}</h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400">{diaDaSemana(f.data).charAt(0).toUpperCase() + diaDaSemana(f.data).slice(1)}</p>
         </div>
-        <span className={`text-xs font-semibold rounded-full border px-2.5 py-1 shrink-0 ${STATUS_COLOR[f.resultado.status]}`}>
-          {STATUS_LABEL[f.resultado.status]}
-        </span>
       </header>
 
-      {/* Resumo */}
-      <section className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 grid grid-cols-3 gap-2 text-center">
-        <div>
-          <p className="text-[11px] text-gray-400 dark:text-gray-500">Caixa</p>
-          <p className="font-semibold tabular-nums text-gray-900 dark:text-gray-100">{formatarMoeda(f.resultado.totalCaixa)}</p>
+      {/* Resultado do dia */}
+      <section className={`rounded-2xl border-2 p-4 space-y-3 ${STATUS_COLOR[f.resultado.status]}`}>
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-base font-extrabold tracking-wide">{STATUS_LABEL[f.resultado.status]}</span>
+          {f.resultado.status !== 'fechou' && (
+            <span className="text-xl font-extrabold tabular-nums">{formatarMoeda(Math.abs(f.resultado.diferencaFinal))}</span>
+          )}
         </div>
-        <div>
-          <p className="text-[11px] text-gray-400 dark:text-gray-500">Sistema</p>
-          <p className="font-semibold tabular-nums text-gray-900 dark:text-gray-100">{formatarMoeda(f.resultado.totalSistema)}</p>
-        </div>
-        <div>
-          <p className="text-[11px] text-gray-400 dark:text-gray-500">Diferença</p>
-          <p className={`font-bold tabular-nums ${corDiferenca}`}>{formatarMoeda(f.resultado.diferencaFinal)}</p>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="rounded-xl bg-white/70 dark:bg-gray-900/60 px-3 py-2">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">Caixa</p>
+            <p className="font-bold tabular-nums text-gray-900 dark:text-gray-50">{formatarMoeda(f.resultado.totalCaixa)}</p>
+          </div>
+          <div className="rounded-xl bg-white/70 dark:bg-gray-900/60 px-3 py-2">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">Sistema</p>
+            <p className="font-bold tabular-nums text-gray-900 dark:text-gray-50">{formatarMoeda(f.resultado.totalSistema)}</p>
+          </div>
         </div>
       </section>
 
@@ -152,36 +147,36 @@ export default function FechamentoDetalhe() {
         <button
           type="button"
           onClick={baixarPdf}
-          className="flex flex-col items-center gap-1 rounded-xl bg-gray-900 dark:bg-gray-700 py-2.5 text-xs font-semibold text-white"
+          className="flex flex-col items-center gap-1 rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 py-2.5 text-xs font-semibold text-white"
         >
           <FileDown size={18} /> PDF (impressão)
         </button>
         <Link
           to={`/fechamento/${f.id}/editar`}
-          className="flex flex-col items-center gap-1 rounded-xl bg-white dark:bg-gray-900 shadow-sm py-2.5 text-xs font-semibold text-gray-700 dark:text-gray-300"
+          className="flex flex-col items-center gap-1 rounded-xl bg-white dark:bg-gray-900 shadow-sm py-2.5 text-xs font-semibold text-gray-800 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-800"
         >
           <Pencil size={18} /> Editar
         </Link>
         <Link
           to={relatorioId ? `/relatorios/${relatorioId}` : `/relatorios/novo?data=${f.data}`}
-          className="flex flex-col items-center gap-1 rounded-xl bg-white dark:bg-gray-900 shadow-sm py-2.5 text-xs font-semibold text-gray-700 dark:text-gray-300"
+          className="flex flex-col items-center gap-1 rounded-xl bg-white dark:bg-gray-900 shadow-sm py-2.5 text-xs font-semibold text-gray-800 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-800"
         >
           <FileText size={18} /> {relatorioId ? 'Relatório do dia' : 'Criar relatório'}
         </Link>
       </div>
       {dica && (
-        <p role="status" className="rounded-xl bg-blue-50 dark:bg-blue-950/40 px-3.5 py-2.5 text-xs text-blue-900 dark:text-blue-200">
+        <p role="status" className="rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/70 px-3.5 py-2.5 text-xs text-blue-900 dark:text-blue-200">
           {dica}
         </p>
       )}
       {aviso && <CaixaErro>{aviso}</CaixaErro>}
 
-      <section className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-2">
-        <h2 className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide">Como o dinheiro entrou</h2>
+      <section className="cartao p-4 space-y-3">
+        <TituloBloco icone={PieChart} titulo="Como o dinheiro entrou" />
         <BarrasHorizontais itens={formasDePagamento([f])} porcentagem total rotuloTotal="Total do caixa" descricao="Vendas do dia por forma de pagamento" />
       </section>
 
-      <Bloco titulo="Caixa LC">
+      <Bloco icone={Store} titulo="Caixa LC">
         <Linha label="Dinheiro abertura" valor={f.lc.dinheiroAbertura} nota="não entra no total" />
         {f.suprimento > 0 && (
           <>
@@ -204,7 +199,7 @@ export default function FechamentoDetalhe() {
       )}
 
       {f.sangrias.length > 0 && (
-        <Bloco titulo={`Sangrias lançadas no fechamento (antigas) · ${formatarMoeda(totalSangrias)}`}>
+        <Bloco icone={Banknote} titulo={`Sangrias lançadas no fechamento (antigas) · ${formatarMoeda(totalSangrias)}`}>
           {f.sangrias.map((s, i) => (
             <div key={s.id ?? i} className="flex justify-between gap-3 text-sm py-1">
               <span className="text-gray-600 dark:text-gray-300">{s.motivo || '—'}</span>
@@ -214,7 +209,7 @@ export default function FechamentoDetalhe() {
         </Bloco>
       )}
 
-      <Bloco titulo="Brendi">
+      <Bloco icone={Smartphone} titulo="Brendi">
         <Linha label="PIX" valor={f.brendi.pix} />
         <Linha label="Débito" valor={f.brendi.debito} />
         <Linha label="Crédito" valor={f.brendi.credito} />
@@ -223,11 +218,11 @@ export default function FechamentoDetalhe() {
         <Linha label="Total Brendi" valor={f.resultado.totalBrendi} destaque />
       </Bloco>
 
-      <Bloco titulo="Conferência">
+      <Bloco icone={Scale} titulo="Conferência">
         <Linha label="Total Caixa (LC + Brendi)" valor={f.resultado.totalCaixa} destaque />
         <Linha label="Total LC Sistema" valor={f.totalLCSistema} />
         <Linha label="Total Sistema" valor={f.resultado.totalSistema} destaque />
-        <Linha label="Diferença original" valor={f.resultado.diferencaOriginal} />
+        {f.ajuste.tipo && <Linha label="Diferença antes do ajuste" valor={f.resultado.diferencaOriginal} />}
         {f.ajuste.tipo && (
           <Linha
             label={`Ajuste (${f.ajuste.tipo === 'adicionar' ? 'adicionado' : 'removido'})`}
@@ -237,13 +232,13 @@ export default function FechamentoDetalhe() {
         <Linha label="Diferença final" valor={f.resultado.diferencaFinal} destaque />
         {f.observacoes && (
           <div className="pt-2 text-sm">
-            <p className="text-gray-400 dark:text-gray-500 text-xs">Observações</p>
-            <p className="text-gray-700 dark:text-gray-300 whitespace-pre-wrap">{f.observacoes}</p>
+            <p className="text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">Observações</p>
+            <p className="text-gray-800 dark:text-gray-200 whitespace-pre-wrap">{f.observacoes}</p>
           </div>
         )}
       </Bloco>
 
-      <Bloco titulo={`Marmitas vendidas · ${totalMarmitas(marmitasDoDia)}`}>
+      <Bloco icone={UtensilsCrossed} titulo={`Marmitas vendidas · ${totalMarmitas(marmitasDoDia)}`}>
         {marmitasDoDia.length === 0 && (
           <p className="text-sm text-gray-400">Nenhuma marmita contada (a contagem fica no relatório do dia).</p>
         )}
@@ -258,12 +253,12 @@ export default function FechamentoDetalhe() {
       </Bloco>
 
       {/* Histórico de alterações */}
-      <section className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm overflow-hidden">
+      <section className="cartao overflow-hidden">
         <button
           type="button"
           onClick={() => setVerAuditoria((v) => !v)}
           aria-expanded={verAuditoria}
-          className="w-full flex items-center justify-between px-4 py-3 text-sm text-gray-500 dark:text-gray-400"
+          className="w-full flex items-center justify-between px-4 py-3 text-sm font-medium text-gray-600 dark:text-gray-300"
         >
           <span className="flex items-center gap-1.5">
             <History size={15} /> Histórico de alterações
@@ -323,21 +318,21 @@ function SangriasDoDia({ sangrias, vales, relatorioId }: { sangrias: Sangria[]; 
     { titulo: 'Vales', itens: vales.map((v) => ({ texto: v.funcionario + (v.observacao ? ` (${v.observacao})` : ''), valor: v.valor })) },
   ].filter((g) => g.itens.length > 0)
   return (
-    <section className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-2" aria-label="Sangrias e vales do dia">
+    <section className="cartao p-4 space-y-2" aria-label="Sangrias e vales do dia">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide">Sangrias e vales do dia</h2>
+        <TituloBloco icone={Banknote} titulo="Sangrias e vales do dia" />
         {relatorioId && (
-          <Link to={`/relatorios/${relatorioId}`} className="text-xs font-medium text-gray-500 dark:text-gray-400 hover:underline">
+          <Link to={`/relatorios/${relatorioId}`} className="shrink-0 text-xs font-semibold text-marca-800 dark:text-marca-300 hover:underline">
             ver no relatório
           </Link>
         )}
       </div>
       {grupos.map((g) => (
         <div key={g.titulo}>
-          <p className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 pt-1">{g.titulo}</p>
+          <p className="text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400 pt-1">{g.titulo}</p>
           {g.itens.map((i, idx) => (
             <div key={idx} className="flex justify-between gap-3 text-sm py-0.5">
-              <span className="text-gray-600 dark:text-gray-300">{i.texto}</span>
+              <span className="text-gray-700 dark:text-gray-200">{i.texto}</span>
               <span className="tabular-nums text-gray-900 dark:text-gray-100">{formatarMoeda(i.valor)}</span>
             </div>
           ))}
@@ -350,7 +345,7 @@ function SangriasDoDia({ sangrias, vales, relatorioId }: { sangrias: Sangria[]; 
         </div>
       )}
       {r.pix.length > 0 && (
-        <div className="rounded-lg bg-blue-50 dark:bg-blue-950/30 px-3 py-2 text-sm text-blue-900 dark:text-blue-200 space-y-0.5">
+        <div className="rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/70 px-3 py-2 text-sm text-blue-900 dark:text-blue-200 space-y-0.5">
           <p className="text-[11px] font-semibold">Compras no PIX do patrão (fora do total)</p>
           {r.pix.map((s, idx) => (
             <div key={idx} className="flex justify-between gap-3">
@@ -364,10 +359,21 @@ function SangriasDoDia({ sangrias, vales, relatorioId }: { sangrias: Sangria[]; 
   )
 }
 
-function Bloco({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+function TituloBloco({ icone, titulo }: { icone: LucideIcon; titulo: string }) {
   return (
-    <section className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-0.5">
-      <h2 className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide mb-2">{titulo}</h2>
+    <h2 className="flex items-center gap-2.5 text-[15px] font-bold text-gray-900 dark:text-gray-100">
+      <IconeBloco icone={icone} tom="neutro" />
+      {titulo}
+    </h2>
+  )
+}
+
+function Bloco({ icone, titulo, children }: { icone: LucideIcon; titulo: string; children: React.ReactNode }) {
+  return (
+    <section className="cartao p-4 space-y-0.5">
+      <div className="mb-2">
+        <TituloBloco icone={icone} titulo={titulo} />
+      </div>
       {children}
     </section>
   )
@@ -376,17 +382,17 @@ function Bloco({ titulo, children }: { titulo: string; children: React.ReactNode
 function Linha({ label, valor, destaque, nota }: { label: string; valor: number; destaque?: boolean; nota?: string }) {
   return (
     <div className={`flex justify-between gap-3 text-sm py-1 ${destaque ? 'border-t border-gray-100 dark:border-gray-800 mt-1 pt-2' : ''}`}>
-      <span className="text-gray-500 dark:text-gray-400">
+      <span className={destaque ? 'font-semibold text-gray-800 dark:text-gray-100' : 'text-gray-600 dark:text-gray-300'}>
         {label}
-        {nota && <span className="text-[11px] text-gray-400 dark:text-gray-500"> ({nota})</span>}
+        {nota && <span className="text-[11px] text-gray-500 dark:text-gray-400"> ({nota})</span>}
       </span>
       <span
         className={`tabular-nums ${
           destaque
-            ? 'font-semibold text-gray-900 dark:text-gray-100'
+            ? 'font-bold text-gray-900 dark:text-gray-50'
             : valor === 0
-              ? 'text-gray-300 dark:text-gray-600' // zerado: mais apagado, pra os valores de verdade se destacarem
-              : 'text-gray-700 dark:text-gray-300'
+              ? 'text-gray-400 dark:text-gray-500' // zerado: mais apagado, pra os valores de verdade se destacarem
+              : 'font-medium text-gray-900 dark:text-gray-100'
         }`}
       >
         {formatarMoeda(valor)}

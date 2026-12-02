@@ -3,8 +3,6 @@ import { Link, useSearchParams } from 'react-router-dom'
 import {
   AlertTriangle,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   FileDown,
   Lock,
   LockOpen,
@@ -25,9 +23,10 @@ import { mensagemErro } from '../lib/erros'
 import { useAtualizarAoVoltar } from '../lib/useAtualizarAoVoltar'
 import { carregarPdf } from '../lib/pdfSobDemanda'
 import { baixarArquivo, podeCompartilharArquivos } from '../lib/arquivos'
-import { mesValido, nomeMes, rotuloMes, somarMeses } from '../lib/vales'
+import { mesValido, nomeMes, rotuloMes } from '../lib/vales'
 import { formatarDataHora, formatarDiaMes, limitesDoMes, mesLocal } from '../lib/datas'
 import type { AcertoFechado, Funcionario, RelatorioDiario, Vale } from '../types/fechamento'
+import { SeletorMes } from '../components/ui'
 
 interface Dados {
   mes: string
@@ -38,11 +37,11 @@ interface Dados {
 }
 
 const caixa = 'rounded-2xl bg-white dark:bg-gray-900 shadow-sm'
-const botaoEscuro = 'rounded-xl bg-gray-900 dark:bg-gray-700 px-3.5 py-2 text-sm font-semibold text-white disabled:opacity-40'
+const botaoEscuro = 'rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 px-3.5 py-2 text-sm font-semibold text-white disabled:opacity-40'
 const botaoClaro =
   'rounded-xl bg-gray-100 dark:bg-gray-800 px-3.5 py-2 text-sm font-semibold text-gray-700 dark:text-gray-300 disabled:opacity-40'
 const campo =
-  'w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-transparent px-3 py-2 text-sm outline-none focus:border-gray-500'
+  'w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-transparent px-3 py-2 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500'
 
 function paraPdf(linhas: LinhaAcerto[]) {
   return linhas.map((l) => ({
@@ -226,28 +225,11 @@ export default function Acerto() {
     <div className="max-w-2xl mx-auto p-4 space-y-3 pb-24">
       <AbasPessoal mes={mes} />
       <header>
-        <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100">Acerto do mês</h1>
-        <p className="text-xs text-gray-400 dark:text-gray-500">Vales + consumo na loja = quanto descontar do salário de cada um.</p>
+        <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">Acerto do mês</h1>
+        <p className="text-sm text-gray-500 dark:text-gray-400">Vales + consumo na loja = quanto descontar do salário de cada um.</p>
       </header>
 
-      <section className={`${caixa} p-3 flex items-center gap-2`}>
-        <button type="button" onClick={() => trocarMes(somarMeses(mes, -1))} className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800" aria-label="Mês anterior">
-          <ChevronLeft size={18} />
-        </button>
-        <label className="flex-1 flex flex-col items-center">
-          <span className="sr-only">Mês</span>
-          <input
-            type="month"
-            className="w-full max-w-[12rem] text-center rounded-lg border border-gray-200 dark:border-gray-700 bg-transparent px-3 py-2 text-sm outline-none focus:border-gray-500"
-            value={mes}
-            onChange={(e) => trocarMes(e.target.value)}
-          />
-          <span className="text-xs text-gray-400 dark:text-gray-500 mt-1">{nome.charAt(0).toUpperCase() + nome.slice(1)}</span>
-        </label>
-        <button type="button" onClick={() => trocarMes(somarMeses(mes, 1))} className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800" aria-label="Próximo mês">
-          <ChevronRight size={18} />
-        </button>
-      </section>
+      <SeletorMes mes={mes} nome={nome} onTrocar={trocarMes} className={`${caixa}`} />
 
       {erroAtual && (
         <CaixaErro>
@@ -263,18 +245,18 @@ export default function Acerto() {
       {atual && resultado && (
         <>
           {/* Total */}
-          <section className="rounded-2xl bg-gray-900 dark:bg-gray-800 text-white p-4 space-y-3">
+          <section className="cartao-destaque p-4 space-y-3">
             <div>
-              <p className="text-xs text-gray-400">Total a descontar em {rotuloMes(mes)}</p>
+              <p className="text-xs text-white/70">Total a descontar em {rotuloMes(mes)}</p>
               <p className="text-3xl font-bold tabular-nums">{formatarMoeda(resultado.total)}</p>
             </div>
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div>
-                <p className="text-xs text-gray-400">Vales</p>
+                <p className="text-xs text-white/70">Vales</p>
                 <p className="font-semibold tabular-nums">{formatarMoeda(resultado.totalVales)}</p>
               </div>
               <div>
-                <p className="text-xs text-gray-400">Consumo na loja</p>
+                <p className="text-xs text-white/70">Consumo na loja</p>
                 <p className="font-semibold tabular-nums">{formatarMoeda(resultado.totalConsumo)}</p>
               </div>
             </div>
@@ -313,7 +295,7 @@ export default function Acerto() {
 
           {/* Consumo sem funcionário */}
           {pendentes > 0 && (
-            <section className="rounded-2xl bg-amber-50 dark:bg-amber-950/40 p-4 space-y-1">
+            <section className="rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/70 p-4 space-y-1">
               <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-900 dark:text-amber-200">
                 <UserX size={16} /> {pendentes} consumo(s) sem funcionário identificado
               </p>
@@ -339,7 +321,7 @@ export default function Acerto() {
             {acerto ? (
               <>
                 <div className="flex items-start gap-2 text-sm">
-                  <Lock size={16} className="mt-0.5 text-green-600 dark:text-green-400 shrink-0" />
+                  <Lock size={16} className="mt-0.5 text-green-700 dark:text-green-400 shrink-0" />
                   <div>
                     <p className="font-semibold text-gray-900 dark:text-gray-100">Acerto fechado em {formatarDataHora(acerto.fechadoEm)}</p>
                     <p className="text-gray-500 dark:text-gray-400">
@@ -350,7 +332,7 @@ export default function Acerto() {
                   </div>
                 </div>
                 {divergencias.length > 0 && (
-                  <div className="rounded-lg bg-red-50 dark:bg-red-950/40 p-3 text-xs text-red-700 dark:text-red-400 space-y-1">
+                  <div className="rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/70 p-3 text-xs text-red-800 dark:text-red-300 space-y-1">
                     <p className="font-semibold flex items-center gap-1">
                       <AlertTriangle size={14} /> Os valores de hoje não batem com o acerto fechado:
                     </p>

@@ -14,7 +14,7 @@ export function lerTemaSalvo(): Tema {
 
 export function aplicarTema(tema: Tema): void {
   document.documentElement.classList.toggle('dark', tema === 'dark')
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', tema === 'dark' ? '#0a0a0b' : '#f4f5f7')
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', tema === 'dark' ? '#0e1014' : '#e3e6eb')
   try {
     localStorage.setItem(CHAVE, tema)
   } catch {

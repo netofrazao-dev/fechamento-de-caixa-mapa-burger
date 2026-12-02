@@ -30,7 +30,7 @@ export default function RetiradasCaixa({ retiradas, periodo }: { retiradas: Reti
         />
       )}
       {retiradas.pix > 0 && (
-        <p className="flex justify-between gap-3 rounded-lg bg-blue-50 dark:bg-blue-950/30 px-3 py-2 text-sm text-blue-900 dark:text-blue-200">
+        <p className="flex justify-between gap-3 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/70 px-3 py-2 text-sm text-blue-900 dark:text-blue-200">
           <span>Compras no PIX do patrão (fora do total)</span>
           <span className="tabular-nums font-semibold">{formatarMoeda(retiradas.pix)}</span>
         </p>

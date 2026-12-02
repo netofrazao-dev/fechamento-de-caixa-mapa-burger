@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, FileText, PencilLine, Plus } from 'lucide-react'
+import { FileText, PencilLine, Plus } from 'lucide-react'
 import { listarRelatorios } from '../lib/relatorioService'
 import { mensagemErro } from '../lib/erros'
-import { mesValido, nomeMes, rotuloMes, somarMeses, somarValores } from '../lib/vales'
+import { mesValido, nomeMes, rotuloMes, somarValores } from '../lib/vales'
 import { formatarMoeda } from '../lib/calculations'
 import { diaDaSemana, formatarDataBr, limitesDoMes, mesLocal } from '../lib/datas'
 import { CaixaErro } from '../components/Avisos'
@@ -18,6 +18,7 @@ import {
   rascunhosDoAparelho,
   type RascunhoAberto,
 } from '../lib/rascunhosAbertos'
+import { SeletorMes } from '../components/ui'
 
 export default function Relatorios() {
   const [params, setParams] = useSearchParams()
@@ -89,35 +90,18 @@ export default function Relatorios() {
     <div className="max-w-2xl mx-auto p-4 space-y-3 pb-24">
       <header className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100">Relatórios diários</h1>
-          <p className="text-xs text-gray-400 dark:text-gray-500">Um por dia: consumo, estoque, prints e mais.</p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">Relatórios diários</h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Um por dia: consumo, estoque, prints e mais.</p>
         </div>
         <Link
           to="/relatorios/novo"
-          className="flex items-center gap-1.5 rounded-xl bg-gray-900 dark:bg-gray-700 px-3.5 py-2 text-sm font-semibold text-white"
+          className="flex items-center gap-1.5 rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 px-3.5 py-2 text-sm font-semibold text-white"
         >
           <Plus size={16} /> Novo
         </Link>
       </header>
 
-      <section className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-3 flex items-center gap-2">
-        <button type="button" onClick={() => trocarMes(somarMeses(mes, -1))} className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800" aria-label="Mês anterior">
-          <ChevronLeft size={18} />
-        </button>
-        <label className="flex-1 flex flex-col items-center">
-          <span className="sr-only">Mês</span>
-          <input
-            type="month"
-            className="w-full max-w-[12rem] text-center rounded-lg border border-gray-200 dark:border-gray-700 bg-transparent px-3 py-2 text-sm outline-none focus:border-gray-500"
-            value={mes}
-            onChange={(e) => trocarMes(e.target.value)}
-          />
-          <span className="text-xs text-gray-400 dark:text-gray-500 mt-1">{nome.charAt(0).toUpperCase() + nome.slice(1)}</span>
-        </label>
-        <button type="button" onClick={() => trocarMes(somarMeses(mes, 1))} className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800" aria-label="Próximo mês">
-          <ChevronRight size={18} />
-        </button>
-      </section>
+      <SeletorMes mes={mes} nome={nome} onTrocar={trocarMes} />
 
       {emAndamento.map((r) => (
         <section
@@ -132,7 +116,7 @@ export default function Relatorios() {
             Começado e ainda não salvo (rascunho salvo {formatarHoraRascunho(r.salvoEm)}).
           </p>
           <div className="flex gap-2">
-            <Link to={r.link} className="rounded-lg bg-gray-900 dark:bg-gray-700 px-3.5 py-2 text-sm font-semibold text-white">
+            <Link to={r.link} className="rounded-lg bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 px-3.5 py-2 text-sm font-semibold text-white">
               Continuar
             </Link>
             {descartando === r.chave ? (

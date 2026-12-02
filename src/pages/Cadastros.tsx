@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Check, DatabaseBackup, Download, Pencil, Plus, X } from 'lucide-react'
+import { Check, CircleUserRound, CupSoda, DatabaseBackup, Download, Pencil, Plus, Users, UtensilsCrossed, X, type LucideIcon } from 'lucide-react'
 import { useAuth } from '../lib/auth'
+import { CabecalhoBloco } from '../components/ui'
 import { mensagemErro } from '../lib/erros'
 import { normalizarNome } from '../lib/vales'
 import { atualizarFuncionario, criarFuncionario, listarFuncionarios } from '../lib/funcionarioService'
@@ -47,11 +48,12 @@ const servicoProdutosEstoque: ServicoCadastro = {
 
 const caixa = 'rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-3'
 const campo =
-  'w-full min-w-0 rounded-lg border border-gray-200 dark:border-gray-700 bg-transparent px-3 py-2 text-sm outline-none focus:border-gray-500'
+  'w-full min-w-0 rounded-lg border border-gray-200 dark:border-gray-700 bg-transparent px-3 py-2 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500'
 
 function ListaCadastro({
   id,
   titulo,
+  icone,
   explicacao,
   rotuloInativo,
   servico,
@@ -59,6 +61,7 @@ function ListaCadastro({
 }: {
   id?: string
   titulo: string
+  icone: LucideIcon
   explicacao: string
   rotuloInativo: string
   servico: ServicoCadastro
@@ -164,7 +167,7 @@ function ListaCadastro({
                 if (e.key === 'Escape') setEditando(null)
               }}
             />
-            <button type="button" onClick={salvarNome} disabled={ocupado} className="p-2 text-green-600" aria-label="Salvar nome">
+            <button type="button" onClick={salvarNome} disabled={ocupado} className="p-2 text-green-700 dark:text-green-400" aria-label="Salvar nome">
               <Check size={18} />
             </button>
             <button type="button" onClick={() => setEditando(null)} className="p-2 text-gray-400" aria-label="Cancelar">
@@ -202,13 +205,10 @@ function ListaCadastro({
 
   return (
     <section id={id} className={`${caixa} scroll-mt-4`}>
-      <div>
-        <h2 className="text-[15px] font-semibold text-gray-900 dark:text-gray-100">{titulo}</h2>
-        <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">{explicacao}</p>
-      </div>
+      <CabecalhoBloco icone={icone} titulo={titulo} subtitulo={explicacao} />
 
       {erro && (
-        <p role="alert" className="rounded-lg bg-red-50 dark:bg-red-950/40 px-3 py-2 text-sm text-red-700 dark:text-red-400">
+        <p role="alert" className="rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/70 px-3 py-2 text-sm text-red-800 dark:text-red-300">
           {erro}
         </p>
       )}
@@ -233,7 +233,7 @@ function ListaCadastro({
         <button
           type="submit"
           disabled={ocupado || !novo.trim()}
-          className="shrink-0 flex items-center gap-1 rounded-lg bg-gray-900 dark:bg-gray-700 px-3 text-sm font-medium text-white disabled:opacity-40"
+          className="shrink-0 flex items-center gap-1 rounded-lg bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 px-3 text-sm font-medium text-white disabled:opacity-40"
         >
           <Plus size={15} /> Adicionar
         </button>
@@ -319,18 +319,13 @@ function CopiaSeguranca() {
 
   return (
     <section className={caixa}>
-      <div className="flex items-start gap-2">
-        <DatabaseBackup size={18} className="text-gray-500 mt-0.5 shrink-0" />
-        <div>
-          <h2 className="text-[15px] font-semibold text-gray-900 dark:text-gray-100">Cópia de segurança</h2>
-          <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
-            Arquivo com todos os fechamentos, relatórios, vales e cadastros. Se algo for apagado ou der problema na
-            conta, os dados podem ser recuperados a partir dele.
-          </p>
-        </div>
-      </div>
+      <CabecalhoBloco
+        icone={DatabaseBackup}
+        titulo="Cópia de segurança"
+        subtitulo="Um arquivo com tudo (fechamentos, relatórios, vales e cadastros) para recuperar os dados se algo der errado."
+      />
 
-      <p className={`text-xs rounded-lg px-3 py-2 ${atrasada ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300' : 'bg-gray-50 dark:bg-gray-800 text-gray-500 dark:text-gray-400'}`}>
+      <p className={`text-xs rounded-lg px-3 py-2 ${atrasada ? 'bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/70 text-amber-800 dark:text-amber-300' : 'bg-gray-50 dark:bg-gray-800 text-gray-500 dark:text-gray-400'}`}>
         {ultima
           ? `Última cópia baixada neste aparelho: ${formatarDataHora(ultima)}${dias !== null ? ` (há ${dias} dia(s))` : ''}.`
           : 'Nenhuma cópia baixada neste aparelho ainda.'}{' '}
@@ -345,12 +340,12 @@ function CopiaSeguranca() {
         type="button"
         onClick={baixarAgora}
         disabled={Boolean(baixando)}
-        className="w-full flex items-center justify-center gap-2 rounded-xl bg-gray-900 dark:bg-gray-700 py-3 text-sm font-semibold text-white disabled:opacity-60"
+        className="w-full flex items-center justify-center gap-2 rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 py-3 text-sm font-semibold text-white disabled:opacity-60"
       >
         <Download size={16} /> {baixando ? `Copiando ${baixando}...` : 'Baixar cópia completa agora'}
       </button>
       {msg && (
-        <p role="status" className={`text-sm ${msg.ok ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+        <p role="status" className={`text-sm ${msg.ok ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
           {msg.texto}
         </p>
       )}
@@ -423,10 +418,9 @@ function Conta() {
 
   return (
     <section className={caixa}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold text-gray-900 dark:text-gray-100">Minha conta</h2>
-          <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 truncate">{email}</p>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <CabecalhoBloco icone={CircleUserRound} titulo="Minha conta" subtitulo={<span className="block truncate">{email}</span>} />
         </div>
         <button
           type="button"
@@ -457,14 +451,14 @@ function Conta() {
           onChange={(e) => setConfirmacao(e.target.value)}
         />
         {msg && (
-          <p role="status" className={`text-sm ${msg.ok ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+          <p role="status" className={`text-sm ${msg.ok ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
             {msg.texto}
           </p>
         )}
         <button
           type="submit"
           disabled={salvando || !senha}
-          className="rounded-lg bg-gray-900 dark:bg-gray-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+          className="rounded-lg bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
         >
           {salvando ? 'Salvando...' : 'Salvar nova senha'}
         </button>
@@ -485,29 +479,34 @@ export default function Cadastros() {
   return (
     <div className="max-w-2xl mx-auto p-4 space-y-3 pb-24">
       <header>
-        <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100">Cadastros, cópias e conta</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">Cadastros, cópias e conta</h1>
       </header>
       <CopiaSeguranca />
+      <h2 className="titulo-bloco px-1 pt-3">Listas usadas no dia a dia</h2>
       <ListaCadastro
         titulo="Funcionários"
-        explicacao="Aparecem nos vales e no relatório. Desativar tira da lista de seleção, mas mantém os vales e relatórios antigos."
+        icone={Users}
+        explicacao="Aparecem nos vales e no relatório. Desativar tira da lista, mas guarda os vales e relatórios antigos."
         rotuloInativo="desativados"
         servico={servicoFuncionarios}
       />
       <ListaCadastro
         titulo="Pratos (marmitas)"
-        explicacao="Aparecem no contador de marmitas do relatório do dia. Desativar tira do contador, sem mexer nos dias antigos."
+        icone={UtensilsCrossed}
+        explicacao="Aparecem no contador de marmitas do relatório. Desativar tira do contador, sem mexer nos dias antigos."
         rotuloInativo="desativados"
         servico={servicoPratos}
       />
       <ListaCadastro
         id="produtos-estoque"
         titulo="Produtos do estoque (bebidas)"
-        explicacao="Aparecem no Estoque quente do relatório do dia. Chegou um produto novo? Adicione. Parou de vender? Desative: some do relatório, mas os relatórios antigos continuam com a contagem."
+        icone={CupSoda}
+        explicacao="Aparecem no Estoque quente do relatório. Parou de vender? Desative: os relatórios antigos continuam com a contagem."
         rotuloInativo="desativados"
         servico={servicoProdutosEstoque}
         novoNoFim
       />
+      <h2 className="titulo-bloco px-1 pt-3">Conta</h2>
       <Conta />
     </div>
   )

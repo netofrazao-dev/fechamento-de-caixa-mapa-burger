@@ -84,14 +84,14 @@ export default function RedefinirSenha() {
   const f = forca(senha)
   const corForca = ['bg-red-500', 'bg-red-500', 'bg-amber-500', 'bg-green-600'][f.nivel]
   const campo =
-    'w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3.5 py-3 text-base outline-none focus:border-gray-500 focus:ring-2 focus:ring-gray-200 dark:focus:ring-gray-800'
+    'w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3.5 py-3 text-base outline-none focus:border-marca-500 dark:focus:border-marca-500 focus:ring-2 focus:ring-gray-200 dark:focus:ring-gray-800'
 
   return (
     <main className="min-h-screen flex items-center justify-center p-4">
       <div className="w-full max-w-sm space-y-6">
         <div className="flex flex-col items-center gap-3 text-center">
           <img src="/logo-pequeno.jpg" alt="" className="w-16 h-16 rounded-full object-cover shadow-sm" />
-          <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100">Criar senha nova</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">Criar senha nova</h1>
         </div>
 
         <div className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-5 space-y-4">
@@ -99,10 +99,10 @@ export default function RedefinirSenha() {
 
           {estado === 'invalido' && (
             <>
-              <p role="alert" className="rounded-xl bg-red-50 dark:bg-red-950/40 px-3.5 py-3 text-sm text-red-700 dark:text-red-400">
+              <p role="alert" className="rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/70 px-3.5 py-3 text-sm text-red-800 dark:text-red-300">
                 {erroLink}
               </p>
-              <a href="/" className="block text-center rounded-xl bg-gray-900 dark:bg-gray-700 py-3 text-sm font-semibold text-white">
+              <a href="/" className="block text-center rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 py-3 text-sm font-semibold text-white">
                 Ir para o login
               </a>
             </>
@@ -110,10 +110,10 @@ export default function RedefinirSenha() {
 
           {estado === 'concluido' && (
             <>
-              <p role="status" className="flex items-start gap-2 rounded-xl bg-green-50 dark:bg-green-950/40 px-3.5 py-3 text-sm text-green-700 dark:text-green-400">
+              <p role="status" className="flex items-start gap-2 rounded-xl bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-900/70 px-3.5 py-3 text-sm text-green-800 dark:text-green-300">
                 <CheckCircle2 size={18} className="shrink-0" /> Senha alterada! Use a senha nova da próxima vez que entrar.
               </p>
-              <a href="/hoje" className="block text-center rounded-xl bg-gray-900 dark:bg-gray-700 py-3 text-sm font-semibold text-white">
+              <a href="/hoje" className="block text-center rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 py-3 text-sm font-semibold text-white">
                 Ir para o sistema
               </a>
             </>
@@ -171,14 +171,14 @@ export default function RedefinirSenha() {
                 />
               </label>
               {erro && (
-                <p role="alert" className="rounded-xl bg-red-50 dark:bg-red-950/40 px-3.5 py-2.5 text-sm text-red-700 dark:text-red-400">
+                <p role="alert" className="rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/70 px-3.5 py-2.5 text-sm text-red-800 dark:text-red-300">
                   {erro}
                 </p>
               )}
               <button
                 type="submit"
                 disabled={salvando}
-                className="w-full flex items-center justify-center gap-2 rounded-xl bg-gray-900 dark:bg-gray-700 py-3 text-base font-semibold text-white disabled:opacity-50"
+                className="w-full flex items-center justify-center gap-2 rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 py-3 text-base font-semibold text-white disabled:opacity-50"
               >
                 <KeyRound size={16} /> {salvando ? 'Salvando...' : 'Salvar senha nova'}
               </button>

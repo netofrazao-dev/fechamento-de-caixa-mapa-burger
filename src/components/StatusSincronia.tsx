@@ -26,7 +26,7 @@ export function AvisosSincronia({ estado, nome, onFecharChegou, onDescartar }: A
   return (
     <>
       {estado.excluido && (
-        <div role="alert" className="flex gap-2 rounded-xl bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-800 dark:text-red-300">
+        <div role="alert" className="flex gap-2 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/70 px-4 py-3 text-sm text-red-800 dark:text-red-300">
           <AlertTriangle size={16} className="shrink-0 mt-0.5" />
           <span>
             Este {nome} foi excluído em outro aparelho. Se você salvar, ele é criado de novo com o que está na tela.

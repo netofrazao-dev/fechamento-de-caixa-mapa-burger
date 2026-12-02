@@ -18,7 +18,7 @@ export default function ListaLivre({ value, onChange, placeholder }: Props) {
           <input
             type="text"
             placeholder={placeholder}
-            className="flex-1 min-w-0 rounded-lg border border-gray-200 dark:border-gray-700 bg-transparent px-2.5 py-2 text-sm outline-none focus:border-gray-400"
+            className="flex-1 min-w-0 rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent px-2.5 py-2 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500"
             value={texto}
             onChange={(e) => atualizar(i, e.target.value)}
           />

@@ -488,6 +488,9 @@ export class Sincronizador<C> {
     // sem rascunho, a tela começou do que estava salvo (ou vazia).
     const base = local ? (local.base ?? deles) : legado ? (legado.edicao ? deles : tipo.vazio(dataDocumento)) : this.base
     await this.juntar(base, deles, env, bancoRef, env?.versao ?? null, true)
+    // Abrindo a tela sem nada pendente neste aparelho: o que veio da nuvem é só o carregamento
+    // (ex.: o dia já tinha registro salvo), não "chegou do outro aparelho" — não mostra o aviso.
+    if (!restaurado && this.estado.chegou) this.atualizarEstado({ chegou: null })
     this.salvarLocal()
     this.marcarOnline()
     if (this.precisaEmpurrar()) this.agendarEnvio(0)

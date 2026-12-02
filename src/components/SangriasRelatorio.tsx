@@ -51,7 +51,7 @@ export default function SangriasRelatorio({ value, onChange, data, vales, erroVa
           <div
             key={t.tipo}
             className={`rounded-xl p-3 space-y-2 ${
-              t.saiDoCaixa ? 'bg-gray-50 dark:bg-gray-800/60' : 'bg-blue-50 dark:bg-blue-950/30'
+              t.saiDoCaixa ? 'bg-gray-50 dark:bg-gray-800/60' : 'bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/70'
             }`}
           >
             <div>

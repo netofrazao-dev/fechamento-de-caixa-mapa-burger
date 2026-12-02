@@ -47,7 +47,7 @@ export default function Login() {
   }
 
   const campo =
-    'w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3.5 py-3 text-base outline-none focus:border-gray-500 focus:ring-2 focus:ring-gray-200 dark:focus:ring-gray-800'
+    'w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3.5 py-3 text-base outline-none focus:border-marca-500 dark:focus:border-marca-500 focus:ring-2 focus:ring-gray-200 dark:focus:ring-gray-800'
 
   return (
     <main className="min-h-screen flex items-center justify-center p-4">
@@ -55,7 +55,7 @@ export default function Login() {
         <div className="flex flex-col items-center gap-3 text-center">
           <img src="/logo-pequeno.jpg" alt="" className="w-20 h-20 rounded-full object-cover shadow-sm" />
           <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Mapa Burger</h1>
+            <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">Mapa Burger</h1>
             <p className="text-sm text-gray-500 dark:text-gray-400">Fechamento de caixa</p>
           </div>
         </div>
@@ -69,7 +69,7 @@ export default function Login() {
               </p>
             </div>
             {enviado ? (
-              <p role="status" className="rounded-xl bg-green-50 dark:bg-green-950/40 px-3.5 py-3 text-sm text-green-700 dark:text-green-400">
+              <p role="status" className="rounded-xl bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-900/70 px-3.5 py-3 text-sm text-green-800 dark:text-green-300">
                 Pronto! Se esse e-mail estiver cadastrado, o link chega em alguns minutos. Confira também a caixa de spam.
                 O link vale por pouco tempo e só funciona uma vez.
               </p>
@@ -90,14 +90,14 @@ export default function Login() {
                   />
                 </label>
                 {erro && (
-                  <p role="alert" className="rounded-xl bg-red-50 dark:bg-red-950/40 px-3.5 py-2.5 text-sm text-red-700 dark:text-red-400">
+                  <p role="alert" className="rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/70 px-3.5 py-2.5 text-sm text-red-800 dark:text-red-300">
                     {erro}
                   </p>
                 )}
                 <button
                   type="submit"
                   disabled={entrando || !email.trim()}
-                  className="w-full flex items-center justify-center gap-2 rounded-xl bg-gray-900 dark:bg-gray-700 py-3 text-base font-semibold text-white disabled:opacity-50"
+                  className="w-full flex items-center justify-center gap-2 rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 py-3 text-base font-semibold text-white disabled:opacity-50"
                 >
                   <Mail size={16} /> {entrando ? 'Enviando...' : 'Enviar link'}
                 </button>
@@ -154,7 +154,7 @@ export default function Login() {
           </label>
 
           {erro && (
-            <p role="alert" className="rounded-xl bg-red-50 dark:bg-red-950/40 px-3.5 py-2.5 text-sm text-red-700 dark:text-red-400">
+            <p role="alert" className="rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/70 px-3.5 py-2.5 text-sm text-red-800 dark:text-red-300">
               {erro}
             </p>
           )}
@@ -162,7 +162,7 @@ export default function Login() {
           <button
             type="submit"
             disabled={entrando}
-            className="w-full flex items-center justify-center gap-2 rounded-xl bg-gray-900 dark:bg-gray-700 py-3 text-base font-semibold text-white disabled:opacity-50"
+            className="w-full flex items-center justify-center gap-2 rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 py-3 text-base font-semibold text-white disabled:opacity-50"
           >
             <Lock size={16} /> {entrando ? 'Entrando...' : 'Entrar'}
           </button>

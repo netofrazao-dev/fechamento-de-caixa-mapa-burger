@@ -76,7 +76,7 @@ const vale = (f, data, valor) => ({ id: uid(), funcionario: f.nome, funcionario_
   ok((await texto()).includes('R$ 156,00'), 'total: vales 150 + consumo 6 = R$ 156,00 (Pamelinha fora)')
   ok((await texto()).includes('1 consumo(s) sem funcionário identificado'), 'aponta consumo com nome que não bate')
   ok(await page.getByRole('button', { name: 'Fechar acerto do mês' }).isDisabled(), 'não deixa fechar com pendência')
-  ok(await page.getByRole('link', { name: 'Vales', exact: true }).last().evaluate((a) => a.className.includes('text-gray-900')), 'aba Vales do menu fica marcada no Acerto')
+  ok(await page.getByRole('link', { name: 'Vales', exact: true }).last().evaluate((a) => a.getAttribute('aria-current') === 'page'), 'aba Vales do menu fica marcada no Acerto')
   await shot('21-acerto-pendente')
   await page.getByLabel('Quem consumiu Água').selectOption({ label: 'Pâmela' })
   await page.getByRole('button', { name: 'Corrigir' }).click()

@@ -75,7 +75,7 @@ export default function SeletorFuncionarios({ value, onChange, unico }: Props) {
   return (
     <div className="flex flex-wrap gap-2">
       {falhou && (
-        <div className="w-full flex items-center justify-between gap-2 rounded-lg bg-red-50 dark:bg-red-950/40 px-3 py-2 text-xs text-red-700 dark:text-red-400">
+        <div className="w-full flex items-center justify-between gap-2 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/70 px-3 py-2 text-xs text-red-800 dark:text-red-300">
           <span>Não consegui carregar a lista de funcionários (confira a internet ou se o banco está atualizado).</span>
           <button type="button" onClick={carregar} className="shrink-0 font-semibold underline">
             Tentar de novo
@@ -88,7 +88,7 @@ export default function SeletorFuncionarios({ value, onChange, unico }: Props) {
           type="button"
           aria-pressed
           onClick={() => toggle(nome)}
-          className="rounded-full px-3 py-1.5 text-sm font-medium bg-gray-900 dark:bg-gray-700 text-white"
+          className="rounded-full px-3 py-1.5 text-sm font-medium bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 text-white"
         >
           {nome}
         </button>
@@ -101,7 +101,7 @@ export default function SeletorFuncionarios({ value, onChange, unico }: Props) {
           onClick={() => toggle(f.nome)}
           className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
             value.includes(f.nome)
-              ? 'bg-gray-900 dark:bg-gray-700 text-white'
+              ? 'bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 text-white'
               : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
           }`}
         >
@@ -125,7 +125,7 @@ export default function SeletorFuncionarios({ value, onChange, unico }: Props) {
             autoFocus
             type="text"
             placeholder="Nome"
-            className="flex-1 min-w-0 rounded-lg border border-gray-200 dark:border-gray-700 bg-transparent px-2.5 py-1.5 text-sm outline-none focus:border-gray-400"
+            className="flex-1 min-w-0 rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent px-2.5 py-1.5 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500"
             value={novoNome}
             onChange={(e) => setNovoNome(e.target.value)}
             onKeyDown={(e) => {
@@ -139,7 +139,7 @@ export default function SeletorFuncionarios({ value, onChange, unico }: Props) {
             type="button"
             onClick={adicionarNovo}
             disabled={adicionando}
-            className="shrink-0 rounded-lg bg-gray-900 dark:bg-gray-700 px-3 text-xs font-medium text-white disabled:opacity-50"
+            className="shrink-0 rounded-lg bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 px-3 text-xs font-medium text-white disabled:opacity-50"
           >
             {adicionando ? '...' : 'Adicionar'}
           </button>

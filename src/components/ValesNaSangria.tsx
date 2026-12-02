@@ -127,7 +127,7 @@ export default function ValesNaSangria({ data, vales, erroCarregar, onMudou }: P
                     maxLength={300}
                     placeholder="Motivo da exclusão (obrigatório)"
                     aria-label={`Motivo para excluir o vale de ${v.funcionario}`}
-                    className="flex-1 min-w-0 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-2.5 py-1.5 text-sm outline-none focus:border-gray-500"
+                    className="flex-1 min-w-0 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2.5 py-1.5 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500"
                     value={excluindo.motivo}
                     onChange={(e) => setExcluindo({ id: v.id, motivo: e.target.value })}
                   />
@@ -152,7 +152,7 @@ export default function ValesNaSangria({ data, vales, erroCarregar, onMudou }: P
         </p>
       )}
       {erro && (
-        <p role="alert" className="rounded-lg bg-red-50 dark:bg-red-950/40 px-3 py-2 text-xs text-red-700 dark:text-red-400">
+        <p role="alert" className="rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/70 px-3 py-2 text-xs text-red-800 dark:text-red-300">
           {erro}
         </p>
       )}
@@ -185,14 +185,14 @@ export default function ValesNaSangria({ data, vales, erroCarregar, onMudou }: P
               <input
                 maxLength={300}
                 placeholder="(opcional)"
-                className="w-full min-w-0 rounded-lg border border-gray-200 dark:border-gray-700 bg-transparent px-2.5 py-2 text-sm outline-none focus:border-gray-500"
+                className="w-full min-w-0 rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent px-2.5 py-2 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500"
                 value={observacao}
                 onChange={(e) => setObservacao(e.target.value)}
               />
             </label>
           </div>
           {avisos && (
-            <div role="alert" className="rounded-lg bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+            <div role="alert" className="rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/70 px-3 py-2 text-xs text-amber-900 dark:text-amber-200 space-y-1">
               {avisos.map((a) => (
                 <p key={a}>{a}</p>
               ))}
@@ -203,7 +203,7 @@ export default function ValesNaSangria({ data, vales, erroCarregar, onMudou }: P
               type="button"
               disabled={ocupado || !funcionario.length || !(valor > 0) || !dataValida(data)}
               onClick={() => lancar(Boolean(avisos))}
-              className="flex-1 rounded-lg bg-gray-900 dark:bg-gray-700 py-2.5 text-sm font-semibold text-white disabled:opacity-40"
+              className="flex-1 rounded-lg bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 py-2.5 text-sm font-semibold text-white disabled:opacity-40"
             >
               {ocupado ? 'Lançando...' : avisos ? 'Está certo, lançar vale' : 'Lançar vale'}
             </button>

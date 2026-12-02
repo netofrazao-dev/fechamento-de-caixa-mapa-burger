@@ -41,7 +41,7 @@ function Selo({ v, menorEhMelhor }: { v: Variacao; menorEhMelhor?: boolean }) {
   if (v.sentido === 'igual') return <span className="text-[11px] text-gray-500">= igual</span>
   const bom = menorEhMelhor ? v.sentido === 'caiu' : v.sentido === 'subiu'
   return (
-    <span className={`text-[11px] font-semibold ${bom ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+    <span className={`text-[11px] font-semibold ${bom ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
       {v.sentido === 'subiu' ? '▲' : '▼'} {v.texto}
     </span>
   )
@@ -208,14 +208,14 @@ export default function RelatorioSemanal() {
     <div className="max-w-2xl mx-auto p-4 space-y-3 pb-24">
       <AbasResumo />
       <header className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100">Relatório da semana</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">Relatório da semana</h1>
         <div className="flex gap-2">
           {podeCompartilhar && (
             <button type="button" disabled={!linhas.length} onClick={() => exportarPdf(true)} className="flex items-center gap-1.5 rounded-xl bg-green-600 px-3.5 py-2 text-sm font-semibold text-white disabled:opacity-40">
               <Share2 size={16} /> Enviar
             </button>
           )}
-          <button type="button" disabled={!linhas.length} onClick={() => exportarPdf()} className="flex items-center gap-1.5 rounded-xl bg-gray-900 dark:bg-gray-700 px-3.5 py-2 text-sm font-semibold text-white disabled:opacity-40">
+          <button type="button" disabled={!linhas.length} onClick={() => exportarPdf()} className="flex items-center gap-1.5 rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 px-3.5 py-2 text-sm font-semibold text-white disabled:opacity-40">
             <FileDown size={16} /> PDF
           </button>
         </div>
@@ -255,26 +255,26 @@ export default function RelatorioSemanal() {
 
       {atual && (
         <>
-          <section className="rounded-2xl bg-gray-900 dark:bg-gray-800 text-white p-4 space-y-3">
+          <section className="cartao-destaque p-4 space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <p className="text-xs text-gray-400">Vendas no caixa</p>
+                <p className="text-xs text-white/70">Vendas no caixa</p>
                 <p className="text-xl font-bold tabular-nums">{formatarMoeda(total)}</p>
               </div>
               <div>
-                <p className="text-xs text-gray-400">Sobra/falta da semana</p>
+                <p className="text-xs text-white/70">Sobra/falta da semana</p>
                 <p className="text-xl font-bold tabular-nums">{formatarMoeda(diferenca)}</p>
               </div>
               <div>
-                <p className="text-xs text-gray-400">Registrado no sistema</p>
+                <p className="text-xs text-white/70">Registrado no sistema</p>
                 <p className="font-semibold tabular-nums">{formatarMoeda(sistema)}</p>
               </div>
               <div>
-                <p className="text-xs text-gray-400">Marmitas vendidas</p>
+                <p className="text-xs text-white/70">Marmitas vendidas</p>
                 <p className="font-semibold tabular-nums">{totalMarmitas}</p>
               </div>
             </div>
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-white/70">
               {linhas.length} de 7 dia(s) com fechamento · média {formatarMoeda(mediaDia)} por dia
               {atual.totalVales ? ` · vales ${formatarMoeda(atual.totalVales)}` : ''}
             </p>
@@ -387,7 +387,7 @@ export default function RelatorioSemanal() {
                           </Link>
                         </td>
                         <td className="px-3 py-2.5 text-right tabular-nums">{formatarMoeda(l.totalCaixaDia)}</td>
-                        <td className={`px-3 py-2.5 text-right tabular-nums font-medium ${st === 'fechou' ? 'text-green-600 dark:text-green-400' : st === 'sobrou' ? 'text-blue-600 dark:text-blue-400' : 'text-red-600 dark:text-red-400'}`}>
+                        <td className={`px-3 py-2.5 text-right tabular-nums font-medium ${st === 'fechou' ? 'text-green-700 dark:text-green-400' : st === 'sobrou' ? 'text-blue-600 dark:text-blue-400' : 'text-red-600 dark:text-red-400'}`}>
                           {formatarMoeda(l.diferencaFinalDia)}
                         </td>
                         <td className="px-2 py-2.5 text-center">
