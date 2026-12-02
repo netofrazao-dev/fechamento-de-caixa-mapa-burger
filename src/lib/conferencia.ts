@@ -32,12 +32,14 @@ export interface DiaHistorico {
   lc: DadosLC
   brendi: DadosBrendi
   totalLCSistema: number
+  totalVendasLC?: number
 }
 
 /** Precisa de pelo menos tantos dias de histórico para comparar. */
 export const MINIMO_DIAS_HISTORICO = 5
 
-const CAMPOS: { rotulo: string; valor: (d: DiaHistorico) => number }[] = [
+// novo = campo que começou a ser preenchido agora: zerado nos dias antigos não quer dizer "campo errado".
+const CAMPOS: { rotulo: string; valor: (d: DiaHistorico) => number; novo?: boolean }[] = [
   { rotulo: 'Dinheiro no fechamento', valor: (d) => d.lc.dinheiroFechamento },
   { rotulo: 'PIX (LC)', valor: (d) => d.lc.pix },
   { rotulo: 'Débito (LC)', valor: (d) => d.lc.debito },
@@ -51,6 +53,7 @@ const CAMPOS: { rotulo: string; valor: (d: DiaHistorico) => number }[] = [
   { rotulo: 'Crédito online (Brendi)', valor: (d) => d.brendi.creditoOnline },
   { rotulo: 'Dinheiro do Brendi', valor: (d) => d.brendi.dinheiro },
   { rotulo: 'Total LC Sistema', valor: (d) => d.totalLCSistema },
+  { rotulo: 'Total de vendas (LC)', valor: (d) => d.totalVendasLC ?? 0, novo: true },
 ]
 
 /** Valor mínimo para avisar (abaixo disso, mesmo que pareça alto, não incomoda). */
@@ -75,6 +78,7 @@ export function avisosValoresFora(input: DiaHistorico, historico: DiaHistorico[]
     const atual = campo.valor(input)
     if (!(atual > 0)) continue
     const maior = Math.max(...historico.map(campo.valor), 0)
+    if (campo.novo && maior === 0) continue
     if (atual <= Math.max(3 * maior, VALOR_MINIMO_AVISO)) continue
     avisos.push(
       maior > 0
@@ -115,6 +119,9 @@ export function avisosFechamento(
   }
   if (input.totalLCSistema === 0 && resultado.totalCaixa > 0) {
     avisos.push('O "Total LC Sistema" está zerado. Ele vem do computador do LC e é usado na conferência.')
+  }
+  if (!(input.totalVendasLC > 0) && resultado.totalCaixa > 0) {
+    avisos.push('O "Total de vendas" do LC está zerado. Ele vem do computador do LC e é usado no total de vendas do dia.')
   }
   if (Math.abs(resultado.diferencaFinal) >= DIFERENCA_RELEVANTE && !input.observacoes.trim()) {
     const tipo = resultado.diferencaFinal > 0 ? 'sobrando' : 'faltando'

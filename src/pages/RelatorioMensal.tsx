@@ -24,7 +24,7 @@ import RetiradasCaixa from '../components/RetiradasCaixa'
 import PainelDiasSemFechamento from '../components/PainelDiasSemFechamento'
 import { listarDiasLojaFechada, semDiasFechados, type DiaLojaFechada } from '../lib/lojaFechadaService'
 import { retiradasDoPeriodo } from '../lib/sangrias'
-import { formasDePagamento, notaDinheiroGaveta, statusPorDiferenca } from '../lib/relatorioResumo'
+import { formasDePagamento, notaDinheiroGaveta, statusPorDiferenca, vendasDoPeriodo } from '../lib/relatorioResumo'
 import { SeletorMes } from '../components/ui'
 
 function agruparPorDia(fechamentos: Fechamento[]): (LinhaRelatorioMensal & { fechamentoId: string })[] {
@@ -137,6 +137,7 @@ export default function RelatorioMensal() {
     [atual],
   )
 
+  const vendas = useMemo(() => vendasDoPeriodo(atual?.fechamentos ?? []), [atual])
   const resumo = useMemo(() => {
     const { inicio, fim } = limitesDoMes(mes)
     const hoje = hojeLocal()
@@ -266,16 +267,16 @@ export default function RelatorioMensal() {
           <section className="cartao-destaque p-4 space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <p className="text-xs text-white/70">Total do caixa</p>
-                <p className="text-xl font-bold tabular-nums">{formatarMoeda(resumo.caixa)}</p>
+                <p className="text-xs text-white/70">Total de vendas</p>
+                <p className="text-xl font-bold tabular-nums">{vendas.diasCom > 0 ? formatarMoeda(vendas.total) : '—'}</p>
               </div>
               <div>
                 <p className="text-xs text-white/70">Diferença do mês</p>
                 <p className="text-xl font-bold tabular-nums">{formatarMoeda(resumo.diferenca)}</p>
               </div>
               <div>
-                <p className="text-xs text-white/70">Total do sistema</p>
-                <p className="font-semibold tabular-nums">{formatarMoeda(resumo.sistema)}</p>
+                <p className="text-xs text-white/70">Total do caixa</p>
+                <p className="font-semibold tabular-nums">{formatarMoeda(resumo.caixa)}</p>
               </div>
               <div>
                 <p className="text-xs text-white/70">Marmitas vendidas</p>
@@ -286,6 +287,13 @@ export default function RelatorioMensal() {
               {linhas.length} dia(s) com fechamento · {linhas.length - resumo.faltou.length - resumo.sobrou} fecharam ·{' '}
               {resumo.sobrou} sobrou · {resumo.faltou.length} faltou
             </p>
+            {vendas.diasSem > 0 && (
+              <p className="text-xs text-white/70">
+                {vendas.diasCom === 0
+                  ? 'Total de vendas: preencha o "Total de vendas" do LC no fechamento (dias antigos não têm).'
+                  : `Total de vendas sem ${vendas.diasSem} dia(s) antigo(s), que não têm o "Total de vendas" do LC.`}
+              </p>
+            )}
             {atual.totalVales !== null && (
               <Link to={`/vales?mes=${mes}`} className="block text-xs text-white/85 underline">
                 Vales (adiantamentos) do mês: {formatarMoeda(atual.totalVales)}
@@ -348,7 +356,7 @@ export default function RelatorioMensal() {
           {linhas.length > 0 && (
             <section className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-3">
               <h2 className="text-[15px] font-semibold text-gray-900 dark:text-gray-100">Formas de pagamento</h2>
-              <BarrasHorizontais itens={formasDePagamento(atual.fechamentos)} porcentagem total descricao="Total do caixa do mês por forma de pagamento" />
+              <BarrasHorizontais itens={formasDePagamento(atual.fechamentos)} porcentagem total rotuloTotal="Total do caixa" descricao="Total do caixa do mês por forma de pagamento" />
               {notaDinheiroGaveta(atual.fechamentos) && <p className="text-[11px] text-gray-500 dark:text-gray-400">{notaDinheiroGaveta(atual.fechamentos)}</p>}
             </section>
           )}

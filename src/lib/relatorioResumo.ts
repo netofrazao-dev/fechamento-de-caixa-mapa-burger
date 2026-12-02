@@ -3,7 +3,7 @@
  * sistema no dia a dia entender: patrões, contador).
  */
 import type { Fechamento, StatusFechamento } from '../types/fechamento'
-import { formatarMoeda } from './calculations'
+import { formatarMoeda, totalVendasDoDia } from './calculations'
 import { somarValores } from './vales'
 
 export interface ItemPagamento {
@@ -18,7 +18,7 @@ export interface ItemPagamento {
 export function formasDePagamento(fechamentos: Fechamento[]): ItemPagamento[] {
   const soma = (f: (x: Fechamento) => number) => somarValores(fechamentos.map(f))
   const itens: ItemPagamento[] = [
-    { rotulo: 'Dinheiro na gaveta', valor: soma((f) => f.lc.dinheiroFechamento) },
+    { rotulo: ROTULO_DINHEIRO_CAIXA, valor: soma((f) => f.lc.dinheiroFechamento) },
     { rotulo: 'PIX', valor: soma((f) => f.lc.pix + f.brendi.pix) },
     { rotulo: 'Cartão de débito', valor: soma((f) => f.lc.debito + f.brendi.debito) },
     { rotulo: 'Cartão de crédito', valor: soma((f) => f.lc.credito + f.brendi.credito) },
@@ -30,20 +30,48 @@ export function formasDePagamento(fechamentos: Fechamento[]): ItemPagamento[] {
   return itens.filter((i) => i.valor > 0).sort((a, b) => b.valor - a.valor)
 }
 
+/** Nome do dinheiro em espécie contado no fim (o que fica na gaveta para o próximo turno). */
+export const ROTULO_DINHEIRO_CAIXA = 'Dinheiro em espécie que ficou no caixa no fim'
+
 /**
- * Explica o "Dinheiro na gaveta": é o que foi contado no fechamento, então já tem
- * o troco de abertura e o dinheiro do Brendi dentro, e já está sem o que saiu em
- * sangrias. Por isso o total do caixa não é "vendas". Null se não há o que explicar.
+ * Explica o dinheiro em espécie que ficou no caixa: é o que foi deixado na gaveta
+ * para o próximo turno, então já tem o troco de abertura e o dinheiro do Brendi
+ * dentro, e já está sem o que saiu em sangrias. Null se não há dinheiro.
  */
 export function notaDinheiroGaveta(fechamentos: Fechamento[]): string | null {
+  const dinheiro = somarValores(fechamentos.map((f) => f.lc.dinheiroFechamento))
+  if (dinheiro <= 0) return null
   const abertura = somarValores(fechamentos.map((f) => f.lc.dinheiroAbertura))
   const brendi = somarValores(fechamentos.map((f) => f.brendi.dinheiro))
   const dentro = [
     abertura > 0 ? `o troco de abertura (${formatarMoeda(abertura)})` : '',
     brendi > 0 ? `o dinheiro recebido pelo Brendi (${formatarMoeda(brendi)})` : '',
   ].filter(Boolean)
-  if (dentro.length === 0) return null
-  return `Dinheiro na gaveta é o que foi contado no fechamento: já inclui ${dentro.join(' e ')}, e já está sem o que saiu em sangrias.`
+  return (
+    `${ROTULO_DINHEIRO_CAIXA} = o que foi deixado na gaveta para o próximo turno` +
+    (dentro.length ? `. Já inclui ${dentro.join(' e ')}` : '') +
+    ', e já está sem o que saiu em sangrias. Não é o total de vendas.'
+  )
+}
+
+/**
+ * Total de vendas de um período: soma, dia a dia, "Total de vendas" do LC + Total Brendi.
+ * Dia sem o total de vendas do LC (fechamentos antigos) fica de fora e é contado em diasSem.
+ */
+export function vendasDoPeriodo(fechamentos: Fechamento[]): { total: number; diasCom: number; diasSem: number } {
+  const porDia = new Map<string, (number | null)[]>()
+  for (const f of fechamentos) porDia.set(f.data, [...(porDia.get(f.data) ?? []), totalVendasDoDia(f)])
+  let total = 0
+  let diasCom = 0
+  let diasSem = 0
+  for (const valores of porDia.values()) {
+    if (valores.some((v) => v === null)) diasSem++
+    else {
+      diasCom++
+      total = somarValores([total, ...(valores as number[])])
+    }
+  }
+  return { total, diasCom, diasSem }
 }
 
 export function statusPorDiferenca(diferenca: number): StatusFechamento {

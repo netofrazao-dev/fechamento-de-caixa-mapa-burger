@@ -1,13 +1,13 @@
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import type { ConsumoItem, Fechamento, RelatorioDiario, Sangria, StatusFechamento } from '../types/fechamento'
-import { agregarVendasPorPrato, formatarMoeda, STATUS_LABEL, totalMarmitas } from './calculations'
+import { agregarVendasPorPrato, formatarMoeda, STATUS_LABEL, totalMarmitas, totalVendasDoDia } from './calculations'
 import { semAcento } from './texto'
 import { descricaoVale, infoTipoSangria, resumoSangrias, tipoDaSangria, type RetiradasPeriodo, type ValeDaSangria } from './sangrias'
 import { centralizar, COLUNAS_RECIBO, linhaComValor, quebrarTexto, separadorTexto } from './reciboTexto'
 import { LOGO_MAPA_BURGER_JPEG } from './brand'
 import { compartilharOuBaixar, type ResultadoEntrega } from './arquivos'
-import { formasDePagamento, notaDinheiroGaveta, resumoDoMes, situacaoDoCaixa, type ItemPagamento } from './relatorioResumo'
+import { formasDePagamento, notaDinheiroGaveta, resumoDoMes, situacaoDoCaixa, vendasDoPeriodo, type ItemPagamento } from './relatorioResumo'
 
 function formatarData(iso: string): string {
   const [ano, mes, dia] = iso.split('-')
@@ -162,6 +162,15 @@ function escreverFechamento(r: ReciboTermico, f: Fechamento) {
   r.espaco(1)
   r.linha(STATUS_LABEL[f.resultado.status], { negrito: true, centro: true, tamanho: 11 })
   r.separador()
+  const vendas = totalVendasDoDia(f)
+  if (vendas !== null) {
+    r.linha('VENDAS DO DIA', { negrito: true })
+    r.linhaValor('Total vendas LC', f.totalVendasLC)
+    r.linhaValor('Total Brendi', f.resultado.totalBrendi)
+    r.espaco(1)
+    r.linhaTexto('TOTAL DE VENDAS', formatarMoeda(vendas), { negrito: true })
+    r.separador()
+  }
   // Impressão enxuta: só o total de marmitas (o detalhe por prato fica na tela e no PDF do WhatsApp).
   if (totalMarmitas(f.marmitas) > 0) r.linhaTexto('Marmitas vendidas', String(totalMarmitas(f.marmitas)), { negrito: true })
   if (f.suprimento > 0 && f.suprimentoObs) {
@@ -295,6 +304,13 @@ export interface LinhaRelatorioMensal {
   diferencaFinalDia: number
 }
 
+/** Total de vendas de vários fechamentos (null se algum não tem o total de vendas do LC). */
+function vendasDosFechamentos(fechamentos: Fechamento[]): number | null {
+  if (fechamentos.length === 0) return null
+  const valores = fechamentos.map((f) => totalVendasDoDia(f))
+  return valores.some((v) => v === null) ? null : somaCentavos(valores as number[])
+}
+
 function somaCentavos(valores: number[]): number {
   return valores.reduce((acc, v) => acc + Math.round(v * 100), 0) / 100
 }
@@ -405,9 +421,11 @@ export async function gerarPdfMensal(params: {
   y = faixaSituacao(doc, margem, y, larguraUtil, linhas.length ? `${textos.prefixo}: ${situacao.titulo}` : 'SEM FECHAMENTOS NO PERÍODO', linhas.length ? situacao.status : null)
 
   // Cards
-  // Sem "total do caixa" somado: o dinheiro contado na gaveta inclui o troco de abertura,
-  // então a soma do período não é "vendas" (os totais de cada dia ficam na tabela "Dia a dia").
+  // Total de vendas = soma, dia a dia, do "Total de vendas" do LC + Total Brendi.
+  // (O total do caixa não é somado: o dinheiro contado na gaveta tem o troco de abertura dentro.)
+  const vendas = vendasDoPeriodo(fechamentos)
   const cards = [
+    ...(vendas.diasCom > 0 ? [{ label: 'Total de vendas', valor: formatarMoeda(vendas.total) }] : []),
     { label: 'Dias com fechamento', valor: String(linhas.length) },
     { label: 'Marmitas vendidas', valor: String(totalMarmitasMes) },
   ]
@@ -416,6 +434,14 @@ export async function gerarPdfMensal(params: {
     desenharCardResumo(doc, { x: margem + i * (larguraCard + 4), y, largura: larguraCard, altura: 18, label: c.label, valor: c.valor }),
   )
   y += 24
+  if (vendas.diasCom > 0 && vendas.diasSem > 0) {
+    doc.setFont('helvetica', 'italic')
+    doc.setFontSize(8.5)
+    doc.setTextColor(120)
+    doc.text(`Total de vendas sem ${vendas.diasSem} dia(s) antigo(s), que não têm o "Total de vendas" do LC.`, margem, y - 2)
+    doc.setTextColor(0)
+    y += 4
+  }
 
   // Resumo em frases
   y = tituloSecaoPdf(doc, textos.resumo, y, margem, larguraUtil)
@@ -485,6 +511,7 @@ export async function gerarPdfMensal(params: {
     y = desenharBarras(doc, pagamentos, margem, y, larguraUtil)
     const nota = notaDinheiroGaveta(fechamentos)
     if (nota) {
+      y += 1.5
       doc.setFont('helvetica', 'italic')
       doc.setFontSize(8.5)
       doc.setTextColor(120)
@@ -542,6 +569,7 @@ export async function gerarPdfMensal(params: {
       margin: { left: margem, right: margem },
       head: [[
         'Dia',
+        { content: 'Vendas', styles: { halign: 'right' } },
         { content: 'Total do caixa', styles: { halign: 'right' } },
         { content: 'No sistema', styles: { halign: 'right' } },
         { content: 'Diferença', styles: { halign: 'right' } },
@@ -549,6 +577,10 @@ export async function gerarPdfMensal(params: {
       ]],
       body: linhas.map((l) => [
         `${formatarData(l.data).slice(0, 5)} ${DIAS_CURTOS[diaSemanaNumero(l.data)]}`,
+        (() => {
+          const v = vendasDosFechamentos([l.manha, l.noite].filter(Boolean) as Fechamento[])
+          return v === null ? '—' : formatarMoeda(v)
+        })(),
         formatarMoeda(l.totalCaixaDia),
         formatarMoeda(l.totalSistemaDia),
         formatarMoeda(l.diferencaFinalDia),
@@ -556,17 +588,18 @@ export async function gerarPdfMensal(params: {
       ]),
       styles: { fontSize: 9, cellPadding: 1.6 },
       headStyles: { fillColor: COR_ESCURO },
-      columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' } },
+      columnStyles: { 1: { halign: 'right', fontStyle: 'bold' }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' } },
       didParseCell: (data) => {
-        if (data.section === 'body' && (data.column.index === 3 || data.column.index === 4)) {
+        if (data.section === 'body' && (data.column.index === 4 || data.column.index === 5)) {
           const status = statusPorDiferenca(linhas[data.row.index]?.diferencaFinalDia ?? 0)
           data.cell.styles.textColor = COR_STATUS[status]
-          if (data.column.index === 4) data.cell.styles.fontStyle = 'bold'
+          if (data.column.index === 5) data.cell.styles.fontStyle = 'bold'
         }
       },
-      // Só a diferença é somada: o total do caixa de cada dia tem o troco de abertura dentro.
+      // Somados só as vendas e a diferença: o total do caixa de cada dia tem o troco de abertura dentro.
       foot: [[
-        'SALDO',
+        'TOTAL',
+        { content: vendas.diasCom > 0 ? formatarMoeda(vendas.total) : '', styles: { halign: 'right' } },
         '',
         '',
         { content: formatarMoeda(totalDiferenca), styles: { halign: 'right' } },
@@ -754,7 +787,9 @@ function desenharBarras(doc: jsPDF, itens: ItemPagamento[], x: number, y: number
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(9.5)
     doc.setTextColor(40)
-    doc.text(item.rotulo, x, y + 3.8)
+    // Nome comprido (ex.: "Dinheiro em espécie que ficou no caixa no fim") quebra em duas linhas.
+    const linhas = doc.splitTextToSize(item.rotulo, lRotulo - 2) as string[]
+    doc.text(linhas, x, y + 3.8)
     doc.setFillColor(238, 238, 240)
     doc.roundedRect(x + lRotulo, y, lBarra, 5, 1.2, 1.2, 'F')
     doc.setFillColor(...COR_ACCENT)
@@ -764,14 +799,14 @@ function desenharBarras(doc: jsPDF, itens: ItemPagamento[], x: number, y: number
     doc.setFont('helvetica', 'normal')
     doc.setTextColor(130)
     doc.text(porcentagem(item.valor, total), x + largura, y + 3.8, { align: 'right' })
-    y += 7.5
+    y += 7.5 + (linhas.length - 1) * 4
   }
   doc.setDrawColor(225)
   doc.setLineWidth(0.2)
   doc.line(x, y - 1.5, x + largura, y - 1.5)
   doc.setFont('helvetica', 'bold')
   doc.setTextColor(20)
-  doc.text('Total', x, y + 3)
+  doc.text('Total do caixa', x, y + 3)
   doc.text(formatarMoeda(somaCentavos(itens.map((i) => i.valor))), x + lRotulo + lBarra + 2 + lValor, y + 3, { align: 'right' })
   doc.setTextColor(0)
   return y + 7
@@ -1071,7 +1106,10 @@ export async function gerarPdfWhatsApp(params: {
   }
 
   // Os totais do caixa e do sistema ficam só na conferência (página 2), do jeito que foram preenchidos.
+  // Total de vendas do dia = "Total de vendas" do LC + Total Brendi (só quando o do LC foi informado).
+  const vendasDoDia = vendasDosFechamentos(fechamentos)
   const cards = [
+    ...(vendasDoDia !== null ? [{ label: 'Total de vendas do dia', valor: formatarMoeda(vendasDoDia) }] : []),
     { label: 'Marmitas vendidas', valor: String(marmitas || rel.quantidadeVendida || 0) },
     { label: 'Retiradas (sangrias)', valor: formatarMoeda(totalSangrias) },
   ]
@@ -1087,6 +1125,7 @@ export async function gerarPdfWhatsApp(params: {
     y = desenharBarras(doc, pagamentos, margem, y, larguraUtil)
     const nota = notaDinheiroGaveta(fechamentos)
     if (nota) {
+      y += 1.5
       doc.setFont('helvetica', 'italic')
       doc.setFontSize(8.5)
       doc.setTextColor(120)
@@ -1203,11 +1242,37 @@ export async function gerarPdfWhatsApp(params: {
     })
     y = finalY(doc) + 5
 
+    const vendasF = totalVendasDoDia(f)
+    if (vendasF !== null) {
+      garantir(30)
+      y = tituloSecaoPdf(doc, `Total de vendas do dia${sufixo}`, y, margem, larguraUtil)
+      const vendasLinhas: [string, string][] = [
+        linha('Total de vendas no LC (já sem a abertura do caixa)', f.totalVendasLC),
+        linha('+ Total Brendi', f.resultado.totalBrendi),
+        linha('= Total de vendas do dia', vendasF),
+      ]
+      autoTable(doc, {
+        startY: y,
+        margin: { left: margem, right: margem },
+        theme: 'plain',
+        body: vendasLinhas,
+        styles: { fontSize: 9.5, cellPadding: { top: 1.2, bottom: 1.2, left: 2, right: 2 } },
+        columnStyles: { 1: { halign: 'right', fontStyle: 'bold' } },
+        didParseCell: (data) => {
+          if (data.row.index === vendasLinhas.length - 1) {
+            data.cell.styles.fontStyle = 'bold'
+            data.cell.styles.fillColor = [242, 242, 244]
+          }
+        },
+      })
+      y = finalY(doc) + 5
+    }
+
     // LC e Brendi lado a lado
     garantir(60)
     const meia = (larguraUtil - 6) / 2
     const lc = semZero([
-      { r: 'Dinheiro', v: f.lc.dinheiroFechamento },
+      { r: 'Dinheiro em espécie no caixa (fim)', v: f.lc.dinheiroFechamento },
       { r: 'PIX', v: f.lc.pix },
       { r: 'Cartão de débito', v: f.lc.debito },
       { r: 'Cartão de crédito', v: f.lc.credito },

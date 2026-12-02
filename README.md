@@ -54,6 +54,12 @@ migração** para salvar relatórios e fechamentos nesta versão.
 login da cozinha foi descontinuada; essa migração tira a tabela de estragos da cozinha e o papel
 "cozinha" da lista de acesso. Pode rodar mesmo sem ter rodado a v11.
 
+**K. Total de vendas:** rode `migration_v13_total_vendas.sql` (depois da v10). O fechamento ganha o campo
+**Total de vendas (LC)**: o valor "Total de vendas" que o LC mostra (ele já desconta a abertura do caixa).
+O sistema calcula **Total de vendas do dia = Total de vendas do LC + Total Brendi** e mostra isso no
+fechamento, nos PDFs e nos resumos da semana e do mês. **Precisa dessa migração** para salvar fechamentos
+nesta versão. Fechamentos antigos ficam sem o total de vendas (aparece "—").
+
 Para incluir alguém depois: crie o login (passo B) e rode
 `insert into public.usuarios_autorizados (email, nome) values ('email@exemplo.com', 'Nome');`
 Para tirar o acesso: `update public.usuarios_autorizados set ativo = false where email = '...';`

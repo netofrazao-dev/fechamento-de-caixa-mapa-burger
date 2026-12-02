@@ -11,7 +11,7 @@ function fechamento(): Fechamento {
   const ajuste = { tipo: null, valor: 0 }
   return {
     id: 'f', data: '2026-11-03', turno: 'manha', createdAt: '', lc, brendi, sangrias: [], marmitas: [],
-    totalLCSistema: 4020, ajuste, observacoes: '', suprimento: 0, suprimentoObs: '',
+    totalLCSistema: 4020, totalVendasLC: 0, ajuste, observacoes: '', suprimento: 0, suprimentoObs: '',
     resultado: calcularResultado({ lc, brendi, totalLCSistema: 4020, ajuste }),
   }
 }
@@ -38,13 +38,14 @@ describe('situacaoDoCaixa', () => {
 })
 
 describe('notaDinheiroGaveta', () => {
-  const f = (abertura: number, dinheiroBrendi: number) =>
-    ({ lc: { dinheiroAbertura: abertura }, brendi: { dinheiro: dinheiroBrendi } }) as unknown as Fechamento
-  it('explica que o dinheiro contado já tem o troco de abertura e o dinheiro do Brendi', () => {
+  const f = (abertura: number, dinheiroBrendi: number, dinheiro = 500) =>
+    ({ lc: { dinheiroAbertura: abertura, dinheiroFechamento: dinheiro }, brendi: { dinheiro: dinheiroBrendi } }) as unknown as Fechamento
+  it('explica que é o dinheiro deixado na gaveta (com o troco de abertura e o dinheiro do Brendi)', () => {
     expect(sem(notaDinheiroGaveta([f(150, 30), f(150, 0)])!)).toBe(
-      'Dinheiro na gaveta é o que foi contado no fechamento: já inclui o troco de abertura (R$ 300,00) e o dinheiro recebido pelo Brendi (R$ 30,00), e já está sem o que saiu em sangrias.',
+      'Dinheiro em espécie que ficou no caixa no fim = o que foi deixado na gaveta para o próximo turno. Já inclui o troco de abertura (R$ 300,00) e o dinheiro recebido pelo Brendi (R$ 30,00), e já está sem o que saiu em sangrias. Não é o total de vendas.',
     )
-    expect(notaDinheiroGaveta([f(0, 0)])).toBeNull()
+    expect(notaDinheiroGaveta([f(0, 0)])).toContain('deixado na gaveta')
+    expect(notaDinheiroGaveta([f(150, 0, 0)])).toBeNull()
   })
 })
 

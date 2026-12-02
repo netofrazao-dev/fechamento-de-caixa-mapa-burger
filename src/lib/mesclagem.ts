@@ -58,6 +58,8 @@ export interface ConteudoFechamento {
   sangrias: Sangria[]
   marmitas: MarmitaItem[]
   totalLCSistema: number
+  /** "Total de vendas" que o LC mostra (0 = não informado). */
+  totalVendasLC: number
   ajuste: Ajuste
   observacoes: string
   /** Dinheiro colocado no caixa durante o dia (só informativo). */
@@ -119,6 +121,7 @@ export const FECHAMENTO_VAZIO = (data: string): ConteudoFechamento => ({
   sangrias: [],
   marmitas: [],
   totalLCSistema: 0,
+  totalVendasLC: 0,
   ajuste: { ...AJUSTE_VAZIO },
   observacoes: '',
   suprimento: 0,
@@ -415,6 +418,7 @@ export function completarFechamento(c: Partial<ConteudoFechamento> | null | unde
     sangrias: Array.isArray(x.sangrias) ? x.sangrias : [],
     marmitas: Array.isArray(x.marmitas) ? x.marmitas : [],
     totalLCSistema: Number(x.totalLCSistema) || 0,
+    totalVendasLC: Number(x.totalVendasLC) || 0,
     ajuste: x.ajuste && x.ajuste.tipo ? { tipo: x.ajuste.tipo, valor: Number(x.ajuste.valor) || 0 } : { ...AJUSTE_VAZIO },
     observacoes: typeof x.observacoes === 'string' ? x.observacoes : '',
     suprimento: Number(x.suprimento) || 0,
@@ -457,6 +461,7 @@ export function mesclarFechamento(
     sangrias: a.campo('Sangrias antigas', mesclarLista(base.sangrias, meu.sangrias, deles.sangrias, chaveSangriaAntiga)),
     marmitas: a.campo('Marmitas', mesclarMarmitas(base.marmitas, meu.marmitas, deles.marmitas, opcoes.idempotente)),
     totalLCSistema: a.campo('Total LC Sistema', mesclarValor(base.totalLCSistema, meu.totalLCSistema, deles.totalLCSistema)),
+    totalVendasLC: a.campo('Total de vendas (LC)', mesclarValor(base.totalVendasLC, meu.totalVendasLC, deles.totalVendasLC)),
     ajuste: a.campo('Ajuste', mesclarValor(base.ajuste, meu.ajuste, deles.ajuste)),
     observacoes: a.campo('Observações', mesclarValor(base.observacoes, meu.observacoes, deles.observacoes, (x, y) => x.trim() === y.trim())),
     suprimento: a.campo('Suprimento', mesclarValor(base.suprimento, meu.suprimento, deles.suprimento)),

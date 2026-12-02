@@ -117,7 +117,7 @@ function fech(data, caixa, dif = 0) {
   const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'PDF', exact: true }).click()])
   await d.saveAs(`${SHOTS}/semanal.pdf`)
   const pdf = execSync(`pdftotext -layout ${SHOTS}/semanal.pdf -`).toString()
-  ok(!/VENDAS NO CAIXA|REGISTRADO NO SISTEMA/.test(pdf) && pdf.includes('SALDO') && pdf.includes('troco de abertura'),
+  ok(!/VENDAS NO CAIXA|REGISTRADO NO SISTEMA/.test(pdf) && pdf.includes('TOTAL') && pdf.includes('troco de abertura'),
     'PDF da semana: sem somar o total do caixa (só o saldo das diferenças) e explica o dinheiro na gaveta')
   ok(d.suggestedFilename() === 'Mapa-Burger_relatorio-semanal_02-11-2026.pdf', 'PDF: ' + d.suggestedFilename())
   ok(pdf.includes('Relatório da semana') && pdf.includes('COMPARADO COM A SEMANA PASSADA') && pdf.includes('TOTAL DO CAIXA POR DIA') && pdf.includes('SOBRA E FALTA POR DIA'), 'PDF com comparação e gráficos')

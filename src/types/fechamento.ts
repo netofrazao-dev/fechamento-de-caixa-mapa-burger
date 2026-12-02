@@ -90,6 +90,11 @@ export interface Fechamento {
   marmitas: MarmitaItem[]
 
   totalLCSistema: number
+  /**
+   * "Total de vendas" que o LC mostra (ele já desconta abertura e outras coisas).
+   * Total de vendas do dia = este valor + Total Brendi. 0 = não informado (dias antigos).
+   */
+  totalVendasLC: number
   ajuste: Ajuste
   observacoes: string
   /** Dinheiro colocado no caixa durante o dia. Só informativo (não entra em conta nenhuma). */
@@ -109,6 +114,7 @@ export interface NovoFechamentoInput {
   sangrias: Sangria[]
   marmitas: MarmitaItem[]
   totalLCSistema: number
+  totalVendasLC: number
   ajuste: Ajuste
   observacoes: string
   suprimento: number

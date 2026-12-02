@@ -4,6 +4,7 @@ import { Info } from 'lucide-react'
 import LCForm from '../components/LCForm'
 import BrendiForm from '../components/BrendiForm'
 import ResultadoCard from '../components/ResultadoCard'
+import VendasDiaCard from '../components/VendasDiaCard'
 import { CaixaErro, PainelAvisos } from '../components/Avisos'
 import { AvisosSincronia, LinhaSincronia } from '../components/StatusSincronia'
 import { calcularResultado, comMarmitasDoRelatorio, formatarMoeda, STATUS_LABEL, totalMarmitas } from '../lib/calculations'
@@ -55,6 +56,7 @@ export default function NovoFechamento() {
   const [sangrias, setSangrias] = useState<Sangria[]>([])
   const [marmitas, setMarmitas] = useState<MarmitaItem[]>([])
   const [totalLCSistema, setTotalLCSistema] = useState(0)
+  const [totalVendasLC, setTotalVendasLC] = useState(0)
   const [ajuste, setAjuste] = useState<Ajuste>(AJUSTE_VAZIO)
   const [observacoes, setObservacoes] = useState('')
   const [suprimento, setSuprimento] = useState(0)
@@ -90,7 +92,7 @@ export default function NovoFechamento() {
 
   // Sincronia com o outro aparelho (rascunho do dia na nuvem + fechamento salvo).
   const dataDocumento = editando ? (registro?.data ?? null) : diaDoLink
-  const conteudo: ConteudoFechamento = { data, lc, brendi, sangrias, marmitas, totalLCSistema, ajuste, observacoes, suprimento, suprimentoObs }
+  const conteudo: ConteudoFechamento = { data, lc, brendi, sangrias, marmitas, totalLCSistema, totalVendasLC, ajuste, observacoes, suprimento, suprimentoObs }
   const aplicar = useCallback((c: ConteudoFechamento) => {
     setData(c.data)
     setLc({ ...LC_VAZIO, ...c.lc })
@@ -98,6 +100,7 @@ export default function NovoFechamento() {
     setSangrias(c.sangrias ?? [])
     setMarmitas(c.marmitas ?? [])
     setTotalLCSistema(c.totalLCSistema ?? 0)
+    setTotalVendasLC(c.totalVendasLC ?? 0)
     setAjuste(c.ajuste?.tipo ? c.ajuste : AJUSTE_VAZIO)
     setObservacoes(c.observacoes ?? '')
     setSuprimento(c.suprimento ?? 0)
@@ -136,7 +139,7 @@ export default function NovoFechamento() {
   )
 
   function montarInput(): NovoFechamentoInput {
-    return { data, turno, lc, brendi, sangrias, marmitas, totalLCSistema, ajuste, observacoes, suprimento, suprimentoObs }
+    return { data, turno, lc, brendi, sangrias, marmitas, totalLCSistema, totalVendasLC, ajuste, observacoes, suprimento, suprimentoObs }
   }
 
   function mostrarAlertas() {
@@ -353,6 +356,7 @@ export default function NovoFechamento() {
         observacoes={observacoes}
         onObservacoesChange={setObservacoes}
       />
+      <VendasDiaCard totalVendasLC={totalVendasLC} onTotalVendasLCChange={setTotalVendasLC} totalBrendi={resultado.totalBrendi} />
 
       <div ref={alertasRef} className="space-y-3 scroll-mb-44">
         {erro && (

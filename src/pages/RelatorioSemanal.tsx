@@ -15,7 +15,7 @@ import { listarFechamentos } from '../lib/fechamentoService'
 import { listarRelatorios } from '../lib/relatorioService'
 import { listarValesDoMes } from '../lib/valeService'
 import { agregarVendasPorPrato, comMarmitasDoRelatorio, formatarMoeda } from '../lib/calculations'
-import { formasDePagamento, notaDinheiroGaveta, resumoDoMes, statusPorDiferenca } from '../lib/relatorioResumo'
+import { formasDePagamento, notaDinheiroGaveta, resumoDoMes, statusPorDiferenca, vendasDoPeriodo } from '../lib/relatorioResumo'
 import { variacao, type Variacao } from '../lib/comparacao'
 import { compararSemanas, diasDaSemana, fimDaSemana, fraseComparacaoSemana, rotuloSemana, semanaDe, somarSemanas } from '../lib/semana'
 import { carregarPdf } from '../lib/pdfSobDemanda'
@@ -145,7 +145,6 @@ export default function RelatorioSemanal() {
   const vendasPorPrato = agregarVendasPorPrato(atual?.fechamentos ?? [])
   const totalMarmitas = vendasPorPrato.reduce((a, [, q]) => a + q, 0)
   const total = somarValores(linhas.map((l) => l.totalCaixaDia))
-  const sistema = somarValores(linhas.map((l) => l.totalSistemaDia))
   const diferenca = somarValores(linhas.map((l) => l.diferencaFinalDia))
   const contagem = {
     fechou: linhas.filter((l) => statusPorDiferenca(l.diferencaFinalDia) === 'fechou').length,
@@ -153,6 +152,7 @@ export default function RelatorioSemanal() {
     faltou: linhas.filter((l) => statusPorDiferenca(l.diferencaFinalDia) === 'faltou').length,
   }
   const mediaDia = linhas.length ? Math.round((total / linhas.length) * 100) / 100 : 0
+  const vendas = vendasDoPeriodo(atual?.fechamentos ?? [])
   const comparacao = atual ? compararSemanas({ inicio, fechamentos: atual.fechamentos, fechamentosAnterior: atual.anterior, hoje }) : null
   const relatorioPorData = new Map((atual?.relatorios ?? []).map((r) => [r.data, r]))
 
@@ -258,16 +258,16 @@ export default function RelatorioSemanal() {
           <section className="cartao-destaque p-4 space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <p className="text-xs text-white/70">Total do caixa</p>
-                <p className="text-xl font-bold tabular-nums">{formatarMoeda(total)}</p>
+                <p className="text-xs text-white/70">Total de vendas</p>
+                <p className="text-xl font-bold tabular-nums">{vendas.diasCom > 0 ? formatarMoeda(vendas.total) : '—'}</p>
               </div>
               <div>
                 <p className="text-xs text-white/70">Sobra/falta da semana</p>
                 <p className="text-xl font-bold tabular-nums">{formatarMoeda(diferenca)}</p>
               </div>
               <div>
-                <p className="text-xs text-white/70">Total do sistema</p>
-                <p className="font-semibold tabular-nums">{formatarMoeda(sistema)}</p>
+                <p className="text-xs text-white/70">Total do caixa</p>
+                <p className="font-semibold tabular-nums">{formatarMoeda(total)}</p>
               </div>
               <div>
                 <p className="text-xs text-white/70">Marmitas vendidas</p>
@@ -278,6 +278,13 @@ export default function RelatorioSemanal() {
               {linhas.length} de 7 dia(s) com fechamento · média {formatarMoeda(mediaDia)} por dia
               {atual.totalVales ? ` · vales ${formatarMoeda(atual.totalVales)}` : ''}
             </p>
+            {vendas.diasSem > 0 && (
+              <p className="text-xs text-white/70">
+                {vendas.diasCom === 0
+                  ? 'Total de vendas: preencha o "Total de vendas" do LC no fechamento (dias antigos não têm).'
+                  : `Total de vendas sem ${vendas.diasSem} dia(s) antigo(s), que não têm o "Total de vendas" do LC.`}
+              </p>
+            )}
           </section>
 
           {linhas.length === 0 && <p className="text-sm text-gray-400">Nenhum fechamento nesta semana.</p>}
@@ -336,7 +343,7 @@ export default function RelatorioSemanal() {
 
               <section className={`${caixa} p-4 space-y-3`}>
                 <h2 className="text-[15px] font-semibold text-gray-900 dark:text-gray-100">Formas de pagamento</h2>
-                <BarrasHorizontais itens={formasDePagamento(atual.fechamentos)} porcentagem total descricao="Total do caixa da semana por forma de pagamento" />
+                <BarrasHorizontais itens={formasDePagamento(atual.fechamentos)} porcentagem total rotuloTotal="Total do caixa" descricao="Total do caixa da semana por forma de pagamento" />
                 {notaDinheiroGaveta(atual.fechamentos) && <p className="text-[11px] text-gray-500 dark:text-gray-400">{notaDinheiroGaveta(atual.fechamentos)}</p>}
               </section>
 
