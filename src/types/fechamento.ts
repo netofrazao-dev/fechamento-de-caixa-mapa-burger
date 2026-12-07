@@ -151,6 +151,8 @@ export interface EstoqueSnapshot {
 export interface RelatorioDiario {
   id: string
   data: string // YYYY-MM-DD
+  /** Turno do relatório (um da manhã e um da noite por dia). Antigos: manhã. */
+  turno: Turno
 
   aberturaCaixa: number
   fechamentoCaixa: number
@@ -179,6 +181,8 @@ export interface RelatorioDiario {
 
 export interface RelatorioDiarioInput {
   data: string
+  /** Padrão: manhã. */
+  turno?: Turno
   aberturaCaixa: number
   fechamentoCaixa: number
   quantidadeVendida: number
@@ -228,6 +232,8 @@ export interface Vale {
   data: string // YYYY-MM-DD
   valor: number
   observacao: string
+  /** Turno em que o vale saiu do caixa (o da noite é lançado no relatório da noite). */
+  turno: Turno
   createdAt: string
   updatedAt: string | null
   /** Preenchido quando o vale foi excluído (nunca é apagado de verdade). */
@@ -240,6 +246,8 @@ export interface ValeInput {
   data: string
   valor: number
   observacao: string
+  /** Só ao criar (padrão: manhã). Editar não muda o turno. */
+  turno?: Turno
 }
 
 /** Resumo de um funcionário guardado no fechamento do mês. */

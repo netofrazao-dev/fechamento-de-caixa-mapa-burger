@@ -9,7 +9,7 @@ const funcs: Funcionario[] = [
 ]
 let k = 0
 const vale = (p: Partial<Vale>): Vale => ({
-  id: `v${++k}`, funcionarioId: null, funcionario: 'Neto', data: '2026-10-05', valor: 10, observacao: '',
+  id: `v${++k}`, funcionarioId: null, funcionario: 'Neto', data: '2026-10-05', valor: 10, observacao: '', turno: 'manha',
   createdAt: `2026-10-05T10:00:${String(k).padStart(2, '0')}Z`, updatedAt: null, excluidoEm: null, motivoExclusao: null, ...p,
 })
 const relatorios = [

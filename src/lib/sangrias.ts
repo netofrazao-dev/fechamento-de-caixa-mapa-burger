@@ -134,14 +134,16 @@ export interface RetiradasPeriodo {
  * irem para o relatório, usam as do fechamento (sem contar duas vezes).
  */
 export function retiradasDoPeriodo(params: {
-  relatorios: { data: string; sangrias: Sangria[] }[]
-  fechamentos: { data: string; sangrias: Sangria[] }[]
+  relatorios: { data: string; turno?: string; sangrias: Sangria[] }[]
+  fechamentos: { data: string; turno?: string; sangrias: Sangria[] }[]
   totalVales: number | null
 }): RetiradasPeriodo {
+  // Por dia E turno: o relatório da manhã e o da noite têm cada um as suas sangrias.
+  const chave = (x: { data: string; turno?: string }) => `${x.data}|${x.turno === 'noite' ? 'noite' : 'manha'}`
   const doFechamento = new Map<string, Sangria[]>()
-  for (const f of params.fechamentos) doFechamento.set(f.data, [...(doFechamento.get(f.data) ?? []), ...f.sangrias])
-  const dias = new Set([...params.relatorios.map((r) => r.data), ...doFechamento.keys()])
-  const porData = new Map(params.relatorios.map((r) => [r.data, r.sangrias]))
+  for (const f of params.fechamentos) doFechamento.set(chave(f), [...(doFechamento.get(chave(f)) ?? []), ...f.sangrias])
+  const dias = new Set([...params.relatorios.map(chave), ...doFechamento.keys()])
+  const porData = new Map(params.relatorios.map((r) => [chave(r), r.sangrias]))
 
   const todas: Sangria[] = []
   for (const dia of dias) {

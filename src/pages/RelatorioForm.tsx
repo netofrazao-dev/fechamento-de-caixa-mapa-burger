@@ -13,7 +13,6 @@ import {
   Images,
   Info,
   Loader2,
-  PackageX,
   Printer,
   Users,
   UtensilsCrossed,
@@ -46,13 +45,15 @@ import { ehReferenciaFoto, type ConteudoRelatorio } from '../lib/mesclagem'
 import { AvisosSincronia, LinhaSincronia } from '../components/StatusSincronia'
 import Secao from '../components/Secao'
 import SeletorFuncionarios from '../components/SeletorFuncionarios'
-import ListaLivre from '../components/ListaLivre'
 import ListaConsumo from '../components/ListaConsumo'
 import SangriasRelatorio from '../components/SangriasRelatorio'
 import { resumoSangrias } from '../lib/sangrias'
 import EstoqueForm from '../components/EstoqueForm'
-import type { ConsumoItem, EstoqueSnapshot, Fechamento, MarmitaItem, Sangria, Vale } from '../types/fechamento'
+import type { ConsumoItem, EstoqueSnapshot, Fechamento, MarmitaItem, Sangria, Turno, Vale } from '../types/fechamento'
 import { diaDaSemana, formatarDataBr, hojeLocal as hoje } from '../lib/datas'
+import { useAuth } from '../lib/auth'
+import { parametroTurno, turnoDoFormulario } from '../lib/turno'
+import EscolhaTurno from '../components/EscolhaTurno'
 
 const ESTOQUE_VAZIO: EstoqueSnapshot = { itens: [] }
 
@@ -71,6 +72,10 @@ export default function RelatorioForm() {
   const diaDoLink = dataUrl && dataValida(dataUrl) ? dataUrl : hoje()
 
   const [data, setData] = useState(diaDoLink)
+  // Turno: o login da noite só faz a noite; o dono escolhe (Manhã/Noite). Editando: o do relatório.
+  const { papel } = useAuth()
+  const [turno, setTurno] = useState<Turno>(() => turnoDoFormulario(papel, searchParams.get('turno')))
+  const noite = turno === 'noite'
   const [aberturaCaixa, setAberturaCaixa] = useState(0)
   const [fechamentoCaixa, setFechamentoCaixa] = useState(0)
   const [quantidadeVendida, setQuantidadeVendida] = useState(0)
@@ -102,7 +107,11 @@ export default function RelatorioForm() {
     if (!id) return
     let ativo = true
     buscarRegistroRelatorio(id)
-      .then((r) => ativo && setRegistro(r))
+      .then((r) => {
+        if (!ativo) return
+        setTurno(r.turno)
+        setRegistro(r)
+      })
       .catch((e) => ativo && setErroCarregar(mensagemErro(e, 'Erro ao carregar o relatório.')))
       .finally(() => ativo && setCarregando(false))
     return () => {
@@ -164,15 +173,16 @@ export default function RelatorioForm() {
     setImagem2(c.imagem2)
   }, [])
   const sinc = useSincronia<ConteudoRelatorio>({
-    chave: dataDocumento && !erroCarregar ? chaveRelatorioDoDia(dataDocumento) : null,
+    chave: dataDocumento && !erroCarregar ? chaveRelatorioDoDia(dataDocumento, turno) : null,
     dataDocumento: dataDocumento ?? diaDoLink,
     tipo: DOC_RELATORIO,
     // Acerto do mês fechado: o consumo de funcionários não é regravado.
-    banco: adaptadorRelatorio({ manterConsumoFuncionarios: consumoTravado }),
+    banco: adaptadorRelatorio({ manterConsumoFuncionarios: consumoTravado, turno }),
     conteudo,
     aplicar,
     registro: editando ? registro : undefined,
-    legado: () => legadoRelatorio(id, dataDocumento ?? diaDoLink),
+    // Rascunhos do formato antigo só existiam no turno da manhã.
+    legado: () => (turno === 'manha' ? legadoRelatorio(id, dataDocumento ?? diaDoLink) : null),
   })
   const idRegistro = id ?? sinc.estado.banco?.id ?? null
   const jaSalvo = Boolean(sinc.estado.banco)
@@ -188,12 +198,12 @@ export default function RelatorioForm() {
     if (!dataValida(data)) return
     let ativo = true
     listarFechamentos({ dataInicio: data, dataFim: data })
-      .then((lista) => ativo && setFechamentoDoDia({ data, f: lista.find((x) => x.turno === 'manha') ?? lista[0] ?? null }))
+      .then((lista) => ativo && setFechamentoDoDia({ data, f: lista.find((x) => x.turno === turno) ?? null }))
       .catch(() => ativo && setFechamentoDoDia((atual) => (atual?.data === data && atual.f ? atual : { data, f: null, erro: true })))
     return () => {
       ativo = false
     }
-  }, [data, versaoDia])
+  }, [data, versaoDia, turno])
   const fechamentoAtual = fechamentoDoDia?.data === data ? fechamentoDoDia : undefined
   const fDia = fechamentoAtual?.f ?? null
   // Com fechamento no dia, vale o dele. Sem fechamento, fica o que já estava salvo no relatório (relatórios antigos).
@@ -209,13 +219,13 @@ export default function RelatorioForm() {
   useEffect(() => {
     if (!dataMudou || !dataValida(data)) return
     let ativo = true
-    buscarIdRelatorioPorData(data, id)
+    buscarIdRelatorioPorData(data, id, turno)
       .then((outro) => ativo && setOutroNaData({ data, id: outro }))
       .catch(() => undefined)
     return () => {
       ativo = false
     }
-  }, [data, dataMudou, id])
+  }, [data, dataMudou, id, turno])
   const outroId = dataMudou && outroNaData?.data === data ? outroNaData.id : null
 
   // Vales do dia: são sangrias (saem do caixa) e ficam na tabela de vales (acerto do mês).
@@ -224,7 +234,7 @@ export default function RelatorioForm() {
   useEffect(() => {
     if (!dataValida(data)) return
     let ativo = true
-    listarValesDoDia(data)
+    listarValesDoDia(data, turno)
       .then((vales) => ativo && setValesDoDia({ data, vales }))
       .catch((e) =>
         ativo &&
@@ -235,13 +245,13 @@ export default function RelatorioForm() {
     return () => {
       ativo = false
     }
-  }, [data, versaoVales, versaoDia])
+  }, [data, versaoVales, versaoDia, turno])
   const valesAtuais = valesDoDia?.data === data ? valesDoDia : undefined
 
   /** Vales do dia na hora de gerar PDF/impressão (busca de novo para não perder nenhum). */
   async function valesParaPdf(dia: string): Promise<Vale[]> {
     try {
-      return await listarValesDoDia(dia)
+      return await listarValesDoDia(dia, turno)
     } catch {
       return valesAtuais?.vales ?? []
     }
@@ -270,16 +280,16 @@ export default function RelatorioForm() {
     if (levar) {
       try {
         // Se o outro dia já tem relatório salvo, abre ele e deixa o que foi preenchido guardado neste dia.
-        levar = !(await buscarIdRelatorioPorData(dia))
+        levar = !(await buscarIdRelatorioPorData(dia, undefined, turno))
       } catch {
         levar = false
       }
     }
     if (levar) {
-      levarParaOutroDia(localNavegador, DOC_RELATORIO, chaveRelatorioDoDia(dia), dia, conteudo)
+      levarParaOutroDia(localNavegador, DOC_RELATORIO, chaveRelatorioDoDia(dia, turno), dia, conteudo)
       await sinc.descartar()
     }
-    navigate(`/relatorios/novo?data=${dia}`, { replace: true })
+    navigate(`/relatorios/novo?data=${dia}${parametroTurno(turno)}`, { replace: true })
   }
 
   async function salvar() {
@@ -297,7 +307,7 @@ export default function RelatorioForm() {
       return
     }
     if (outroId) {
-      setErro(`Já existe um relatório de ${formatarDataBr(data)}. Troque a data ou abra o relatório desse dia.`)
+      setErro(`Já existe um relatório${noite ? ' da noite' : ''} de ${formatarDataBr(data)}. Troque a data ou abra o relatório desse dia.`)
       mostrarAlertas()
       return
     }
@@ -322,14 +332,15 @@ export default function RelatorioForm() {
     }
   }
 
+  /** Fechamento(s) do mesmo dia e turno deste relatório (vão juntos no PDF). */
   async function buscarFechamentosDoDia(dia: string): Promise<Fechamento[]> {
-    return listarFechamentos({ dataInicio: dia, dataFim: dia })
+    return (await listarFechamentos({ dataInicio: dia, dataFim: dia })).filter((f) => f.turno === turno)
   }
 
   /** Relatório do jeito que está agora (já com o que chegou do outro aparelho), para PDF e impressão. */
   async function relatorioAtual() {
     const c = comValoresDoFechamento(await sinc.conteudoAtualizado())
-    return { c, relatorio: { id: idRegistro ?? '', ...c, imagem1: fotoParaPdf(c.imagem1), imagem2: fotoParaPdf(c.imagem2), createdAt: '', updatedAt: '' } }
+    return { c, relatorio: { id: idRegistro ?? '', turno, ...c, imagem1: fotoParaPdf(c.imagem1), imagem2: fotoParaPdf(c.imagem2), createdAt: '', updatedAt: '' } }
   }
 
   async function imprimir() {
@@ -407,7 +418,11 @@ export default function RelatorioForm() {
       </Link>
       <header>
         <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">
-          {editando || jaSalvo ? `Relatório de ${formatarDataBr(data)}` : 'Novo relatório do dia'}
+          {editando || jaSalvo
+            ? `Relatório${noite ? ' da noite' : ''} de ${formatarDataBr(data)}`
+            : noite
+              ? 'Novo relatório da noite'
+              : 'Novo relatório do dia'}
         </h1>
         <p className="text-sm text-gray-500 dark:text-gray-400">
           Preencha só o que aconteceu. O que ficar vazio não sai no PDF.
@@ -423,6 +438,11 @@ export default function RelatorioForm() {
       <AvisosSincronia estado={sinc.estado} nome="relatório" onFecharChegou={sinc.limparAviso} onDescartar={descartarAlteracoes} />
 
       <section className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-3">
+        <EscolhaTurno
+          turno={turno}
+          fixo={editando || papel === 'noite'}
+          onTrocar={(t) => navigate(`/relatorios/novo?data=${data}${parametroTurno(t)}`, { replace: true })}
+        />
         <label className="flex flex-col gap-1">
           <span className="text-[13px] font-medium text-gray-600 dark:text-gray-300">Data</span>
           <div className="flex items-center gap-3">
@@ -441,14 +461,14 @@ export default function RelatorioForm() {
           <p className="flex gap-2 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/70 px-3.5 py-2.5 text-sm text-sky-900 dark:text-sky-200">
             <Info size={16} className="shrink-0 mt-0.5" />
             <span>
-              Este dia já tem relatório salvo (antes ou no outro aparelho): você está continuando ele. O que mudar aqui é juntado
-              quando salvar.
+              Este dia já tem relatório{noite ? ' da noite' : ''} salvo (antes ou no outro aparelho): você está continuando ele. O
+              que mudar aqui é juntado quando salvar.
             </span>
           </p>
         )}
         {outroId && (
           <p role="alert" className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/70 px-3.5 py-2.5 text-sm text-amber-900 dark:text-amber-200">
-            Já existe um relatório de {formatarDataBr(data)}.{' '}
+            Já existe um relatório{noite ? ' da noite' : ''} de {formatarDataBr(data)}.{' '}
             <Link to={`/relatorios/${outroId}`} className="font-semibold underline">
               Abrir o relatório
             </Link>{' '}
@@ -456,7 +476,7 @@ export default function RelatorioForm() {
           </p>
         )}
         <div className="rounded-xl bg-gray-50 dark:bg-gray-800/60 px-3.5 py-3 space-y-2" aria-label="Dados do fechamento do dia">
-          <p className="text-[13px] font-medium text-gray-600 dark:text-gray-300">Do fechamento do caixa</p>
+          <p className="text-[13px] font-medium text-gray-600 dark:text-gray-300">Do fechamento do caixa{noite ? ' da noite' : ''}</p>
           {!fechamentoAtual ? (
             <p className="text-sm text-gray-400 dark:text-gray-500">Buscando o fechamento do dia...</p>
           ) : fDia ? (
@@ -491,12 +511,12 @@ export default function RelatorioForm() {
               <p className="text-sm text-gray-600 dark:text-gray-300">
                 {fechamentoAtual.erro
                   ? 'Não consegui buscar o fechamento do dia agora (sem internet?).'
-                  : `Ainda não há fechamento do caixa em ${formatarDataBr(data)}.`}{' '}
+                  : `Ainda não há fechamento do caixa${noite ? ' da noite' : ''} em ${formatarDataBr(data)}.`}{' '}
                 A abertura, o suprimento e o fechamento do dinheiro vêm de lá automaticamente.
               </p>
               {!fechamentoAtual.erro && (
-                <Link to={`/novo?data=${data}`} className="inline-block text-sm font-semibold text-gray-900 dark:text-gray-100 underline">
-                  Fazer o fechamento do caixa
+                <Link to={`/novo?data=${data}${parametroTurno(turno)}`} className="inline-block text-sm font-semibold text-gray-900 dark:text-gray-100 underline">
+                  Fazer o fechamento do caixa{noite ? ' da noite' : ''}
                 </Link>
               )}
               {/* Relatórios antigos tinham esses valores digitados aqui (antes de virem do fechamento). */}
@@ -511,40 +531,38 @@ export default function RelatorioForm() {
         </div>
       </section>
 
-      <TituloGrupo>Vendas</TituloGrupo>
-      <Secao
-        titulo="Marmitas vendidas"
-        icone={UtensilsCrossed}
-        resumo={totalMarmitas(marmitas) > 0 ? `${totalMarmitas(marmitas)} marmita(s)` : 'Nenhuma contada'}
-        ajuda="Toque no + de cada prato vendido. Dá para ir contando durante o dia, no PC ou no celular (os dois somam)."
-      >
-        {marmitasNoFechamento > 0 && (
-          <p className="rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/70 px-3 py-2 text-xs text-blue-900 dark:text-blue-200">
-            Neste dia as marmitas foram contadas no fechamento do caixa: {marmitasNoFechamento}. É esse número que vale enquanto
-            não contar aqui.
-          </p>
-        )}
-        <ContadorPratos value={marmitas} onChange={setMarmitas} />
-      </Secao>
+      {/* Marmitas: só na manhã (à noite vendem hambúrguer e ninguém conta). */}
+      {!noite && (
+        <>
+          <TituloGrupo>Vendas</TituloGrupo>
+          <Secao
+            titulo="Marmitas vendidas"
+            icone={UtensilsCrossed}
+            resumo={totalMarmitas(marmitas) > 0 ? `${totalMarmitas(marmitas)} marmita(s)` : 'Nenhuma contada'}
+            ajuda="Toque no + de cada prato vendido. Dá para ir contando durante o dia, no PC ou no celular (os dois somam)."
+          >
+            {marmitasNoFechamento > 0 && (
+              <p className="rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/70 px-3 py-2 text-xs text-blue-900 dark:text-blue-200">
+                Neste dia as marmitas foram contadas no fechamento do caixa: {marmitasNoFechamento}. É esse número que vale enquanto
+                não contar aqui.
+              </p>
+            )}
+            <ContadorPratos value={marmitas} onChange={setMarmitas} />
+          </Secao>
+        </>
+      )}
 
       <TituloGrupo>Ocorrências do dia</TituloGrupo>
-      <Secao
-        titulo="Estragou"
-        icone={PackageX}
-        resumo={estragou.length > 0 ? `${estragou.length} item(ns)` : 'Nenhum'}
-        ajuda="Comida ou produto que foi perdido. Escreva quantidade e o que era."
-      >
-        <ListaLivre value={estragou} onChange={setEstragou} placeholder="Ex: 400g de arroz" />
-      </Secao>
-
-      <Secao
-        titulo="Funcionários que comeram"
-        icone={Users}
-        resumo={funcionariosQueComeram.length > 0 ? funcionariosQueComeram.join(', ') : 'Nenhum'}
-        ajuda="Toque no nome de quem comeu na loja hoje."
-      >
-        <SeletorFuncionarios value={funcionariosQueComeram} onChange={setFuncionariosQueComeram} />
-      </Secao>
+      {!noite && (
+        <Secao
+          titulo="Funcionários que comeram"
+          icone={Users}
+          resumo={funcionariosQueComeram.length > 0 ? funcionariosQueComeram.join(', ') : 'Nenhum'}
+          ajuda="Toque no nome de quem comeu na loja hoje."
+        >
+          <SeletorFuncionarios value={funcionariosQueComeram} onChange={setFuncionariosQueComeram} />
+        </Secao>
+      )}
 
       <Secao
         titulo="Consumo de funcionários"
@@ -597,6 +615,7 @@ export default function RelatorioForm() {
           value={sangrias}
           onChange={setSangrias}
           data={data}
+          turno={turno}
           vales={valesAtuais ? valesAtuais.vales : dataValida(data) ? null : []}
           erroVales={valesAtuais?.erro}
           onValesMudou={({ lancado, excluidoId }) => {
@@ -654,7 +673,8 @@ export default function RelatorioForm() {
         )}
       </div>
 
-      {idRegistro && (
+      {/* Excluir é só do dono (o banco também não deixa o login da noite excluir). */}
+      {idRegistro && papel !== 'noite' && (
         <div className="pt-2 flex">
           <BotaoExcluir
             rotulo="Excluir relatório"

@@ -272,7 +272,7 @@ export function montarReciboDiaCompleto(params: ParamsDiaCompleto): jsPDF {
   const r = new ReciboTermico()
 
   r.linha('MAPA BURGER', { negrito: true, tamanho: 12, centro: true })
-  r.linha('Relatorio do Dia', { centro: true })
+  r.linha(relatorio.turno === 'noite' ? 'Relatorio da Noite' : 'Relatorio do Dia', { centro: true })
   r.espaco(1)
   r.linha(`Data: ${formatarData(relatorio.data)}`, { centro: true })
   r.separador()
@@ -292,7 +292,8 @@ export function montarReciboDiaCompleto(params: ParamsDiaCompleto): jsPDF {
 }
 
 export function imprimirDiaCompleto(params: ParamsDiaCompleto): void {
-  montarReciboDiaCompleto(params).save(`relatorio_dia_completo_${params.relatorio.data}.pdf`)
+  const { data, turno } = params.relatorio
+  montarReciboDiaCompleto(params).save(`relatorio_dia_completo_${data}${turno === 'noite' ? '_noite' : ''}.pdf`)
 }
 
 export interface LinhaRelatorioMensal {
@@ -1077,7 +1078,9 @@ export async function gerarPdfWhatsApp(params: {
   const margem = 16
   const larguraUtil = 210 - margem * 2
   const dataLonga = `${DIAS_SEMANA[diaSemanaNumero(rel.data)]}, ${formatarData(rel.data)}`
-  let y = cabecalhoComLogo(doc, margem, 'Relatório do dia', dataLonga)
+  const noite = rel.turno === 'noite'
+  const nomeRelatorio = noite ? 'Relatório da noite' : 'Relatório do dia'
+  let y = cabecalhoComLogo(doc, margem, nomeRelatorio, dataLonga)
 
   const quebra = criarQuebra(doc)
   const garantir = (altura: number) => {
@@ -1109,8 +1112,9 @@ export async function gerarPdfWhatsApp(params: {
   // Total de vendas do dia = "Total de vendas" do LC + Total Brendi (só quando o do LC foi informado).
   const vendasDoDia = vendasDosFechamentos(fechamentos)
   const cards = [
-    ...(vendasDoDia !== null ? [{ label: 'Total de vendas do dia', valor: formatarMoeda(vendasDoDia) }] : []),
-    { label: 'Marmitas vendidas', valor: String(marmitas || rel.quantidadeVendida || 0) },
+    ...(vendasDoDia !== null ? [{ label: noite ? 'Total de vendas da noite' : 'Total de vendas do dia', valor: formatarMoeda(vendasDoDia) }] : []),
+    // À noite não se contam marmitas.
+    ...(noite ? [] : [{ label: 'Marmitas vendidas', valor: String(marmitas || rel.quantidadeVendida || 0) }]),
     { label: 'Retiradas (sangrias)', valor: formatarMoeda(totalSangrias) },
   ]
   const larguraCard = (larguraUtil - (cards.length - 1) * 4) / cards.length
@@ -1491,9 +1495,9 @@ export async function gerarPdfWhatsApp(params: {
     }
   }
 
-  rodapePaginas(doc, margem, `Mapa Burger — Relatório do dia ${formatarData(rel.data)}`)
+  rodapePaginas(doc, margem, `Mapa Burger — ${nomeRelatorio} ${formatarData(rel.data)}`)
   const [a, m, d] = rel.data.split('-')
-  return entregarPdf(doc, `Mapa-Burger_relatorio-do-dia_${d}-${m}-${a}.pdf`, compartilhar)
+  return entregarPdf(doc, `Mapa-Burger_relatorio-${noite ? 'da-noite' : 'do-dia'}_${d}-${m}-${a}.pdf`, compartilhar)
 }
 
 // ============================================================

@@ -74,6 +74,14 @@ export function vendasDoPeriodo(fechamentos: Fechamento[]): { total: number; dia
   return { total, diasCom, diasSem }
 }
 
+/** Um relatório por dia (para tabelas de um dia por linha): o da manhã; sem ele, o da noite. */
+export function relatorioPrincipalPorDia<R extends { data: string; turno?: string }>(relatorios: R[]): Map<string, R> {
+  const m = new Map<string, R>()
+  for (const r of relatorios) if (r.turno === 'noite' && !m.has(r.data)) m.set(r.data, r)
+  for (const r of relatorios) if (r.turno !== 'noite') m.set(r.data, r)
+  return m
+}
+
 export function statusPorDiferenca(diferenca: number): StatusFechamento {
   if (Math.abs(diferenca) < 0.005) return 'fechou'
   return diferenca > 0 ? 'sobrou' : 'faltou'

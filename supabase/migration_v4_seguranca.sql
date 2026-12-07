@@ -70,6 +70,8 @@ begin
       and exists (
         select 1 from public.usuarios_autorizados u
         where u.ativo and u.email = public.email_usuario_atual()
+          -- Login com papel (v14): só o 'dono' tem acesso a tudo; o da noite tem regras próprias.
+          and coalesce(to_jsonb(u) ->> 'papel', 'dono') = 'dono'
       )
     $b$
   $f$;

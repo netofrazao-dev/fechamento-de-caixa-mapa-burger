@@ -1,31 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import {
-  AlertCircle,
-  CheckCircle2,
-  ChevronRight,
-  DatabaseBackup,
-  FileText,
-  PencilLine,
-  PlusSquare,
-  Smartphone,
-  Wallet,
-} from 'lucide-react'
+import { AlertCircle, ChevronRight, DatabaseBackup, Moon, Smartphone, Wallet } from 'lucide-react'
 import { listarFechamentos } from '../lib/fechamentoService'
 import { listarRelatorios } from '../lib/relatorioService'
 import { listarValesDoMes } from '../lib/valeService'
 import { buscarAcerto } from '../lib/acertoService'
 import { copiaAtrasada as calcularCopiaAtrasada, ultimaCopiaBaixada } from '../lib/copiaService'
-import { comMarmitasDoRelatorio, formatarMoeda, STATUS_COLOR, STATUS_LABEL, totalVendasDoDia } from '../lib/calculations'
+import { comMarmitasDoRelatorio, formatarMoeda } from '../lib/calculations'
 import { compararMeses, variacao } from '../lib/comparacao'
 import GraficoVendasDia from '../components/GraficoVendasDia'
+import CartoesTurno from '../components/CartoesTurno'
 import { IconeBloco } from '../components/ui'
 import { statusPorDiferenca } from '../lib/relatorioResumo'
 import { useInstalarApp } from '../lib/instalar'
 import { listarDiasLojaFechada, marcarLojaFechada, semDiasFechados, type DiaLojaFechada } from '../lib/lojaFechadaService'
 import { mensagemErro } from '../lib/erros'
-import { caixaDoRascunho, listarRascunhosAbertos, rascunhosDoAparelho, type RascunhoAberto } from '../lib/rascunhosAbertos'
-import { formatarHoraRascunho } from '../lib/draft'
+import { listarRascunhosAbertos, rascunhosDoAparelho, type RascunhoAberto } from '../lib/rascunhosAbertos'
 import { useAtualizacaoAutomatica, veioDaAtualizacao } from '../lib/useAtualizarAoVoltar'
 import { nomeMes, rotuloMes, somarMeses, somarValores } from '../lib/vales'
 import { datasEntre, diaAnterior, diaDaSemana, formatarDataBr, formatarDiaMes, hojeLocal, limitesDoMes } from '../lib/datas'
@@ -127,22 +117,15 @@ export default function Hoje() {
   }, [mes, mesAnterior, tentativa, versaoAuto])
 
   const todosFechamentos = useMemo(() => (dados ? [...dados.fechamentosAnterior, ...dados.fechamentos] : []), [dados])
-  const fechamentoHoje = todosFechamentos.find((f) => f.data === hoje)
-  const fechamentoOntem = todosFechamentos.find((f) => f.data === ontem)
-  const relatorioHoje = dados?.relatorios.find((r) => r.data === hoje)
-
-  // Começou e ainda não salvou: mostra "em andamento" (rascunho deste aparelho ou de outro).
-  const fechamentoEmAndamento = fechamentoHoje
-    ? undefined
-    : rascunhos.find((r) => r.tipo === 'fechamento' && !r.edicao && r.data === hoje)
-  const relatorioEmAndamento = relatorioHoje
-    ? undefined
-    : rascunhos.find((r) => r.tipo === 'relatorio' && !r.edicao && r.data === hoje)
-  const fechamentoComAlteracoes =
-    fechamentoHoje && rascunhos.some((r) => r.tipo === 'fechamento' && r.edicao && r.registroId === fechamentoHoje.id)
-  const relatorioComAlteracoes =
-    relatorioHoje && rascunhos.some((r) => r.tipo === 'relatorio' && r.edicao && r.registroId === relatorioHoje.id)
-  const relatorioOntem = dados?.relatorios.find((r) => r.data === ontem)
+  // Manhã (o turno principal) e noite, separados. Fechamentos e relatórios antigos não têm turno: são da manhã.
+  const daManha = (x: { turno?: string }) => x.turno !== 'noite'
+  const daNoite = (x: { turno?: string }) => x.turno === 'noite'
+  const fechamentoHoje = todosFechamentos.find((f) => f.data === hoje && daManha(f))
+  const fechamentoOntem = todosFechamentos.find((f) => f.data === ontem && daManha(f))
+  const relatorioHoje = dados?.relatorios.find((r) => r.data === hoje && daManha(r))
+  const relatorioOntem = dados?.relatorios.find((r) => r.data === ontem && daManha(r))
+  const fechamentoNoite = todosFechamentos.find((f) => f.data === hoje && daNoite(f))
+  const relatorioNoite = dados?.relatorios.find((r) => r.data === hoje && daNoite(r))
 
   const comparacao = useMemo(
     () => (dados ? compararMeses({ mes, fechamentos: dados.fechamentos, fechamentosAnterior: dados.fechamentosAnterior, hoje }) : null),
@@ -225,81 +208,30 @@ export default function Hoje() {
 
       {/* Hoje */}
       <h2 className="titulo-bloco px-1 pt-1">Hoje</h2>
-      <div className="grid grid-cols-2 gap-2">
-        {fechamentoHoje ? (
-          <Link to={`/fechamento/${fechamentoHoje.id}`} className={`${caixa} p-4 space-y-1.5`}>
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-green-700 dark:text-green-400">
-              <CheckCircle2 size={14} /> Fechamento feito
-            </p>
-            {totalVendasDoDia(fechamentoHoje) !== null ? (
-              <div>
-                <p className="text-lg font-bold tabular-nums text-gray-900 dark:text-gray-100">{formatarMoeda(totalVendasDoDia(fechamentoHoje)!)}</p>
-                <p className="text-[11px] text-gray-500 dark:text-gray-400">vendas do dia</p>
-              </div>
-            ) : (
-              <div>
-                <p className="text-lg font-bold tabular-nums text-gray-900 dark:text-gray-100">{formatarMoeda(fechamentoHoje.resultado.totalCaixa)}</p>
-                <p className="text-[11px] text-gray-500 dark:text-gray-400">total do caixa</p>
-              </div>
-            )}
-            <span className={`inline-block text-[10px] font-semibold rounded-full border px-2 py-0.5 ${STATUS_COLOR[fechamentoHoje.resultado.status]}`}>
-              {STATUS_LABEL[fechamentoHoje.resultado.status]}
-            </span>
-            {fechamentoComAlteracoes && <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400">Alterações não salvas</p>}
-          </Link>
-        ) : fechamentoEmAndamento ? (
-          <Link
-            to={fechamentoEmAndamento.link}
-            className="rounded-2xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 space-y-1.5"
-          >
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
-              <PencilLine size={14} /> Fechamento em andamento
-            </p>
-            <p className="text-lg font-bold tabular-nums text-gray-900 dark:text-gray-100">{formatarMoeda(caixaDoRascunho(fechamentoEmAndamento.dados))}</p>
-            <p className="text-[11px] text-amber-800 dark:text-amber-300">
-              Caixa até agora · salvo {formatarHoraRascunho(fechamentoEmAndamento.salvoEm)}. Toque para continuar.
-            </p>
-          </Link>
-        ) : (
-          <Link to="/novo" className="rounded-2xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 text-white p-4 space-y-1.5 shadow-md shadow-marca-900/20">
-            <PlusSquare size={20} />
-            <p className="font-semibold leading-tight">Fazer o fechamento de hoje</p>
-            <p className="text-[11px] font-medium text-white/85">{!dados ? 'Carregando...' : falhou ? 'Não consegui conferir agora' : 'Ainda não foi feito'}</p>
-          </Link>
-        )}
-        {relatorioHoje ? (
-          <Link to={`/relatorios/${relatorioHoje.id}`} className={`${caixa} p-4 space-y-1.5`}>
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-green-700 dark:text-green-400">
-              <CheckCircle2 size={14} /> Relatório feito
-            </p>
-            <p className="text-lg font-bold tabular-nums text-gray-900 dark:text-gray-100">{relatorioHoje.quantidadeVendida} vendidas</p>
-            {relatorioComAlteracoes ? (
-              <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400">Alterações não salvas</p>
-            ) : (
-              <p className="text-[11px] text-gray-500 dark:text-gray-400">Toque para abrir ou enviar o PDF</p>
-            )}
-          </Link>
-        ) : relatorioEmAndamento ? (
-          <Link
-            to={relatorioEmAndamento.link}
-            className="rounded-2xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 space-y-1.5"
-          >
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
-              <PencilLine size={14} /> Relatório em andamento
-            </p>
-            <p className="font-semibold leading-tight text-gray-800 dark:text-gray-200">Relatório do dia</p>
-            <p className="text-[11px] text-amber-800 dark:text-amber-300">
-              Salvo {formatarHoraRascunho(relatorioEmAndamento.salvoEm)}. Toque para continuar.
-            </p>
-          </Link>
-        ) : (
-          <Link to={`/relatorios/novo?data=${hoje}`} className={`${caixa} p-4 space-y-1.5 border-2 border-dashed border-marca-300 dark:border-marca-900`}>
-            <FileText size={20} className="text-marca-700 dark:text-marca-400" />
-            <p className="font-semibold leading-tight text-gray-900 dark:text-gray-100">Fazer o relatório do dia</p>
-            <p className="text-[11px] text-gray-500 dark:text-gray-400">{!dados ? 'Carregando...' : falhou ? 'Não consegui conferir agora' : 'Ainda não foi feito'}</p>
-          </Link>
-        )}
-      </div>
+      <CartoesTurno
+        turno="manha"
+        dia={hoje}
+        fechamento={fechamentoHoje}
+        relatorio={relatorioHoje}
+        rascunhos={rascunhos}
+        carregando={!dados}
+        falhou={falhou}
+      />
+
+      {/* Turno da noite (feito pelo login da noite ou por você) */}
+      <h2 className="titulo-bloco px-1 pt-2 flex items-center gap-1.5">
+        <Moon size={13} aria-hidden /> Noite
+      </h2>
+      <CartoesTurno
+        turno="noite"
+        dia={hoje}
+        fechamento={fechamentoNoite}
+        relatorio={relatorioNoite}
+        rascunhos={rascunhos}
+        carregando={!dados}
+        falhou={falhou}
+        destaque={false}
+      />
 
       {/* Pendências */}
       {pendencias.length > 0 && (

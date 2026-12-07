@@ -17,7 +17,14 @@ describe('rascunhos abertos', () => {
       dia: '2026-11-07',
     })
     expect(interpretarChave('mapa-burger-rascunho-fechamento-do-dia-2026-11-07')).toMatchObject({ tipo: 'fechamento', link: '/novo?data=2026-11-07' })
-    expect(interpretarChave('mapa-burger-rascunho-fechamento-do-dia-2026-11-07-noite')).toBeNull()
+    // turno da noite: chave com "-noite" no fim
+    expect(interpretarChave('mapa-burger-rascunho-fechamento-do-dia-2026-11-07-noite')).toMatchObject({
+      tipo: 'fechamento', link: '/novo?data=2026-11-07&turno=noite', turno: 'noite', dia: '2026-11-07',
+    })
+    expect(interpretarChave('mapa-burger-rascunho-relatorio-do-dia-2026-11-07-noite')).toMatchObject({
+      tipo: 'relatorio', link: '/relatorios/novo?data=2026-11-07&turno=noite', turno: 'noite',
+    })
+    expect(interpretarChave('mapa-burger-rascunho-relatorio-do-dia-2026-11-07-tarde')).toBeNull()
     expect(interpretarChave('mapa-burger-rascunho-teste')).toBeNull()
     expect(interpretarChave('mapa-burger-rascunho-fechamento-dia-lixo')).toBeNull()
   })

@@ -15,7 +15,7 @@ import { listarFechamentos } from '../lib/fechamentoService'
 import { listarRelatorios } from '../lib/relatorioService'
 import { listarValesDoMes } from '../lib/valeService'
 import { agregarVendasPorPrato, comMarmitasDoRelatorio, formatarMoeda } from '../lib/calculations'
-import { formasDePagamento, notaDinheiroGaveta, resumoDoMes, statusPorDiferenca, vendasDoPeriodo } from '../lib/relatorioResumo'
+import { formasDePagamento, notaDinheiroGaveta, resumoDoMes, statusPorDiferenca, vendasDoPeriodo, relatorioPrincipalPorDia } from '../lib/relatorioResumo'
 import { variacao, type Variacao } from '../lib/comparacao'
 import { compararSemanas, diasDaSemana, fimDaSemana, fraseComparacaoSemana, rotuloSemana, semanaDe, somarSemanas } from '../lib/semana'
 import { carregarPdf } from '../lib/pdfSobDemanda'
@@ -154,7 +154,8 @@ export default function RelatorioSemanal() {
   const mediaDia = linhas.length ? Math.round((total / linhas.length) * 100) / 100 : 0
   const vendas = vendasDoPeriodo(atual?.fechamentos ?? [])
   const comparacao = atual ? compararSemanas({ inicio, fechamentos: atual.fechamentos, fechamentosAnterior: atual.anterior, hoje }) : null
-  const relatorioPorData = new Map((atual?.relatorios ?? []).map((r) => [r.data, r]))
+  // Relatório de cada dia na tabela: o da manhã (sem ele, o da noite).
+  const relatorioPorData = relatorioPrincipalPorDia(atual?.relatorios ?? [])
 
   function trocar(novo: string) {
     setParams({ inicio: novo }, { replace: true })

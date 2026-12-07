@@ -32,6 +32,8 @@ begin
       and exists (
         select 1 from public.usuarios_autorizados u
         where u.ativo and u.email = public.email_usuario_atual()
+          -- Login com papel (v14): só o 'dono' tem acesso a tudo; o da noite tem regras próprias.
+          and coalesce(to_jsonb(u) ->> 'papel', 'dono') = 'dono'
       )
     $b$
   $f$;
@@ -41,6 +43,12 @@ begin
   drop function if exists public.estrago_antes_gravar();
   drop function if exists public.usuario_cozinha();
   drop function if exists public.papel_usuario();
+
+  -- Com o turno da noite (v14) a coluna "papel" voltou a ser usada: não mexe nela.
+  if to_regprocedure('public.usuario_noite()') is not null then
+    perform pg_notify('pgrst', 'reload schema');
+    return;
+  end if;
 
   -- Quem estava cadastrado como "cozinha" sai da lista (senão ganharia acesso total sem o papel).
   if exists (select 1 from information_schema.columns

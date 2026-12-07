@@ -46,8 +46,10 @@ function criarDb2() {
   for (const nome of ['Estrogonofe', 'Frango Grelhado', 'Bife Acebolado']) db.pratos.push({ id: uid(), nome, ativo: true })
   db.produtos_estoque = ['Coca KS', 'Sprite 350ml', 'Monster Azul', 'Água S/G 330ml'].map((nome, i) => ({ id: uid(), nome, ativo: true, ordem: i + 1 }))
   db.funcionarios.forEach((f) => (f.ativo = true))
-  db.usuarios = { 'dono@teste.com': 'senha-forte-123', 'intruso@teste.com': 'senha-forte-123' }
+  db.usuarios = { 'dono@teste.com': 'senha-forte-123', 'intruso@teste.com': 'senha-forte-123', 'noite@teste.com': 'senha-noite-123' }
   db.autorizados = new Set(['dono@teste.com'])
+  // Papel de cada login (migração v14): o da noite só vê e grava o turno da noite.
+  db.papeis = { 'dono@teste.com': 'dono', 'noite@teste.com': 'noite' }
   db.sessaoEmail = null
   return db
 }
@@ -74,8 +76,20 @@ function handle2(db, method, path, params, body, wantsObject, hooks) {
   }
   if (path.startsWith('/auth/v1/user')) return { status: 200, body: { id: 'u1', email: db.sessaoEmail, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {} } }
   const t = path.replace(/^\/rest\/v1\//, '')
-  if (t === 'rpc/usuario_autorizado') return { status: 200, body: db.autorizados.has(db.sessaoEmail) }
+  if (t === 'rpc/usuario_autorizado') return { status: 200, body: db.autorizados.has(db.sessaoEmail) && db.papeis[db.sessaoEmail] !== 'noite' }
+  if (t === 'rpc/papel_usuario') return { status: 200, body: db.papeis[db.sessaoEmail] ?? (db.autorizados.has(db.sessaoEmail) ? 'dono' : null) }
   const h = hooks?.(method, t, params); if (h) return h
+
+  // Regras do login da noite (como as do banco): só o turno da noite, e não exclui nada.
+  if (db.papeis[db.sessaoEmail] === 'noite' && ['fechamentos', 'relatorios', 'vales'].includes(t)) {
+    if (t === 'relatorios') db.relatorios.forEach((r) => { if (!r.turno) r.turno = 'manha' })
+    if (t === 'vales') db.vales.forEach((v) => { if (!v.turno) v.turno = 'manha' })
+    const negado = { status: 403, body: { code: '42501', message: 'new row violates row-level security policy' } }
+    if (method === 'POST' && (body?.turno ?? 'manha') !== 'noite') return negado
+    if (method === 'DELETE') return responder([])
+    if (method === 'PATCH' && body?.turno && body.turno !== 'noite') return negado
+    params = [...params, ['turno', 'eq.noite']]
+  }
 
   if (t === 'rascunhos') {
     db.gravacoesRascunho = db.gravacoesRascunho || 0
@@ -188,6 +202,7 @@ function handle2(db, method, path, params, body, wantsObject, hooks) {
   }
   if (t === 'relatorios') {
     db.relatorios.forEach((r) => { if (!r.updated_at) r.updated_at = r.created_at || ts() })
+    db.relatorios.forEach((r) => { if (!r.turno) r.turno = 'manha' }) // padrão da coluna no banco
     if (method === 'GET') {
       const sel = (Object.fromEntries(params).select || '*')
       const cols = sel === '*' ? null : sel.split(',').map((c) => c.trim())
@@ -195,12 +210,13 @@ function handle2(db, method, path, params, body, wantsObject, hooks) {
       return responder(filtrar(db.relatorios, params).sort((a, b) => b.data.localeCompare(a.data)).map(proj))
     }
     if (method === 'POST') {
-      if (db.relatorios.some((r) => r.data === body.data)) return { status: 409, body: { code: '23505', message: 'duplicate' } }
+      if (db.relatorios.some((r) => r.data === body.data && r.turno === (body.turno || 'manha'))) return { status: 409, body: { code: '23505', message: 'duplicate' } }
+      body = { turno: 'manha', ...body }
       const r = { id: uid(), created_at: new Date().toISOString(), ...body, updated_at: ts() }; db.relatorios.push(r); return responder([r], 201)
     }
     if (method === 'PATCH') {
       const alvo = filtrar(db.relatorios, params)
-      if (body.data && alvo.some((a) => db.relatorios.some((r) => r !== a && r.data === body.data))) return { status: 409, body: { code: '23505', message: 'duplicate key value violates unique constraint "relatorios_data_uk"' } }
+      if (body.data && alvo.some((a) => db.relatorios.some((r) => r !== a && r.data === body.data && r.turno === a.turno))) return { status: 409, body: { code: '23505', message: 'duplicate key value violates unique constraint "relatorios_data_turno_uk"' } }
       alvo.forEach((r) => Object.assign(r, body, { updated_at: ts() })); return responder(alvo)
     }
     if (method === 'DELETE') { const alvo = filtrar(db.relatorios, params); db.relatorios = db.relatorios.filter((r) => !alvo.includes(r)); return responder(alvo) }

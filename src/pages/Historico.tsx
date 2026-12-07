@@ -12,9 +12,12 @@ import GraficoVendasDia from '../components/GraficoVendasDia'
 import GraficoSobraFalta from '../components/graficos/GraficoSobraFalta'
 import BarraResultados from '../components/graficos/BarraResultados'
 import { statusPorDiferenca } from '../lib/relatorioResumo'
+import { useAuth } from '../lib/auth'
+import { SeloNoite } from '../components/ui'
+import { parametroTurno } from '../lib/turno'
 import PainelDiasSemFechamento from '../components/PainelDiasSemFechamento'
 import { listarDiasLojaFechada, semDiasFechados, type DiaLojaFechada } from '../lib/lojaFechadaService'
-import type { Fechamento, RelatorioDiario, Vale } from '../types/fechamento'
+import type { Fechamento, RelatorioDiario, Turno, Vale } from '../types/fechamento'
 import { listarValesDoPeriodo } from '../lib/valeService'
 import { resultadosDaBusca } from '../lib/buscaHistorico'
 import {
@@ -26,10 +29,15 @@ import {
   inicioDoMesLocal as inicioDoMes,
 } from '../lib/datas'
 
+interface TurnoDoDia {
+  fechamento?: Fechamento
+  relatorio?: RelatorioDiario
+}
+
 interface DiaAgrupado {
   data: string
-  fechamentos: Fechamento[]
-  relatorio?: RelatorioDiario
+  manha: TurnoDoDia
+  noite: TurnoDoDia
 }
 
 function atalhos() {
@@ -45,6 +53,7 @@ function atalhos() {
 }
 
 export default function Historico() {
+  const { papel } = useAuth()
   const [params, setParams] = useSearchParams()
   const dataInicio = params.get('de') && dataValida(params.get('de')!) ? params.get('de')! : inicioDoMes()
   const dataFim = params.get('ate') && dataValida(params.get('ate')!) ? params.get('ate')! : hoje()
@@ -120,14 +129,15 @@ export default function Historico() {
   const dias = useMemo<DiaAgrupado[]>(() => {
     if (!atual) return []
     const porDia = new Map<string, DiaAgrupado>()
+    const dia = (data: string) => porDia.get(data) ?? { data, manha: {}, noite: {} }
     for (const f of atual.fechamentos) {
-      const d = porDia.get(f.data) ?? { data: f.data, fechamentos: [] }
-      d.fechamentos.push(f)
+      const d = dia(f.data)
+      d[f.turno === 'noite' ? 'noite' : 'manha'].fechamento = f
       porDia.set(f.data, d)
     }
     for (const r of atual.relatorios) {
-      const d = porDia.get(r.data) ?? { data: r.data, fechamentos: [] }
-      d.relatorio = r
+      const d = dia(r.data)
+      d[r.turno === 'noite' ? 'noite' : 'manha'].relatorio = r
       porDia.set(r.data, d)
     }
     return Array.from(porDia.values()).sort((a, b) => b.data.localeCompare(a.data))
@@ -257,9 +267,10 @@ export default function Historico() {
             <p className="text-xs text-gray-400 dark:text-gray-500">Dica: aumente o período (De / Até) para procurar em mais dias.</p>
           )}
           {resultados.map((r) => (
-            <div key={r.data} className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-2">
-              <p className="font-semibold text-gray-900 dark:text-gray-100">
+            <div key={`${r.data}|${r.turno}`} className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-2">
+              <p className="font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-1.5 flex-wrap">
                 {formatarDataBr(r.data)} <span className="text-xs font-normal text-gray-400">{diaDaSemana(r.data)}</span>
+                {r.turno === 'noite' && <SeloNoite />}
               </p>
               <ul className="space-y-1.5">
                 {r.achados.map((a, i) => (
@@ -342,51 +353,68 @@ export default function Historico() {
                 {formatarDataBr(dia.data)} <span className="text-xs font-normal text-gray-400">{diaDaSemana(dia.data)}</span>
               </p>
 
-              <div className="flex flex-wrap gap-2">
-                {dia.fechamentos.length === 0 && (
-                  <Link
-                    to={`/novo?data=${dia.data}`}
-                    className="flex items-center gap-1.5 rounded-xl border border-dashed border-gray-300 dark:border-gray-700 px-3 py-2 text-sm font-medium text-gray-500 dark:text-gray-400"
-                  >
-                    <Plus size={14} /> Lançar fechamento
-                  </Link>
-                )}
-                {[...dia.fechamentos]
-                  .sort((a, b) => a.turno.localeCompare(b.turno))
-                  .map((f) => (
-                    <Link
-                      key={f.id}
-                      to={`/fechamento/${f.id}`}
-                      className="flex items-center gap-2 rounded-xl bg-gray-50 dark:bg-gray-800 px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 transition"
-                    >
-                      <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                        {f.turno === 'manha' ? 'Caixa' : 'Noite'}
-                      </span>
-                      <span className="text-xs tabular-nums text-gray-500 dark:text-gray-400">{formatarMoeda(f.resultado.totalCaixa)}</span>
-                      <span className={`text-[10px] font-semibold rounded-full border px-2 py-0.5 ${STATUS_COLOR[f.resultado.status]}`}>
-                        {STATUS_LABEL[f.resultado.status]}
-                        {f.resultado.status !== 'fechou' && ` ${formatarMoeda(Math.abs(f.resultado.diferencaFinal))}`}
-                      </span>
-                    </Link>
-                  ))}
-
-                <Link
-                  to={dia.relatorio ? `/relatorios/${dia.relatorio.id}` : `/relatorios/novo?data=${dia.data}`}
-                  className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium transition ${
-                    dia.relatorio
-                      ? 'bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 text-white'
-                      : 'border border-dashed border-gray-300 dark:border-gray-700 text-gray-500 dark:text-gray-400'
-                  }`}
-                >
-                  <FileText size={14} />
-                  {dia.relatorio ? 'Relatório' : 'Criar relatório'}
-                </Link>
-              </div>
+              {(papel === 'noite' ? (['noite'] as const) : (['manha', 'noite'] as const))
+                // A noite só aparece para o dono quando teve fechamento ou relatório da noite nesse dia.
+                .filter((t) => papel === 'noite' || t === 'manha' || dia.noite.fechamento || dia.noite.relatorio)
+                .map((t) => (
+                  <LinhaTurno
+                    key={t}
+                    data={dia.data}
+                    turno={t}
+                    doTurno={dia[t]}
+                    rotulo={papel !== 'noite' && Boolean(dia.noite.fechamento || dia.noite.relatorio)}
+                  />
+                ))}
             </div>
           ))}
         </div>
         </>
       )}
+    </div>
+  )
+}
+
+/** Fechamento e relatório de um turno no dia (ou os botões para fazer). */
+function LinhaTurno({ data, turno, doTurno, rotulo }: { data: string; turno: Turno; doTurno: TurnoDoDia; rotulo: boolean }) {
+  const { fechamento: f, relatorio } = doTurno
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {rotulo && (
+        <span className="w-14 shrink-0 text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          {turno === 'noite' ? 'Noite' : 'Manhã'}
+        </span>
+      )}
+      {f ? (
+        <Link
+          to={`/fechamento/${f.id}`}
+          className="flex items-center gap-2 rounded-xl bg-gray-50 dark:bg-gray-800 px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 transition"
+        >
+          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Caixa</span>
+          <span className="text-xs tabular-nums text-gray-500 dark:text-gray-400">{formatarMoeda(f.resultado.totalCaixa)}</span>
+          <span className={`text-[10px] font-semibold rounded-full border px-2 py-0.5 ${STATUS_COLOR[f.resultado.status]}`}>
+            {STATUS_LABEL[f.resultado.status]}
+            {f.resultado.status !== 'fechou' && ` ${formatarMoeda(Math.abs(f.resultado.diferencaFinal))}`}
+          </span>
+        </Link>
+      ) : (
+        <Link
+          to={`/novo?data=${data}${parametroTurno(turno)}`}
+          className="flex items-center gap-1.5 rounded-xl border border-dashed border-gray-300 dark:border-gray-700 px-3 py-2 text-sm font-medium text-gray-500 dark:text-gray-400"
+        >
+          <Plus size={14} /> Lançar fechamento
+        </Link>
+      )}
+      <Link
+        to={relatorio ? `/relatorios/${relatorio.id}` : `/relatorios/novo?data=${data}${parametroTurno(turno)}`}
+        className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium transition ${
+          relatorio
+            ? 'bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 text-white'
+            : 'border border-dashed border-gray-300 dark:border-gray-700 text-gray-500 dark:text-gray-400'
+        }`}
+      >
+        <FileText size={14} />
+        {relatorio ? 'Relatório' : 'Criar relatório'}
+      </Link>
     </div>
   )
 }

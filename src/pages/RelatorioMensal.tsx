@@ -24,7 +24,7 @@ import RetiradasCaixa from '../components/RetiradasCaixa'
 import PainelDiasSemFechamento from '../components/PainelDiasSemFechamento'
 import { listarDiasLojaFechada, semDiasFechados, type DiaLojaFechada } from '../lib/lojaFechadaService'
 import { retiradasDoPeriodo } from '../lib/sangrias'
-import { formasDePagamento, notaDinheiroGaveta, statusPorDiferenca, vendasDoPeriodo } from '../lib/relatorioResumo'
+import { formasDePagamento, notaDinheiroGaveta, statusPorDiferenca, vendasDoPeriodo, relatorioPrincipalPorDia } from '../lib/relatorioResumo'
 import { SeletorMes } from '../components/ui'
 
 function agruparPorDia(fechamentos: Fechamento[]): (LinhaRelatorioMensal & { fechamentoId: string })[] {
@@ -130,7 +130,8 @@ export default function RelatorioMensal() {
   const erroAtual = erro?.mes === mes ? erro.mensagem : null
 
   const linhas = useMemo(() => agruparPorDia(atual?.fechamentos ?? []), [atual])
-  const relatorioPorData = useMemo(() => new Map((atual?.relatorios ?? []).map((r) => [r.data, r])), [atual])
+  // Relatório de cada dia na tabela: o da manhã (sem ele, o da noite).
+  const relatorioPorData = useMemo(() => relatorioPrincipalPorDia(atual?.relatorios ?? []), [atual])
   const vendasPorPrato = useMemo(() => agregarVendasPorPrato(atual?.fechamentos ?? []), [atual])
   const retiradas = useMemo(
     () => (atual ? retiradasDoPeriodo({ relatorios: atual.relatorios, fechamentos: atual.fechamentos, totalVales: atual.totalVales }) : null),

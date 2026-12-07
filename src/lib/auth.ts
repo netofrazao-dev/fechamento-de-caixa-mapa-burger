@@ -1,6 +1,8 @@
 import { createContext, useContext } from 'react'
 import type { Session } from '@supabase/supabase-js'
 
+export type Papel = 'dono' | 'noite'
+
 export interface EstadoAuth {
   /** Ainda verificando se já existe sessão salva. */
   carregando: boolean
@@ -11,6 +13,11 @@ export interface EstadoAuth {
    * Antes da migração v4 (sem lista), todo usuário logado é aceito.
    */
   autorizado: boolean | null
+  /**
+   * 'dono' = acesso a tudo; 'noite' = só o turno da noite (fechamento, relatório e ajuda).
+   * null = ainda verificando ou sem acesso.
+   */
+  papel: Papel | null
   entrar: (email: string, senha: string) => Promise<void>
   sair: () => Promise<void>
   trocarSenha: (novaSenha: string) => Promise<void>

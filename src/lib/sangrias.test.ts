@@ -52,6 +52,18 @@ describe('sangrias do relatório', () => {
     expect(r).toEqual({ compras: 12.5, pagamentos: 30, vales: 150, total: 192.5, pix: 80 })
   })
 
+  it('manhã e noite no mesmo dia: as sangrias dos dois relatórios somam (nenhuma se perde)', () => {
+    const r = retiradasDoPeriodo({
+      relatorios: [
+        { data: '2026-12-07', turno: 'manha', sangrias: [{ valor: 20, motivo: 'pão', tipo: 'compra' }] },
+        { data: '2026-12-07', turno: 'noite', sangrias: [{ valor: 35, motivo: 'gelo', tipo: 'compra' }] },
+      ],
+      fechamentos: [],
+      totalVales: null,
+    })
+    expect(r.compras).toBe(55)
+  })
+
   it('dia antigo usa as sangrias do fechamento; dia com sangrias no relatório não conta as do fechamento de novo', () => {
     const r = retiradasDoPeriodo({
       relatorios: [{ data: '2026-11-02', sangrias: [{ valor: 20, motivo: 'gelo', tipo: 'compra' }] }],

@@ -1,4 +1,4 @@
-import type { Sangria, TipoSangria, Vale } from '../types/fechamento'
+import type { Sangria, TipoSangria, Vale, Turno } from '../types/fechamento'
 import { formatarMoeda } from '../lib/calculations'
 import { resumoSangrias, TIPOS_SANGRIA, tipoDaSangria } from '../lib/sangrias'
 import ListaValorMotivo from './ListaValorMotivo'
@@ -9,6 +9,8 @@ interface Props {
   onChange: (value: Sangria[]) => void
   /** Dia do relatório (data dos vales lançados aqui). */
   data: string
+  /** Turno do relatório (os vales lançados aqui saem do caixa deste turno). */
+  turno?: Turno
   /** Vales do dia (vêm da tabela de vales; null = carregando). */
   vales: Vale[] | null
   erroVales?: string | null
@@ -20,7 +22,7 @@ interface Props {
  * (saem do dinheiro do caixa e entram no total) e PIX (pago no PIX do patrão:
  * fica só registrado, fora do total de sangrias).
  */
-export default function SangriasRelatorio({ value, onChange, data, vales, erroVales, onValesMudou }: Props) {
+export default function SangriasRelatorio({ value, onChange, data, turno = 'manha', vales, erroVales, onValesMudou }: Props) {
   const resumo = resumoSangrias(value, vales ?? [])
 
   function trocarGrupo(tipo: TipoSangria, lista: Sangria[]) {
@@ -43,7 +45,7 @@ export default function SangriasRelatorio({ value, onChange, data, vales, erroVa
                 Vale de funcionário tirado do dinheiro do caixa. Entra no total de sangrias e já vai para os vales do mês da pessoa.
               </p>
             </div>
-            <ValesNaSangria data={data} vales={vales} erroCarregar={erroVales} onMudou={onValesMudou} />
+            <ValesNaSangria data={data} turno={turno} vales={vales} erroCarregar={erroVales} onMudou={onValesMudou} />
           </div>
         )
         return [

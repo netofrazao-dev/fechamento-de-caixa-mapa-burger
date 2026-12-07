@@ -57,6 +57,7 @@ export function buscarItens(itens: Achado[], termo: string): Achado[] {
 
 export interface ResultadoBusca {
   data: string
+  turno: 'manha' | 'noite'
   fechamento?: Fechamento
   relatorio?: RelatorioDiario
   achados: Achado[]
@@ -67,18 +68,18 @@ export function resultadosDaBusca(
   periodo: { fechamentos: Fechamento[]; relatorios: RelatorioDiario[]; vales: Vale[] },
   termo: string,
 ): ResultadoBusca[] {
-  const datas = new Set([
-    ...periodo.fechamentos.map((f) => f.data),
-    ...periodo.relatorios.map((r) => r.data),
-    ...periodo.vales.map((v) => v.data),
-  ])
+  // Um resultado por dia e turno (manhã e noite têm fechamento, relatório e vales separados).
+  const turnoDe = (x: { turno?: string }): 'manha' | 'noite' => (x.turno === 'noite' ? 'noite' : 'manha')
+  const chave = (x: { data: string; turno?: string }) => `${x.data}|${turnoDe(x)}`
+  const dias = new Map<string, { data: string; turno: 'manha' | 'noite' }>()
+  for (const x of [...periodo.fechamentos, ...periodo.relatorios, ...periodo.vales]) dias.set(chave(x), { data: x.data, turno: turnoDe(x) })
   const resultados: ResultadoBusca[] = []
-  for (const data of datas) {
-    const fechamentos = periodo.fechamentos.filter((f) => f.data === data)
-    const relatorio = periodo.relatorios.find((r) => r.data === data)
-    const vales = periodo.vales.filter((v) => v.data === data)
+  for (const [k, { data, turno }] of dias) {
+    const fechamentos = periodo.fechamentos.filter((f) => chave(f) === k)
+    const relatorio = periodo.relatorios.find((r) => chave(r) === k)
+    const vales = periodo.vales.filter((v) => chave(v) === k)
     const achados = buscarItens(itensDoDia({ fechamentos, relatorio, vales }), termo)
-    if (achados.length > 0) resultados.push({ data, fechamento: fechamentos[0], relatorio, achados })
+    if (achados.length > 0) resultados.push({ data, turno, fechamento: fechamentos[0], relatorio, achados })
   }
-  return resultados.sort((a, b) => b.data.localeCompare(a.data))
+  return resultados.sort((a, b) => b.data.localeCompare(a.data) || a.turno.localeCompare(b.turno))
 }

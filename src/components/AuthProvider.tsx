@@ -1,22 +1,55 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
-import { AuthContext, limparDadosLocais, traduzirErroLogin, type EstadoAuth } from '../lib/auth'
+import { AuthContext, limparDadosLocais, traduzirErroLogin, type EstadoAuth, type Papel } from '../lib/auth'
 
-async function verificarAutorizacao(): Promise<boolean> {
-  const { data, error } = await supabase.rpc('usuario_autorizado')
-  if (error) {
-    // Função ainda não existe (migração v4 não rodou): qualquer login vale.
-    // Outros erros (rede): deixa entrar; o banco continua bloqueando o que não pode.
-    return true
+const CHAVE_PAPEL = 'mapa-burger-papel'
+
+function papelGuardado(usuarioId: string): Papel | null {
+  try {
+    const v = localStorage.getItem(`${CHAVE_PAPEL}:${usuarioId}`)
+    return v === 'dono' || v === 'noite' ? v : null
+  } catch {
+    return null
   }
-  return data === true
+}
+
+function guardarPapel(usuarioId: string, papel: Papel | null) {
+  try {
+    if (papel) localStorage.setItem(`${CHAVE_PAPEL}:${usuarioId}`, papel)
+    else localStorage.removeItem(`${CHAVE_PAPEL}:${usuarioId}`)
+  } catch {
+    // sem armazenamento: pergunta de novo da próxima vez
+  }
+}
+
+/**
+ * Papel de quem entrou: 'dono' (tudo), 'noite' (só o turno da noite) ou null (fora da lista).
+ * Banco sem a migração v14: vale a lista antiga (quem está nela é dono).
+ */
+async function verificarPapel(usuarioId: string): Promise<Papel | null> {
+  const r = await supabase.rpc('papel_usuario')
+  if (!r.error) {
+    const papel = r.data === 'dono' || r.data === 'noite' ? r.data : null
+    guardarPapel(usuarioId, papel)
+    return papel
+  }
+  const funcaoNaoExiste = ['PGRST202', '42883'].includes(r.error.code ?? '') || /papel_usuario/i.test(r.error.message ?? '')
+  if (!funcaoNaoExiste) {
+    // Sem internet ou erro passageiro: usa o último papel conhecido neste aparelho
+    // (o banco continua bloqueando o que não pode).
+    return papelGuardado(usuarioId) ?? 'dono'
+  }
+  const { data, error } = await supabase.rpc('usuario_autorizado')
+  // Função ainda não existe (migração v4 não rodou) ou erro de rede: deixa entrar; o banco bloqueia o resto.
+  if (error) return 'dono'
+  return data === true ? 'dono' : null
 }
 
 export default function AuthProvider({ children }: { children: ReactNode }) {
   const [sessao, setSessao] = useState<Session | null>(null)
   const [carregando, setCarregando] = useState(true)
-  const [autorizado, setAutorizado] = useState<boolean | null>(null)
+  const [papel, setPapel] = useState<Papel | null | undefined>(undefined)
 
   useEffect(() => {
     let ativo = true
@@ -44,8 +77,8 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!usuarioId) return
     let ativo = true
-    verificarAutorizacao().then((ok) => {
-      if (ativo) setAutorizado(ok)
+    verificarPapel(usuarioId).then((p) => {
+      if (ativo) setPapel(p)
     })
     return () => {
       ativo = false
@@ -59,7 +92,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
 
   const sair = useCallback(async () => {
     limparDadosLocais()
-    setAutorizado(null)
+    setPapel(undefined)
     await supabase.auth.signOut({ scope: 'local' })
   }, [])
 
@@ -91,14 +124,15 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
       carregando,
       sessao,
       email: sessao?.user.email ?? null,
-      autorizado: sessao ? autorizado : null,
+      autorizado: sessao && papel !== undefined ? papel !== null : null,
+      papel: sessao ? (papel ?? null) : null,
       entrar,
       sair,
       trocarSenha,
       enviarRedefinicao,
       entrarComLinkDeRecuperacao,
     }),
-    [carregando, sessao, autorizado, entrar, sair, trocarSenha, enviarRedefinicao, entrarComLinkDeRecuperacao],
+    [carregando, sessao, papel, entrar, sair, trocarSenha, enviarRedefinicao, entrarComLinkDeRecuperacao],
   )
 
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>

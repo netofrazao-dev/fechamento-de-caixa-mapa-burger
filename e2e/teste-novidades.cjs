@@ -146,9 +146,9 @@ const vale = (f, data, valor) => ({ id: uid(), funcionario: f.nome, funcionario_
     // relatório começado e não salvo
     await page.goto(`${BASE}/relatorios/novo`)
     await page.getByRole('heading', { name: 'Novo relatório do dia' }).waitFor()
-    await page.getByRole('button', { name: /^Estragou/ }).click()
+    await page.getByRole('button', { name: /^Cortesia a clientes/ }).click()
     await page.getByRole('button', { name: /Adicionar/ }).first().click()
-    await page.getByPlaceholder('Ex: 400g de arroz').fill('2 pães')
+    await page.getByLabel('Cliente da linha 1').fill('Maria')
     await page.waitForTimeout(300)
 
     await page.goto(`${BASE}/hoje`)
