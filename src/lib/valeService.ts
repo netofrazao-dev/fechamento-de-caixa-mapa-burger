@@ -4,6 +4,7 @@ import type {
   MesValesFechado,
   OperacaoHistoricoVale,
   ResumoFechamentoVale,
+  Turno,
   Vale,
   ValeInput,
 } from '../types/fechamento'
@@ -63,7 +64,7 @@ function traduzirErro(e: unknown, padrao: string): ErroVale {
 // ============================================================
 
 const COLUNAS_VALE =
-  'id, funcionario, funcionario_id, data, valor, observacao, created_at, updated_at, excluido_em, motivo_exclusao, funcionarios(nome)'
+  'id, funcionario, funcionario_id, data, valor, observacao, turno, created_at, updated_at, excluido_em, motivo_exclusao, funcionarios(nome)'
 
 interface ValeRow {
   id: string
@@ -72,6 +73,7 @@ interface ValeRow {
   data: string
   valor: number | string
   observacao: string | null
+  turno?: string | null
   created_at: string
   updated_at: string | null
   excluido_em: string | null
@@ -94,6 +96,7 @@ function rowToVale(row: ValeRow): Vale {
     // numeric pode vir como texto dependendo da configuração da API
     valor: Number(row.valor),
     observacao: row.observacao ?? '',
+    turno: row.turno === 'noite' ? 'noite' : 'manha',
     createdAt: row.created_at,
     updatedAt: row.updated_at ?? null,
     excluidoEm: row.excluido_em ?? null,
@@ -168,15 +171,15 @@ export async function listarValesDoPeriodo(inicio: string, fim: string): Promise
   }
 }
 
-/** Vales (não excluídos) de um dia — usados como sangrias no relatório desse dia. */
-export async function listarValesDoDia(data: string): Promise<Vale[]> {
+/**
+ * Vales (não excluídos) de um dia — usados como sangrias no relatório desse dia.
+ * Com turno: só os que saíram do caixa daquele turno.
+ */
+export async function listarValesDoDia(data: string, turno?: Turno): Promise<Vale[]> {
   try {
-    const { data: linhas, error } = await supabase
-      .from('vales')
-      .select(COLUNAS_VALE)
-      .eq('data', data)
-      .is('excluido_em', null)
-      .order('created_at', { ascending: true })
+    let query = supabase.from('vales').select(COLUNAS_VALE).eq('data', data).is('excluido_em', null)
+    if (turno) query = query.eq('turno', turno)
+    const { data: linhas, error } = await query.order('created_at', { ascending: true })
     if (error) throw error
     return ((linhas ?? []) as unknown as ValeRow[]).map(rowToVale)
   } catch (e) {
@@ -199,7 +202,7 @@ export async function criarVale(input: ValeInput): Promise<Vale> {
   try {
     const { data, error } = await supabase
       .from('vales')
-      .insert(inputParaRow(input))
+      .insert({ ...inputParaRow(input), turno: input.turno ?? 'manha' })
       .select(COLUNAS_VALE)
       .single()
     if (error) throw error

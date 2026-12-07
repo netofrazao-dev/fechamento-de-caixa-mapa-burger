@@ -6,13 +6,14 @@ import { ErroAmigavel } from './erros'
 import { formatarDataBr } from './datas'
 import type { AdaptadorBanco, RegistroBanco } from './sincronia'
 import type { ConteudoRelatorio } from './mesclagem'
-import type { ConsumoItem, EstoqueSnapshot, MarmitaItem, RelatorioDiario, RelatorioDiarioInput, Sangria } from '../types/fechamento'
+import type { ConsumoItem, EstoqueSnapshot, MarmitaItem, RelatorioDiario, RelatorioDiarioInput, Sangria, Turno } from '../types/fechamento'
 
 export { normalizarRelatorio }
 
 interface RelatorioRow {
   id: string
   data: string
+  turno?: Turno | null
   abertura_caixa: number
   fechamento_caixa: number
   quantidade_vendida: number
@@ -36,6 +37,7 @@ function rowToRelatorio(row: RelatorioRow): RelatorioDiario {
   return {
     id: row.id,
     data: row.data,
+    turno: row.turno === 'noite' ? 'noite' : 'manha',
     aberturaCaixa: row.abertura_caixa ?? 0,
     fechamentoCaixa: row.fechamento_caixa ?? 0,
     quantidadeVendida: row.quantidade_vendida ?? 0,
@@ -56,13 +58,14 @@ function rowToRelatorio(row: RelatorioRow): RelatorioDiario {
 
 /** Colunas para listas: tudo menos as imagens (que são pesadas). */
 const COLUNAS_LISTA =
-  'id, data, abertura_caixa, fechamento_caixa, quantidade_vendida, marmitas, estragou, funcionarios_que_comeram, ' +
+  'id, data, turno, abertura_caixa, fechamento_caixa, quantidade_vendida, marmitas, estragou, funcionarios_que_comeram, ' +
   'consumo_loja_mensal, consumo_loja_motoboys, cortesia_clientes, sangrias, estoque_quente, created_at, updated_at'
 
 function inputToRow(entrada: RelatorioDiarioInput) {
   const input = normalizarRelatorio(entrada)
   return {
     data: input.data,
+    turno: input.turno ?? 'manha',
     abertura_caixa: input.aberturaCaixa,
     fechamento_caixa: input.fechamentoCaixa,
     quantidade_vendida: input.quantidadeVendida,
@@ -97,17 +100,17 @@ export async function buscarRelatorioPorId(id: string): Promise<RelatorioDiario>
   return rowToRelatorio(data as unknown as RelatorioRow)
 }
 
-/** Relatório de uma data (sem as imagens), ou null se o dia não tem relatório. */
-export async function buscarRelatorioDoDia(data: string): Promise<RelatorioDiario | null> {
-  const { data: linhas, error } = await supabase.from('relatorios').select(COLUNAS_LISTA).eq('data', data).limit(1)
+/** Relatório de uma data e turno (sem as imagens), ou null se não tem relatório. */
+export async function buscarRelatorioDoDia(data: string, turno: Turno = 'manha'): Promise<RelatorioDiario | null> {
+  const { data: linhas, error } = await supabase.from('relatorios').select(COLUNAS_LISTA).eq('data', data).eq('turno', turno).limit(1)
   if (error) throw error
   const linha = (linhas as unknown as RelatorioRow[])[0]
   return linha ? rowToRelatorio(linha) : null
 }
 
-/** Id do relatório de uma data (ignorando o que está sendo editado), ou null. */
-export async function buscarIdRelatorioPorData(data: string, ignorarId?: string): Promise<string | null> {
-  let query = supabase.from('relatorios').select('id').eq('data', data).limit(1)
+/** Id do relatório de uma data e turno (ignorando o que está sendo editado), ou null. */
+export async function buscarIdRelatorioPorData(data: string, ignorarId?: string, turno: Turno = 'manha'): Promise<string | null> {
+  let query = supabase.from('relatorios').select('id').eq('data', data).eq('turno', turno).limit(1)
   if (ignorarId) query = query.neq('id', ignorarId)
   const { data: rows, error } = await query
   if (error) throw error
@@ -126,6 +129,7 @@ export async function atualizarRelatorio(
   opts?: { manterConsumoFuncionarios?: boolean },
 ): Promise<RelatorioDiario> {
   const linha: Partial<ReturnType<typeof inputToRow>> = inputToRow(input)
+  delete linha.turno // o turno não muda depois de criado
   // Acerto do mês fechado: não reenvia o consumo (o banco recusaria qualquer mudança nele).
   if (opts?.manterConsumoFuncionarios) delete linha.consumo_loja_mensal
   const { data, error } = await supabase
@@ -177,11 +181,12 @@ function comStatus<E extends object>(erro: E, status: number): E & { status: num
   return Object.assign(erro, { status })
 }
 
-/** Relatório salvo (com as fotos), no formato da sincronia. */
-export async function buscarRegistroRelatorio(id: string): Promise<RegistroBanco<ConteudoRelatorio>> {
+/** Relatório salvo (com as fotos), no formato da sincronia, e o turno dele. */
+export async function buscarRegistroRelatorio(id: string): Promise<RegistroBanco<ConteudoRelatorio> & { turno: Turno }> {
   const { data, error, status } = await supabase.from('relatorios').select('*').eq('id', id).single()
   if (error) throw comStatus(error, status)
-  return registroDeRow(data as unknown as RelatorioRow)
+  const row = data as unknown as RelatorioRow
+  return { ...registroDeRow(row), turno: row.turno === 'noite' ? 'noite' : 'manha' }
 }
 
 /**
@@ -189,24 +194,25 @@ export async function buscarRegistroRelatorio(id: string): Promise<RegistroBanco
  * ainda for a que o aparelho conhece; se outro aparelho gravou no meio,
  * devolve 'conflito' para juntar e tentar de novo.
  */
-export function adaptadorRelatorio(opts: { manterConsumoFuncionarios: boolean }): AdaptadorBanco<ConteudoRelatorio> {
+export function adaptadorRelatorio(opts: { manterConsumoFuncionarios: boolean; turno?: Turno }): AdaptadorBanco<ConteudoRelatorio> {
+  const turno: Turno = opts.turno ?? 'manha'
   return {
     async ler(alvo) {
       const q = supabase.from('relatorios').select('*')
-      const { data, error, status } = await (alvo.id ? q.eq('id', alvo.id) : q.eq('data', alvo.data)).limit(1)
+      const { data, error, status } = await (alvo.id ? q.eq('id', alvo.id) : q.eq('data', alvo.data).eq('turno', turno)).limit(1)
       if (error) throw comStatus(error, status)
       const row = (data as unknown as RelatorioRow[])[0]
       return row ? registroDeRow(row) : null
     },
     async versao(alvo) {
       const q = supabase.from('relatorios').select('id, updated_at')
-      const { data, error, status } = await (alvo.id ? q.eq('id', alvo.id) : q.eq('data', alvo.data)).limit(1).retry(false)
+      const { data, error, status } = await (alvo.id ? q.eq('id', alvo.id) : q.eq('data', alvo.data).eq('turno', turno)).limit(1).retry(false)
       if (error) throw comStatus(error, status)
       const row = (data as { id: string; updated_at: string }[])[0]
       return row ? { id: row.id, versao: row.updated_at } : null
     },
     async gravar(conteudo, esperado) {
-      const linha: Partial<ReturnType<typeof inputToRow>> = inputToRow(conteudo)
+      const linha: Partial<ReturnType<typeof inputToRow>> = inputToRow({ ...conteudo, turno })
       if (!esperado) {
         const { data, error, status } = await supabase.from('relatorios').insert(linha).select('*').single()
         if (error) {
@@ -215,6 +221,7 @@ export function adaptadorRelatorio(opts: { manterConsumoFuncionarios: boolean })
         }
         return registroDeRow(data as unknown as RelatorioRow)
       }
+      delete linha.turno // o turno não muda depois de criado
       // Acerto do mês fechado: não reenvia o consumo (o banco recusaria qualquer mudança nele).
       if (opts.manterConsumoFuncionarios) delete linha.consumo_loja_mensal
       const { data, error, status } = await supabase
@@ -225,7 +232,9 @@ export function adaptadorRelatorio(opts: { manterConsumoFuncionarios: boolean })
         .select('*')
       if (error) {
         if (error.code === '23505') {
-          throw new ErroAmigavel(`Já existe outro relatório em ${formatarDataBr(conteudo.data)}. Troque a data ou abra o relatório desse dia.`)
+          throw new ErroAmigavel(
+            `Já existe outro relatório${turno === 'noite' ? ' da noite' : ''} em ${formatarDataBr(conteudo.data)}. Troque a data ou abra o relatório desse dia.`,
+          )
         }
         throw comStatus(error, status)
       }

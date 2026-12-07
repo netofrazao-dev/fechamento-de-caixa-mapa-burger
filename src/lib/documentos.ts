@@ -44,9 +44,10 @@ export const DOC_FECHAMENTO: TipoDocumento<ConteudoFechamento> = {
   camposFoto: [],
 }
 
-/** Rascunho compartilhado do relatório de um dia (o mesmo no PC e no celular). */
-export const chaveRelatorioDoDia = (data: string) => `mapa-burger-rascunho-relatorio-do-dia-${data}`
+/** Rascunho compartilhado do relatório de um dia e turno (o mesmo no PC e no celular). */
+export const chaveRelatorioDoDia = (data: string, turno: 'manha' | 'noite' = 'manha') =>
+  `mapa-burger-rascunho-relatorio-do-dia-${data}${turno === 'manha' ? '' : '-noite'}`
 
-/** Rascunho compartilhado do fechamento de um dia (turno da noite só em fechamentos antigos). */
+/** Rascunho compartilhado do fechamento de um dia e turno (o mesmo no PC e no celular). */
 export const chaveFechamentoDoDia = (data: string, turno: 'manha' | 'noite' = 'manha') =>
   `mapa-burger-rascunho-fechamento-do-dia-${data}${turno === 'manha' ? '' : '-noite'}`

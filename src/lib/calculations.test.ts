@@ -159,3 +159,19 @@ describe('Total de vendas do dia', () => {
     expect(totalVendasDoDia({ resultado: { totalBrendi: 240 } })).toBeNull()
   })
 })
+
+describe('marmitas do relatório por turno', () => {
+  it('o fechamento da noite não pega as marmitas do relatório da manhã (não conta duas vezes)', () => {
+    const manha = { data: '2026-12-07', turno: 'manha' as const, marmitas: [] }
+    const noite = { data: '2026-12-07', turno: 'noite' as const, marmitas: [] }
+    const relatorios = [
+      { data: '2026-12-07', turno: 'manha' as const, marmitas: [{ prato: 'Estrogonofe', quantidade: 20 }] },
+      { data: '2026-12-07', turno: 'noite' as const, marmitas: [] },
+    ]
+    const [m, n] = comMarmitasDoRelatorio([manha, noite], relatorios)
+    expect(totalMarmitas(m.marmitas)).toBe(20)
+    expect(totalMarmitas(n.marmitas)).toBe(0)
+    // relatório antigo (sem turno) vale para a manhã
+    expect(totalMarmitas(comMarmitasDoRelatorio([manha], [{ data: '2026-12-07', marmitas: [{ prato: 'X', quantidade: 3 }] }])[0].marmitas)).toBe(3)
+  })
+})

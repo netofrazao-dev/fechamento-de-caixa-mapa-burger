@@ -60,6 +60,7 @@ function handle(db, method, path, params, body, wantsObject, hooks) {
     }
   }
   if (tabela === 'vales') {
+    db.vales.forEach((v) => { if (!v.turno) v.turno = 'manha' }) // como o padrão da coluna no banco
     if (method === 'GET') {
       const rows = filtrar(db.vales, params).sort((a, b) => a.data.localeCompare(b.data) || a.created_at.localeCompare(b.created_at))
       return responder(rows.map((v) => comEmbed(db, v)))
@@ -69,7 +70,7 @@ function handle(db, method, path, params, body, wantsObject, hooks) {
       if (fechado(db, body.data)) return erroMesFechado(body.data)
       const f = resolverFunc(db, body.funcionario)
       const v = { id: uid(), funcionario: f.nome, funcionario_id: f.id, data: body.data, valor: body.valor,
-        observacao: body.observacao || null, created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+        observacao: body.observacao || null, turno: body.turno || 'manha', created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
         excluido_em: null, motivo_exclusao: null }
       db.vales.push(v); hist(db, 'criado', null, { ...v })
       return responder([comEmbed(db, v)])

@@ -222,14 +222,77 @@ reset role;
 select public.t_confere(not exists (select 1 from fechamentos where total_vendas_lc <> 0), 'fechamentos antigos ficam com total de vendas do LC zero (não informado)');
 
 -- ---------------- Login da cozinha removido (v12) ----------------
-select public.t_confere(to_regclass('public.estragos_cozinha') is null and to_regprocedure('public.papel_usuario()') is null
-  and to_regprocedure('public.usuario_cozinha()') is null, 'login da cozinha removido (tabela e funções)');
-select public.t_confere(not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'usuarios_autorizados' and column_name = 'papel'),
+select public.t_confere(to_regclass('public.estragos_cozinha') is null and to_regprocedure('public.usuario_cozinha()') is null,
+  'login da cozinha removido (tabela e funções)');
+select public.t_confere(not exists (select 1 from usuarios_autorizados where papel not in ('dono', 'noite')),
   'lista de acesso sem o papel "cozinha"');
 select public.t_como('dono@teste.com');
 set role authenticated;
 select public.t_confere(public.usuario_autorizado(), 'quem está na lista continua com acesso total');
 reset role;
+
+-- ---------------- Turno da noite (v14) ----------------
+-- (As migrações rodaram duas vezes, inclusive a v4 e a v12 depois da v14: o login da noite continua restrito.)
+insert into usuarios_autorizados (email, nome, papel) values ('noite@teste.com', 'Rapaz da noite', 'noite');
+select public.t_deve_falhar($$insert into usuarios_autorizados (email, papel) values ('x@teste.com', 'cozinha')$$, 'usuarios_autorizados_papel_valido', 'papel só pode ser dono ou noite');
+select public.t_confere((select count(*) = 0 from relatorios where turno <> 'manha') and (select count(*) = 0 from vales where turno <> 'manha'),
+  'relatórios e vales antigos ficam como turno da manhã');
+
+select public.t_como('dono@teste.com');
+set role authenticated;
+select public.t_confere(papel_usuario() = 'dono', 'dono: papel "dono"');
+insert into fechamentos (data, turno, total_lc, total_brendi, total_caixa, total_sistema, diferenca_original, diferenca_final, status)
+  values ('2026-10-26', 'manha', 0, 0, 0, 0, 0, 0, 'fechou');
+insert into relatorios (data, turno) values ('2026-10-26', 'manha');
+reset role;
+
+select public.t_como('noite@teste.com');
+set role authenticated;
+select public.t_confere(not usuario_autorizado() and usuario_noite() and papel_usuario() = 'noite', 'noite: papel "noite" (sem acesso de dono)');
+select public.t_confere((select count(*) = 0 from fechamentos where turno = 'manha'), 'noite não vê os fechamentos da manhã');
+select public.t_confere((select count(*) = 0 from relatorios where turno = 'manha'), 'noite não vê os relatórios da manhã');
+select public.t_confere((select count(*) = 0 from vales), 'noite não vê os vales da manhã');
+insert into fechamentos (data, turno, total_lc, total_brendi, total_caixa, total_sistema, diferenca_original, diferenca_final, status, total_vendas_lc)
+  values ('2026-10-26', 'noite', 0, 0, 0, 0, 0, 0, 'fechou', 900);
+select public.t_confere((select count(*) = 1 from fechamentos where data = '2026-10-26'), 'noite salva e vê o fechamento da noite');
+select public.t_deve_falhar($$insert into fechamentos (data, turno, total_lc, total_brendi, total_caixa, total_sistema, diferenca_original, diferenca_final, status)
+  values ('2026-10-27', 'manha', 0, 0, 0, 0, 0, 0, 'fechou')$$, 'row-level security', 'noite não cria fechamento da manhã');
+select public.t_deve_falhar($$update fechamentos set turno = 'manha' where data = '2026-10-26' and turno = 'noite'$$, 'row-level security', 'noite não passa um fechamento para a manhã');
+with u as (update fechamentos set observacoes = 'mexi' where data = '2026-10-26' and turno = 'manha' returning 1)
+select public.t_confere((select count(*) = 0 from u), 'noite não altera fechamento da manhã');
+with d as (delete from fechamentos where data = '2026-10-26' returning 1)
+select public.t_confere((select count(*) = 0 from d), 'noite não exclui fechamento');
+insert into relatorios (data, turno, consumo_loja_motoboys) values ('2026-10-26', 'noite', '[{"pessoa": "Motoboy", "item": "Coca", "valor": 6}]');
+select public.t_confere((select count(*) = 1 from relatorios where data = '2026-10-26'), 'noite salva o relatório da noite (mesmo dia do da manhã)');
+select public.t_deve_falhar($$insert into relatorios (data, turno) values ('2026-10-27', 'manha')$$, 'row-level security', 'noite não cria relatório da manhã');
+insert into vales (funcionario, data, valor, turno) values ('Neto', '2026-12-15', 30, 'noite');
+select public.t_confere((select count(*) = 1 from vales where turno = 'noite'), 'noite lança vale da noite');
+select public.t_deve_falhar($$insert into vales (funcionario, data, valor) values ('Neto', '2026-12-15', 30)$$, 'row-level security', 'noite não lança vale da manhã');
+update vales set excluido_em = now(), motivo_exclusao = 'lançado em dobro' where data = '2026-12-15' and turno = 'noite';
+select public.t_confere((select excluido_em is not null from vales where data = '2026-12-15' and turno = 'noite'), 'noite exclui (marca) o próprio vale da noite');
+update vales set excluido_em = null, motivo_exclusao = null where data = '2026-12-15' and turno = 'noite';
+select public.t_confere((select count(*) > 0 from funcionarios) and (select count(*) > 0 from produtos_estoque), 'noite lê funcionários e produtos do estoque');
+select public.t_confere((select count(*) = 0 from copias_seguranca) and (select count(*) = 0 from auditoria) and (select count(*) = 0 from vales_historico),
+  'noite não vê cópias, auditoria nem histórico de vales');
+select public.t_deve_falhar($$select fechar_mes_vales('2026-12-01')$$, 'Acesso negado', 'noite não fecha o mês dos vales');
+select public.t_deve_falhar($$select fechar_acerto_mes('2026-12-01')$$, 'Acesso negado', 'noite não fecha o acerto');
+insert into rascunhos (chave, dados) values ('mapa-burger-rascunho-relatorio-do-dia-2026-10-26-noite', '{"v": 2}');
+select public.t_deve_falhar($$insert into rascunhos (chave, dados) values ('mapa-burger-rascunho-relatorio-do-dia-2026-10-26', '{"v": 2}')$$,
+  'row-level security', 'noite não mexe no rascunho da manhã');
+reset role;
+
+select public.t_como('dono@teste.com');
+set role authenticated;
+select public.t_confere((select count(*) = 2 from fechamentos where data = '2026-10-26') and (select count(*) = 2 from relatorios where data = '2026-10-26'),
+  'dono vê manhã e noite');
+select public.t_confere((select turno = 'noite' and funcionario = 'Neto' from vales where data = '2026-12-15'), 'dono vê o vale da noite (com o turno)');
+select public.t_deve_falhar($$insert into relatorios (data, turno) values ('2026-10-26', 'noite')$$, 'duplicate', 'um relatório por dia e turno');
+reset role;
+delete from rascunhos where chave like 'mapa-burger-rascunho-relatorio-do-dia-2026-10-26%';
+delete from fechamentos where data = '2026-10-26';
+delete from relatorios where data = '2026-10-26';
+update vales set excluido_em = now(), motivo_exclusao = 'teste' where data = '2026-12-15';
+delete from usuarios_autorizados where email = 'noite@teste.com';
 
 -- ---------------- Cópias de segurança (v6) ----------------
 select public.t_confere((select count(*) >= 1 from copias_seguranca), 'migração já deixa uma cópia pronta');

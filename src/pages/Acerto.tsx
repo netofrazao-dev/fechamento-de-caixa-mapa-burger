@@ -451,7 +451,14 @@ export default function Acerto() {
                         {l.vales.map((v) => (
                           <div key={v.id} className="flex items-center gap-2 py-1">
                             <span className="w-12 shrink-0 text-gray-500 tabular-nums">{formatarDiaMes(v.data)}</span>
-                            <span className="flex-1 min-w-0 truncate text-xs text-gray-400">{v.observacao}</span>
+                            <span className="flex-1 min-w-0 truncate text-xs text-gray-400">
+                              {v.turno === 'noite' && (
+                                <span className="mr-1.5 rounded bg-gray-200 dark:bg-gray-700 px-1.5 py-0.5 text-[10px] font-bold text-gray-700 dark:text-gray-200">
+                                  noite
+                                </span>
+                              )}
+                              {v.observacao}
+                            </span>
                             <span className="tabular-nums font-medium text-gray-900 dark:text-gray-100">{formatarMoeda(v.valor)}</span>
                           </div>
                         ))}

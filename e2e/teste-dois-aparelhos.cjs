@@ -66,14 +66,15 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   console.log('1. Relatório novo aberto no PC e no celular')
   await pc.page.goto(`${BASE}/relatorios/novo`)
   await pc.page.getByRole('heading', { name: 'Novo relatório do dia' }).waitFor()
-  await pc.abrir('Estragou')
+  ok(await pc.page.getByRole('button', { name: /^Estragou/ }).count() === 0, 'relatório não tem mais a parte "Estragou"')
+  await pc.abrir('Cortesia a clientes')
   await pc.page.getByRole('button', { name: /Adicionar/ }).first().click()
-  await pc.page.getByPlaceholder('Ex: 400g de arroz').fill('2 pães')
-  ok(await noBanco(() => rascunhoRel()?.conteudo?.estragou?.includes('2 pães'), 'PC mandar o rascunho'), 'PC: o que foi digitado vai para a nuvem sozinho (sem salvar)')
+  await pc.page.getByLabel('Cliente da linha 1').fill('Maria')
+  ok(await noBanco(() => rascunhoRel()?.conteudo?.cortesiaClientes?.some((c) => c.pessoa === 'Maria'), 'PC mandar o rascunho'), 'PC: o que foi digitado vai para a nuvem sozinho (sem salvar)')
 
   await cel.page.goto(`${BASE}/relatorios/novo`)
   await cel.page.getByRole('heading', { name: 'Novo relatório do dia' }).waitFor()
-  await cel.esperar('1 item(ns)')
+  await cel.esperar('1 lançamento(s)')
   ok(true, 'celular: abre o relatório do dia já com o que o PC preencheu')
   await cel.abrir('Estoque quente')
   await cel.preencher(cel.page.getByLabel('Quantidade de Coca KS'), '12')
@@ -106,20 +107,20 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await cel.page.getByRole('button', { name: 'Salvar', exact: true }).click()
   await cel.esperar('Relatório salvo.')
   const rel = db.relatorios[0]
-  ok(db.relatorios.length === 1 && rel.estragou.includes('2 pães') && rel.estoque_quente.itens.some((i) => i.produto === 'Coca KS' && i.quantidade === 12) &&
+  ok(db.relatorios.length === 1 && rel.cortesia_clientes.some((c) => c.pessoa === 'Maria') && rel.estoque_quente.itens.some((i) => i.produto === 'Coca KS' && i.quantidade === 12) &&
     String(rel.imagem1).startsWith('data:image/jpeg') && rel.sangrias.some((s) => s.motivo === 'pão' && s.valor === 12.5),
-  'celular salvou tudo junto: o que veio do PC (estragou, sangria) + estoque e foto')
+  'celular salvou tudo junto: o que veio do PC (cortesia, sangria) + estoque e foto')
   ok(!rascunhoRel() && !db.rascunhos.some((r) => r.chave.startsWith('mapa-burger-foto-')), 'depois de salvar, o rascunho e a cópia da foto saem da nuvem')
 
   await pc.page.getByRole('heading', { name: 'Relatório de 03/11/2026' }).waitFor({ timeout: 15000 })
   await pc.esperar('Tudo salvo')
   ok(true, 'PC: percebe sozinho que o celular salvou ("Tudo salvo")')
   await pc.page.getByRole('button', { name: /Adicionar/ }).first().click()
-  await pc.page.getByPlaceholder('Ex: 400g de arroz').nth(1).fill('1 alface')
+  await pc.page.getByLabel('Cliente da linha 2').fill('João')
   await pc.page.getByRole('button', { name: 'Salvar', exact: true }).click()
   await pc.esperar('Relatório salvo.')
   const rel2 = db.relatorios[0]
-  ok(db.relatorios.length === 1 && rel2.estragou.join('|') === '2 pães|1 alface' && rel2.estoque_quente.itens.some((i) => i.produto === 'Coca KS' && i.quantidade === 12) &&
+  ok(db.relatorios.length === 1 && rel2.cortesia_clientes.map((c) => c.pessoa).join('|') === 'Maria|João' && rel2.estoque_quente.itens.some((i) => i.produto === 'Coca KS' && i.quantidade === 12) &&
     String(rel2.imagem1).startsWith('data:image/jpeg'),
   'PC salvou por cima: estoque e foto do celular continuam (nada apagado), um relatório só')
   ok(pc.page.url().endsWith(`/relatorios/${rel2.id}`) && cel.page.url().endsWith(`/relatorios/${rel2.id}`), 'os dois agora estão no relatório salvo')
@@ -135,7 +136,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await pc.esperar('Relatório salvo.')
   await noBanco(() => db.relatorios[0].funcionarios_que_comeram.includes('Neto') && db.relatorios[0].estoque_quente.itens.some((i) => i.quantidade === 15), 'as duas mudanças')
   const rel3 = db.relatorios[0]
-  ok(rel3.funcionarios_que_comeram.includes('Neto') && rel3.estoque_quente.itens.some((i) => i.produto === 'Coca KS' && i.quantidade === 15) && rel3.estragou.length === 2,
+  ok(rel3.funcionarios_que_comeram.includes('Neto') && rel3.estoque_quente.itens.some((i) => i.produto === 'Coca KS' && i.quantidade === 15) && rel3.cortesia_clientes.length === 2,
     'banco ficou com as duas mudanças (estoque do celular + funcionário do PC), sem um desfazer o outro')
   await cel.abrir('Funcionários que comeram')
   ok(await cel.page.getByRole('button', { name: 'Neto', exact: true, pressed: true }).waitFor({ timeout: 15000 }).then(() => true, () => false),
@@ -193,14 +194,14 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
   console.log('6. Rascunho da versão antiga do sistema não se perde')
   await pc.page.evaluate(() => {
-    localStorage.setItem('mapa-burger-rascunho-relatorio-novo-2026-11-02', JSON.stringify({ dados: { data: '2026-11-02', estragou: ['do rascunho antigo'] }, salvoEm: '2026-11-02T22:00:00.000Z' }))
+    localStorage.setItem('mapa-burger-rascunho-relatorio-novo-2026-11-02', JSON.stringify({ dados: { data: '2026-11-02', cortesiaClientes: [{ pessoa: 'do rascunho antigo', item: '', valor: 0 }] }, salvoEm: '2026-11-02T22:00:00.000Z' }))
     localStorage.setItem('mapa-burger-rascunho-fechamento', JSON.stringify({ dados: { data: '2026-11-02', lc: { pix: 33 }, marmitas: [] }, salvoEm: '2026-11-02T22:00:00.000Z' }))
   })
   await pc.page.goto(`${BASE}/relatorios/novo?data=2026-11-02`)
   await pc.esperar('Rascunho restaurado')
-  await pc.esperar('1 item(ns)')
+  await pc.esperar('1 lançamento(s)')
   ok(await pc.page.waitForFunction(() => localStorage.getItem('mapa-burger-rascunho-relatorio-novo-2026-11-02') === null &&
-    JSON.parse(localStorage.getItem('mapa-burger-rascunho-relatorio-do-dia-2026-11-02') || 'null')?.conteudo?.estragou?.[0] === 'do rascunho antigo', null, { timeout: 10000 })
+    JSON.parse(localStorage.getItem('mapa-burger-rascunho-relatorio-do-dia-2026-11-02') || 'null')?.conteudo?.cortesiaClientes?.[0]?.pessoa === 'do rascunho antigo', null, { timeout: 10000 })
     .then(() => true, () => false),
   'relatório: rascunho antigo (antes da sincronia) passa para o rascunho novo do dia')
   ok(await noBanco(() => db.rascunhos.some((r) => r.chave === 'mapa-burger-rascunho-relatorio-do-dia-2026-11-02'), 'rascunho antigo ir para a nuvem'),
@@ -212,11 +213,11 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
   console.log('7. Relatório novo: trocar a data leva junto o que foi preenchido')
   await pc.page.goto(`${BASE}/relatorios/novo?data=2026-11-02`)
-  await pc.esperar('1 item(ns)')
+  await pc.esperar('1 lançamento(s)')
   await pc.page.locator('input[type="date"]').fill('2026-11-01')
   await pc.page.waitForURL(/data=2026-11-01/)
-  await pc.esperar('1 item(ns)')
-  ok(await noBanco(() => db.rascunhos.find((r) => r.chave === 'mapa-burger-rascunho-relatorio-do-dia-2026-11-01')?.dados?.conteudo?.estragou?.[0] === 'do rascunho antigo' &&
+  await pc.esperar('1 lançamento(s)')
+  ok(await noBanco(() => db.rascunhos.find((r) => r.chave === 'mapa-burger-rascunho-relatorio-do-dia-2026-11-01')?.dados?.conteudo?.cortesiaClientes?.[0]?.pessoa === 'do rascunho antigo' &&
     !db.rascunhos.some((r) => r.chave === 'mapa-burger-rascunho-relatorio-do-dia-2026-11-02'), 'rascunho mudar de dia'),
   'o que foi preenchido foi para o dia 01/11 (e saiu do dia 02/11, sem ficar duplicado)')
   ok(await pc.page.locator('input[type="date"]').inputValue() === '2026-11-01', 'a data do formulário é a nova')

@@ -27,6 +27,7 @@ function vale(p: Partial<Vale>): Vale {
     data: '2026-10-10',
     valor: 10,
     observacao: '',
+    turno: 'manha',
     createdAt: `2026-10-10T12:00:${String(seq).padStart(2, '0')}Z`,
     updatedAt: null,
     excluidoEm: null,

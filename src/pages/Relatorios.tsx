@@ -18,9 +18,11 @@ import {
   rascunhosDoAparelho,
   type RascunhoAberto,
 } from '../lib/rascunhosAbertos'
-import { SeletorMes } from '../components/ui'
+import { SeletorMes, SeloNoite } from '../components/ui'
+import { useAuth } from '../lib/auth'
 
 export default function Relatorios() {
+  const { papel } = useAuth()
   const [params, setParams] = useSearchParams()
   const mesUrl = params.get('mes')
   const mes = mesUrl && mesValido(mesUrl) ? mesUrl : mesLocal()
@@ -62,16 +64,19 @@ export default function Relatorios() {
   }, [tentativa, versaoAuto])
 
   const relatorios = dados?.mes === mes ? dados.lista : null
+  // Vales por dia e turno (o vale da noite é sangria do relatório da noite).
+  const chaveDia = (data: string, turno?: string) => `${data}|${turno === 'noite' ? 'noite' : 'manha'}`
   const valesPorDia = useMemo(() => {
     const m = new Map<string, Vale[]>()
     for (const v of dados?.mes === mes ? dados.vales : []) {
-      if (!v.excluidoEm) m.set(v.data, [...(m.get(v.data) ?? []), v])
+      const k = `${v.data}|${v.turno === 'noite' ? 'noite' : 'manha'}`
+      if (!v.excluidoEm) m.set(k, [...(m.get(k) ?? []), v])
     }
     return m
   }, [dados, mes])
-  const datasSalvas = new Set((relatorios ?? []).map((r) => r.data))
-  // Relatórios novos em andamento (some quando o dia já tem relatório salvo).
-  const emAndamento = rascunhos.filter((r) => r.tipo === 'relatorio' && !r.edicao && !datasSalvas.has(r.data))
+  const datasSalvas = new Set((relatorios ?? []).map((r) => chaveDia(r.data, r.turno)))
+  // Relatórios novos em andamento (some quando o dia e turno já tem relatório salvo).
+  const emAndamento = rascunhos.filter((r) => r.tipo === 'relatorio' && !r.edicao && !datasSalvas.has(chaveDia(r.data, r.turno)))
   const comAlteracoes = new Set(rascunhos.filter((r) => r.tipo === 'relatorio' && r.edicao).map((r) => r.registroId))
 
   async function descartar(r: RascunhoAberto) {
@@ -90,8 +95,12 @@ export default function Relatorios() {
     <div className="max-w-2xl mx-auto p-4 space-y-3 pb-24">
       <header className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">Relatórios diários</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">Um por dia: consumo, estoque, prints e mais.</p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">
+            {papel === 'noite' ? 'Relatórios da noite' : 'Relatórios diários'}
+          </h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            {papel === 'noite' ? 'Um por noite: consumo, estoque, prints e mais.' : 'Um por dia e turno: consumo, estoque, prints e mais.'}
+          </p>
         </div>
         <Link
           to="/relatorios/novo"
@@ -107,10 +116,10 @@ export default function Relatorios() {
         <section
           key={r.chave}
           className="rounded-2xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 space-y-2"
-          aria-label={`Relatório de ${formatarDataBr(r.data)} em andamento`}
+          aria-label={`Relatório${r.turno === 'noite' ? ' da noite' : ''} de ${formatarDataBr(r.data)} em andamento`}
         >
           <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-900 dark:text-amber-200">
-            <PencilLine size={15} /> Relatório de {formatarDataBr(r.data)} em andamento
+            <PencilLine size={15} /> Relatório{r.turno === 'noite' ? ' da noite' : ''} de {formatarDataBr(r.data)} em andamento
           </p>
           <p className="text-xs text-amber-800 dark:text-amber-300">
             Começado e ainda não salvo (rascunho salvo {formatarHoraRascunho(r.salvoEm)}).
@@ -163,7 +172,7 @@ export default function Relatorios() {
           const consumo = somarValores(
             [...r.consumoLojaMensal, ...r.consumoLojaMotoboys, ...r.cortesiaClientes].map((c) => c.valor),
           )
-          const sg = resumoSangrias(r.sangrias, valesPorDia.get(r.data) ?? [])
+          const sg = resumoSangrias(r.sangrias, valesPorDia.get(chaveDia(r.data, r.turno)) ?? [])
           const retiradas = [
             sg.totalCompras + sg.totalPagamentos > 0 ? `sangrias ${formatarMoeda(somarValores([sg.totalCompras, sg.totalPagamentos]))}` : '',
             sg.totalVales > 0 ? `vales ${formatarMoeda(sg.totalVales)}` : '',
@@ -175,13 +184,18 @@ export default function Relatorios() {
               to={`/relatorios/${r.id}`}
               className="block rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 hover:shadow transition"
             >
-              <p className="font-semibold text-gray-900 dark:text-gray-100">
+              <p className="font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-1.5 flex-wrap">
                 {formatarDataBr(r.data)} <span className="text-xs font-normal text-gray-400">{diaDaSemana(r.data)}</span>
+                {r.turno === 'noite' && <SeloNoite />}
               </p>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                {r.quantidadeVendida} vendidas · {r.funcionariosQueComeram.length} funcionário(s) comeram
-                {consumo > 0 && ` · consumo/cortesia ${formatarMoeda(consumo)}`}
-                {r.estragou.length > 0 && ` · ${r.estragou.length} item(ns) estragado(s)`}
+                {[
+                  r.turno === 'noite' ? '' : `${r.quantidadeVendida} vendidas`,
+                  r.turno === 'noite' ? '' : `${r.funcionariosQueComeram.length} funcionário(s) comeram`,
+                  consumo > 0 ? `consumo/cortesia ${formatarMoeda(consumo)}` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || 'Sem consumo nem cortesia'}
               </p>
               {retiradas.length > 0 && (
                 <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Retiradas: {retiradas.join(' · ')}</p>

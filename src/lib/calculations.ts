@@ -138,17 +138,18 @@ export function totalMarmitas(itens: { quantidade: number }[]): number {
 
 /**
  * As marmitas passaram a ser contadas no relatório do dia. Para os resumos e PDFs,
- * cada fechamento usa a contagem do relatório do mesmo dia; nos dias antigos
+ * cada fechamento usa a contagem do relatório do mesmo dia E turno; nos dias antigos
  * (relatório sem contagem) continua valendo a que foi feita no fechamento.
+ * (Sem turno = manhã. O turno da noite não conta marmitas.)
  */
-export function comMarmitasDoRelatorio<F extends { data: string; marmitas: { prato: string; quantidade: number }[] }>(
-  fechamentos: F[],
-  relatorios: { data: string; marmitas?: { prato: string; quantidade: number }[] }[],
-): F[] {
+export function comMarmitasDoRelatorio<
+  F extends { data: string; turno?: 'manha' | 'noite'; marmitas: { prato: string; quantidade: number }[] },
+>(fechamentos: F[], relatorios: { data: string; turno?: 'manha' | 'noite'; marmitas?: { prato: string; quantidade: number }[] }[]): F[] {
+  const chave = (data: string, turno?: string) => `${data}|${turno === 'noite' ? 'noite' : 'manha'}`
   const porDia = new Map<string, { prato: string; quantidade: number }[]>()
-  for (const r of relatorios) if (r.marmitas && r.marmitas.length > 0) porDia.set(r.data, r.marmitas)
+  for (const r of relatorios) if (r.marmitas && r.marmitas.length > 0) porDia.set(chave(r.data, r.turno), r.marmitas)
   return fechamentos.map((f) => {
-    const doRelatorio = porDia.get(f.data)
+    const doRelatorio = porDia.get(chave(f.data, f.turno))
     return doRelatorio ? { ...f, marmitas: doRelatorio } : f
   })
 }

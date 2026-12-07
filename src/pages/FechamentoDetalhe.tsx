@@ -13,14 +13,17 @@ import { mensagemErro } from '../lib/erros'
 import { useAtualizacaoAutomatica, useEsquecerAvisoDaNavegacao, veioDaAtualizacao } from '../lib/useAtualizarAoVoltar'
 import { diaDaSemana, formatarDataBr, formatarDataHora } from '../lib/datas'
 import { somarValores } from '../lib/vales'
+import { useAuth } from '../lib/auth'
+import { parametroTurno } from '../lib/turno'
 import { BotaoExcluir, CaixaErro } from '../components/Avisos'
 import BarrasHorizontais from '../components/graficos/BarrasHorizontais'
-import { IconeBloco } from '../components/ui'
+import { IconeBloco, SeloNoite } from '../components/ui'
 import { formasDePagamento, notaDinheiroGaveta } from '../lib/relatorioResumo'
 import type { Fechamento, MarmitaItem, RegistroAuditoria, Sangria, Vale } from '../types/fechamento'
 
 export default function FechamentoDetalhe() {
   const { id } = useParams<{ id: string }>()
+  const { papel } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const estado = location.state as { salvo?: string; pdfBaixado?: boolean } | null
@@ -52,8 +55,9 @@ export default function FechamentoDetalhe() {
         if (!ativo) return
         setF(fech)
         Promise.all([
-          automatica ? buscarRelatorioDoDia(fech.data) : buscarRelatorioDoDia(fech.data).catch(() => null),
-          automatica ? listarValesDoDia(fech.data) : listarValesDoDia(fech.data).catch(() => [] as Vale[]),
+          // Relatório e vales do mesmo dia E turno deste fechamento.
+          automatica ? buscarRelatorioDoDia(fech.data, fech.turno) : buscarRelatorioDoDia(fech.data, fech.turno).catch(() => null),
+          automatica ? listarValesDoDia(fech.data, fech.turno) : listarValesDoDia(fech.data, fech.turno).catch(() => [] as Vale[]),
         ])
           .then(([rel, vales]) => {
             if (!ativo) return
@@ -119,7 +123,14 @@ export default function FechamentoDetalhe() {
       <header className="flex items-start justify-between gap-2">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">{formatarDataBr(f.data)}</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">{diaDaSemana(f.data).charAt(0).toUpperCase() + diaDaSemana(f.data).slice(1)}</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            {diaDaSemana(f.data).charAt(0).toUpperCase() + diaDaSemana(f.data).slice(1)}
+            {f.turno === 'noite' && (
+              <span className="ml-2 align-middle">
+                <SeloNoite />
+              </span>
+            )}
+          </p>
         </div>
       </header>
 
@@ -167,10 +178,10 @@ export default function FechamentoDetalhe() {
           <Pencil size={18} /> Editar
         </Link>
         <Link
-          to={relatorioId ? `/relatorios/${relatorioId}` : `/relatorios/novo?data=${f.data}`}
+          to={relatorioId ? `/relatorios/${relatorioId}` : `/relatorios/novo?data=${f.data}${parametroTurno(f.turno)}`}
           className="flex flex-col items-center gap-1 rounded-xl bg-white dark:bg-gray-900 shadow-sm py-2.5 text-xs font-semibold text-gray-800 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-800"
         >
-          <FileText size={18} /> {relatorioId ? 'Relatório do dia' : 'Criar relatório'}
+          <FileText size={18} /> {relatorioId ? (f.turno === 'noite' ? 'Relatório da noite' : 'Relatório do dia') : 'Criar relatório'}
         </Link>
       </div>
       {dica && (
@@ -262,59 +273,63 @@ export default function FechamentoDetalhe() {
           ))}
       </Bloco>
 
-      {/* Histórico de alterações */}
-      <section className="cartao overflow-hidden">
-        <button
-          type="button"
-          onClick={() => setVerAuditoria((v) => !v)}
-          aria-expanded={verAuditoria}
-          className="w-full flex items-center justify-between px-4 py-3 text-sm font-medium text-gray-600 dark:text-gray-300"
-        >
-          <span className="flex items-center gap-1.5">
-            <History size={15} /> Histórico de alterações
-          </span>
-          <ChevronDown size={16} className={`transition-transform ${verAuditoria ? 'rotate-180' : ''}`} />
-        </button>
-        {verAuditoria && (
-          <div className="px-4 pb-3 border-t border-gray-100 dark:border-gray-800 pt-2 space-y-2 text-xs">
-            <p className="text-gray-400">Salvo pela primeira vez em {formatarDataHora(f.createdAt)}.</p>
-            {!auditoria && <p className="text-gray-400">Carregando...</p>}
-            {auditoria?.length === 0 && <p className="text-gray-400">Nenhuma alteração registrada.</p>}
-            {auditoria?.map((r) => {
-              const mudancas = mudancasFechamento(r)
-              return (
-                <div key={r.id}>
-                  <p className="text-gray-700 dark:text-gray-300">
-                    <span className="font-semibold">{ROTULO_OPERACAO_AUDITORIA[r.operacao]}</span>
-                    <span className="text-gray-400"> · {formatarDataHora(r.registradoEm)}</span>
-                    {r.usuario && <span className="text-gray-400"> · {r.usuario}</span>}
-                  </p>
-                  {mudancas.map((m) => (
-                    <p key={m} className="text-gray-500 dark:text-gray-400 pl-2">
-                      {m}
+      {/* Histórico de alterações (a auditoria é só do dono) */}
+      {papel !== 'noite' && (
+        <section className="cartao overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setVerAuditoria((v) => !v)}
+            aria-expanded={verAuditoria}
+            className="w-full flex items-center justify-between px-4 py-3 text-sm font-medium text-gray-600 dark:text-gray-300"
+          >
+            <span className="flex items-center gap-1.5">
+              <History size={15} /> Histórico de alterações
+            </span>
+            <ChevronDown size={16} className={`transition-transform ${verAuditoria ? 'rotate-180' : ''}`} />
+          </button>
+          {verAuditoria && (
+            <div className="px-4 pb-3 border-t border-gray-100 dark:border-gray-800 pt-2 space-y-2 text-xs">
+              <p className="text-gray-400">Salvo pela primeira vez em {formatarDataHora(f.createdAt)}.</p>
+              {!auditoria && <p className="text-gray-400">Carregando...</p>}
+              {auditoria?.length === 0 && <p className="text-gray-400">Nenhuma alteração registrada.</p>}
+              {auditoria?.map((r) => {
+                const mudancas = mudancasFechamento(r)
+                return (
+                  <div key={r.id}>
+                    <p className="text-gray-700 dark:text-gray-300">
+                      <span className="font-semibold">{ROTULO_OPERACAO_AUDITORIA[r.operacao]}</span>
+                      <span className="text-gray-400"> · {formatarDataHora(r.registradoEm)}</span>
+                      {r.usuario && <span className="text-gray-400"> · {r.usuario}</span>}
                     </p>
-                  ))}
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </section>
+                    {mudancas.map((m) => (
+                      <p key={m} className="text-gray-500 dark:text-gray-400 pl-2">
+                        {m}
+                      </p>
+                    ))}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
-      <div className="pt-2 flex">
-        <BotaoExcluir
-          rotulo="Excluir fechamento"
-          descricao={`Excluir o fechamento de ${formatarDataBr(f.data)}? Ele some do histórico e dos relatórios (fica só uma cópia na auditoria).`}
-          onExcluir={async () => {
-            try {
-              await excluirFechamento(f.id)
-            } catch (e) {
-              throw new Error(mensagemErro(e, 'Não foi possível excluir.'))
-            }
-            navigate('/historico', { replace: true })
-          }}
-        />
-      </div>
+      {papel !== 'noite' && (
+        <div className="pt-2 flex">
+          <BotaoExcluir
+            rotulo="Excluir fechamento"
+            descricao={`Excluir o fechamento de ${formatarDataBr(f.data)}? Ele some do histórico e dos relatórios (fica só uma cópia na auditoria).`}
+            onExcluir={async () => {
+              try {
+                await excluirFechamento(f.id)
+              } catch (e) {
+                throw new Error(mensagemErro(e, 'Não foi possível excluir.'))
+              }
+              navigate('/historico', { replace: true })
+            }}
+          />
+        </div>
+      )}
     </div>
   )
 }

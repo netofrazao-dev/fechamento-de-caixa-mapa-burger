@@ -1,17 +1,20 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CheckCircle2, Plus, Trash2 } from 'lucide-react'
-import type { Vale } from '../types/fechamento'
+import type { Turno, Vale } from '../types/fechamento'
 import { formatarMoeda } from '../lib/calculations'
 import { criarVale, excluirVale, mensagemDeErro } from '../lib/valeService'
 import { avisosVale, dataValida, somarValores } from '../lib/vales'
 import { formatarDataBr, hojeLocal } from '../lib/datas'
+import { useAuth } from '../lib/auth'
 import CampoMoeda from './CampoMoeda'
 import SeletorFuncionarios from './SeletorFuncionarios'
 
 interface Props {
   /** Dia do relatório: é a data do vale. */
   data: string
+  /** Turno do relatório: o vale sai do caixa deste turno. */
+  turno?: Turno
   /** Vales já lançados nesse dia (null = carregando). */
   vales: Vale[] | null
   erroCarregar?: string | null
@@ -24,7 +27,9 @@ interface Props {
  * (conta como sangria do dia) e é lançado na hora na tabela de vales, então já
  * aparece na tela Vales e no acerto do mês da pessoa — sem lançar duas vezes.
  */
-export default function ValesNaSangria({ data, vales, erroCarregar, onMudou }: Props) {
+export default function ValesNaSangria({ data, turno = 'manha', vales, erroCarregar, onMudou }: Props) {
+  // A tela de vales é só do dono.
+  const { papel } = useAuth()
   const [abrindo, setAbrindo] = useState(false)
   const [funcionario, setFuncionario] = useState<string[]>([])
   const [valor, setValor] = useState(0)
@@ -63,7 +68,7 @@ export default function ValesNaSangria({ data, vales, erroCarregar, onMudou }: P
     travado.current = true
     setOcupado(true)
     try {
-      const v = await criarVale(input)
+      const v = await criarVale({ ...input, turno })
       setOk(`Vale de ${v.funcionario} (${formatarMoeda(v.valor)}) lançado. Já entrou nas sangrias e nos vales de ${v.funcionario}.`)
       limparForm()
       setAbrindo(false)
@@ -240,7 +245,7 @@ export default function ValesNaSangria({ data, vales, erroCarregar, onMudou }: P
         </div>
       )}
 
-      {dataValida(data) && (
+      {dataValida(data) && papel !== 'noite' && (
         <Link to={`/vales?mes=${mes}`} className="inline-block text-xs font-medium text-gray-500 dark:text-gray-400 hover:underline">
           Ver os vales do mês de cada pessoa
         </Link>

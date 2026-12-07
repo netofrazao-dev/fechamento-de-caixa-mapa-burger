@@ -60,6 +60,17 @@ O sistema calcula **Total de vendas do dia = Total de vendas do LC + Total Brend
 fechamento, nos PDFs e nos resumos da semana e do mês. **Precisa dessa migração** para salvar fechamentos
 nesta versão. Fechamentos antigos ficam sem o total de vendas (aparece "—").
 
+**L. Turno da noite:** rode `migration_v14_turno_noite.sql` (depois da v13). O fechamento e o relatório passam a
+ter **manhã e noite** no mesmo dia (os antigos ficam como manhã), os vales ganham o turno, e a lista de acesso
+ganha o **papel** de cada login: `dono` (tudo, como sempre) ou `noite` (só o turno da noite: fechamento e
+relatório da noite, vales lançados no relatório da noite; não vê a manhã, os vales dos outros, o acerto, os
+resumos nem as cópias, e não exclui nada). O relatório não tem mais a parte "Estragou"; o da noite também não
+tem a contagem de marmitas nem "Funcionários que comeram". **Precisa dessa migração** para usar esta versão.
+
+Para criar o login da noite: crie o usuário em Authentication → Users → Add user (com "Auto Confirm User") e rode
+`insert into public.usuarios_autorizados (email, nome, papel) values ('email@exemplo.com', 'Nome', 'noite') on conflict (email) do update set papel = 'noite', ativo = true;`
+O app tem uma página **Ajuda** (menu de baixo do login da noite, e no menu da conta) com o passo a passo.
+
 Para incluir alguém depois: crie o login (passo B) e rode
 `insert into public.usuarios_autorizados (email, nome) values ('email@exemplo.com', 'Nome');`
 Para tirar o acesso: `update public.usuarios_autorizados set ativo = false where email = '...';`

@@ -7,6 +7,7 @@ import ResultadoCard from '../components/ResultadoCard'
 import VendasDiaCard from '../components/VendasDiaCard'
 import { CaixaErro, PainelAvisos } from '../components/Avisos'
 import { AvisosSincronia, LinhaSincronia } from '../components/StatusSincronia'
+import EscolhaTurno from '../components/EscolhaTurno'
 import { calcularResultado, comMarmitasDoRelatorio, formatarMoeda, STATUS_LABEL, totalMarmitas } from '../lib/calculations'
 import { buscarRelatorioDoDia } from '../lib/relatorioService'
 import {
@@ -27,12 +28,11 @@ import { AJUSTE_VAZIO, BRENDI_VAZIO, LC_VAZIO, type ConteudoFechamento } from '.
 import { avisosFechamento, errosFechamento } from '../lib/conferencia'
 import { dataValida, somarValores } from '../lib/vales'
 import { mensagemErro } from '../lib/erros'
+import { useAuth } from '../lib/auth'
+import { parametroTurno, turnoDoFormulario } from '../lib/turno'
 import type { Ajuste, DadosBrendi, DadosLC, Fechamento, MarmitaItem, NovoFechamentoInput, Sangria, Turno } from '../types/fechamento'
 import { diaDaSemana, formatarDataBr, hojeLocal as hoje, somarDias } from '../lib/datas'
 
-// Só o turno da manhã é usado em novos fechamentos (o da noite foi desativado).
-// Ao editar um fechamento antigo, o turno original dele é mantido.
-const TURNO_PADRAO: Turno = 'manha'
 
 const COR_STATUS_RODAPE = {
   fechou: 'text-green-700 dark:text-green-400',
@@ -48,8 +48,10 @@ export default function NovoFechamento() {
   const dataInicial = searchParams.get('data')
   // Fechamento novo: o dia vem do link (ou é hoje). Cada dia tem um rascunho só, o mesmo no PC e no celular.
   const diaDoLink = dataInicial && dataValida(dataInicial) ? dataInicial : hoje()
-
-  const [turno, setTurno] = useState<Turno>(TURNO_PADRAO)
+  // Turno: o login da noite só faz a noite; o dono escolhe (Manhã/Noite). Editando: o do fechamento.
+  const { papel } = useAuth()
+  const [turno, setTurno] = useState<Turno>(() => turnoDoFormulario(papel, searchParams.get('turno')))
+  const noite = turno === 'noite'
   const [data, setData] = useState(diaDoLink)
   const [lc, setLc] = useState<DadosLC>(LC_VAZIO)
   const [brendi, setBrendi] = useState<DadosBrendi>(BRENDI_VAZIO)
@@ -114,7 +116,8 @@ export default function NovoFechamento() {
     conteudo,
     aplicar,
     registro: editando ? registro : undefined,
-    legado: () => legadoFechamento(id, dataDocumento ?? diaDoLink),
+    // Rascunhos do formato antigo só existiam no turno da manhã.
+    legado: () => (turno === 'manha' ? legadoFechamento(id, dataDocumento ?? diaDoLink) : null),
   })
   const jaSalvo = Boolean(sinc.estado.banco)
 
@@ -124,14 +127,15 @@ export default function NovoFechamento() {
     if (!dataValida(data)) return
     let ativo = true
     listarFechamentos({ dataInicio: somarDias(data, -45), dataFim: somarDias(data, -1) })
-      .then((dias) => ativo && setHistorico({ data, dias }))
+      // Compara com o mesmo turno (a noite vende diferente da manhã).
+      .then((dias) => ativo && setHistorico({ data, dias: dias.filter((f) => f.turno === turno) }))
       .catch(() => {
         // sem histórico (sem internet): só não compara
       })
     return () => {
       ativo = false
     }
-  }, [data])
+  }, [data, turno])
 
   const resultado = useMemo(
     () => calcularResultado({ lc, brendi, totalLCSistema, ajuste }),
@@ -153,16 +157,16 @@ export default function NovoFechamento() {
     if (levar) {
       try {
         // Se o outro dia já tem fechamento salvo, abre ele e deixa o que foi preenchido guardado neste dia.
-        levar = !(await buscarIdFechamento(dia, TURNO_PADRAO))
+        levar = !(await buscarIdFechamento(dia, turno))
       } catch {
         levar = false
       }
     }
     if (levar) {
-      levarParaOutroDia(localNavegador, DOC_FECHAMENTO, chaveFechamentoDoDia(dia), dia, conteudo)
+      levarParaOutroDia(localNavegador, DOC_FECHAMENTO, chaveFechamentoDoDia(dia, turno), dia, conteudo)
       await sinc.descartar()
     }
-    navigate(`/novo?data=${dia}`, { replace: true })
+    navigate(`/novo?data=${dia}${parametroTurno(turno)}`, { replace: true })
   }
 
   async function salvar(confirmado = false) {
@@ -216,7 +220,7 @@ export default function NovoFechamento() {
         const [fechamento, pdf, relatorio] = await Promise.all([
           buscarFechamentoPorId(r.registro.id),
           carregarPdf(),
-          buscarRelatorioDoDia(r.registro.data).catch(() => null),
+          buscarRelatorioDoDia(r.registro.data, turno).catch(() => null),
         ])
         // Marmitas do recibo: as contadas no relatório do dia.
         pdf.gerarPdfFechamento(comMarmitasDoRelatorio([fechamento], relatorio ? [relatorio] : [])[0])
@@ -267,7 +271,13 @@ export default function NovoFechamento() {
       )}
       <header>
         <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">
-          {editando ? 'Editar fechamento' : jaSalvo ? `Fechamento de ${formatarDataBr(data)}` : 'Fechamento do caixa'}
+          {editando
+            ? `Editar fechamento${noite ? ' da noite' : ''}`
+            : jaSalvo
+              ? `Fechamento${noite ? ' da noite' : ''} de ${formatarDataBr(data)}`
+              : noite
+                ? 'Fechamento da noite'
+                : 'Fechamento do caixa'}
         </h1>
         {!editando && (
           <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -278,7 +288,12 @@ export default function NovoFechamento() {
 
       <AvisosSincronia estado={sinc.estado} nome="fechamento" onFecharChegou={sinc.limparAviso} onDescartar={descartarAlteracoes} />
 
-      <section className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4">
+      <section className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-3">
+        <EscolhaTurno
+          turno={turno}
+          fixo={editando || papel === 'noite'}
+          onTrocar={(t) => navigate(`/novo?data=${data}${parametroTurno(t)}`, { replace: true })}
+        />
         <label className="flex flex-col gap-1">
           <span className="text-[13px] font-medium text-gray-600 dark:text-gray-300">Data do fechamento</span>
           <div className="flex items-center gap-3">
@@ -294,7 +309,7 @@ export default function NovoFechamento() {
           </div>
         </label>
         {!editando && jaSalvo && sinc.estado.banco && (
-          <p className="mt-3 flex gap-2 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/70 px-3.5 py-2.5 text-sm text-sky-900 dark:text-sky-200">
+          <p className="flex gap-2 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/70 px-3.5 py-2.5 text-sm text-sky-900 dark:text-sky-200">
             <Info size={16} className="shrink-0 mt-0.5" />
             <span>
               Este dia já tem fechamento salvo (antes ou no outro aparelho): você está continuando ele. O que mudar aqui é

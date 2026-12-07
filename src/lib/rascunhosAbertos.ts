@@ -22,6 +22,8 @@ export interface DestinoRascunho {
   registroId?: string
   /** Dia do rascunho compartilhado (vem na própria chave). */
   dia?: string
+  /** Turno (na chave: "-noite" no fim). Sem turno = manhã. */
+  turno?: 'manha' | 'noite'
 }
 
 export interface RascunhoAberto extends DestinoRascunho {
@@ -35,19 +37,30 @@ const FECH = 'mapa-burger-rascunho-fechamento'
 const REL = 'mapa-burger-rascunho-relatorio'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/** Rascunho compartilhado do dia (o mesmo no PC e no celular). */
-function doDia(chave: string, prefixo: string): string | null {
+/** Rascunho compartilhado do dia e turno (o mesmo no PC e no celular). */
+function doDia(chave: string, prefixo: string): { dia: string; turno: 'manha' | 'noite' } | null {
   if (!chave.startsWith(prefixo)) return null
-  const dia = chave.slice(prefixo.length)
-  return dataValida(dia) ? dia : null
+  let resto = chave.slice(prefixo.length)
+  let turno: 'manha' | 'noite' = 'manha'
+  if (resto.endsWith('-noite')) {
+    turno = 'noite'
+    resto = resto.slice(0, -'-noite'.length)
+  }
+  return dataValida(resto) ? { dia: resto, turno } : null
 }
 
 /** Entende a chave do rascunho (mesmas chaves usadas pelos formulários). */
 export function interpretarChave(chave: string): DestinoRascunho | null {
-  const diaRel = doDia(chave, `${REL}-do-dia-`)
-  if (diaRel) return { tipo: 'relatorio', chave, link: `/relatorios/novo?data=${diaRel}`, edicao: false, dia: diaRel }
-  const diaFech = doDia(chave, `${FECH}-do-dia-`)
-  if (diaFech) return { tipo: 'fechamento', chave, link: `/novo?data=${diaFech}`, edicao: false, dia: diaFech }
+  const rel = doDia(chave, `${REL}-do-dia-`)
+  if (rel) {
+    const link = `/relatorios/novo?data=${rel.dia}${rel.turno === 'noite' ? '&turno=noite' : ''}`
+    return { tipo: 'relatorio', chave, link, edicao: false, dia: rel.dia, turno: rel.turno }
+  }
+  const fech = doDia(chave, `${FECH}-do-dia-`)
+  if (fech) {
+    const link = `/novo?data=${fech.dia}${fech.turno === 'noite' ? '&turno=noite' : ''}`
+    return { tipo: 'fechamento', chave, link, edicao: false, dia: fech.dia, turno: fech.turno }
+  }
   if (chave.startsWith(`${REL}-do-dia-`) || chave.startsWith(`${FECH}-do-dia-`)) return null
   if (chave === FECH) return { tipo: 'fechamento', chave, link: '/novo', edicao: false }
   if (chave.startsWith(`${FECH}-dia-`)) {

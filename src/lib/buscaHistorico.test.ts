@@ -61,6 +61,24 @@ describe('busca do Histórico', () => {
     expect(r[1].achados.map((a) => a.rotulo).sort()).toEqual(['Comeu na loja', 'Vale'])
   })
 
+  it('manhã e noite do mesmo dia aparecem separadas (cada uma com o seu relatório)', () => {
+    const r = resultadosDaBusca(
+      {
+        fechamentos: [],
+        relatorios: [
+          { ...relatorio, data: '2026-12-07', id: 'rm', turno: 'manha' } as RelatorioDiario,
+          { ...relatorio, data: '2026-12-07', id: 'rn', turno: 'noite' } as RelatorioDiario,
+        ],
+        vales: [],
+      },
+      'neto',
+    )
+    expect(r.map((x) => [x.turno, x.relatorio?.id])).toEqual([
+      ['manha', 'rm'],
+      ['noite', 'rn'],
+    ])
+  })
+
   it('acha o suprimento pela observação e as marmitas contadas no relatório', () => {
     const f = { ...fechamento, suprimento: 50, suprimentoObs: 'troco trazido pelo patrão', marmitas: [] } as unknown as Fechamento
     const r = { ...relatorio, marmitas: [{ prato: 'Frango Grelhado', quantidade: 4 }] } as unknown as RelatorioDiario

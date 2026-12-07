@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import {
   BarChart3,
+  CircleHelp,
   History,
   Home,
   LogOut,
@@ -26,6 +27,7 @@ import RedefinirSenha from './pages/RedefinirSenha'
 
 // Cada tela é baixada só quando é aberta (app abre mais rápido no celular).
 const Hoje = lazy(() => import('./pages/Hoje'))
+const HojeNoite = lazy(() => import('./pages/HojeNoite'))
 const NovoFechamento = lazy(() => import('./pages/NovoFechamento'))
 const Historico = lazy(() => import('./pages/Historico'))
 const FechamentoDetalhe = lazy(() => import('./pages/FechamentoDetalhe'))
@@ -37,16 +39,17 @@ const Vales = lazy(() => import('./pages/Vales'))
 const NovoVale = lazy(() => import('./pages/NovoVale'))
 const Cadastros = lazy(() => import('./pages/Cadastros'))
 const Acerto = lazy(() => import('./pages/Acerto'))
+const Ajuda = lazy(() => import('./pages/Ajuda'))
 
 // Formulário novo aberto por link de um dia (?data=...): cada dia é uma tela nova
 // (sem levar valores nem rascunho de um dia para o outro).
 function NovoFechamentoDoDia() {
   const [sp] = useSearchParams()
-  return <NovoFechamento key={`novo-${sp.get('data') ?? ''}`} />
+  return <NovoFechamento key={`novo-${sp.get('data') ?? ''}-${sp.get('turno') ?? ''}`} />
 }
 function NovoRelatorioDoDia() {
   const [sp] = useSearchParams()
-  return <RelatorioForm key={`novo-${sp.get('data') ?? ''}`} />
+  return <RelatorioForm key={`novo-${sp.get('data') ?? ''}-${sp.get('turno') ?? ''}`} />
 }
 // Edição: cada registro é uma tela nova (não sobra nada do anterior ao trocar de um para outro).
 function RelatorioDoRegistro() {
@@ -58,13 +61,22 @@ function EditarFechamentoDoRegistro() {
   return <NovoFechamento key={`editar-${id}`} />
 }
 
-const abas = [
+const abasDono = [
   { to: '/hoje', label: 'Hoje', icon: Home },
   { to: '/novo', label: 'Fechar', icon: PlusSquare },
   { to: '/historico', label: 'Histórico', icon: History },
   { to: '/mensal', label: 'Resumos', icon: BarChart3 },
   { to: '/relatorios', label: 'Relatórios', icon: ScrollText },
   { to: '/vales', label: 'Vales', icon: Wallet },
+]
+
+// Login da noite: só o que é do turno da noite (o banco também bloqueia o resto).
+const abasNoite = [
+  { to: '/hoje', label: 'Início', icon: Home },
+  { to: '/novo', label: 'Fechar', icon: PlusSquare },
+  { to: '/relatorios', label: 'Relatórios', icon: ScrollText },
+  { to: '/historico', label: 'Histórico', icon: History },
+  { to: '/ajuda', label: 'Ajuda', icon: CircleHelp },
 ]
 
 function Carregando() {
@@ -103,7 +115,7 @@ function TelaAviso({ titulo, texto, acao }: { titulo: string; texto: string; aca
 }
 
 function MenuConta({ escuro, alternarTema }: { escuro: boolean; alternarTema: () => void }) {
-  const { email, sair } = useAuth()
+  const { email, sair, papel } = useAuth()
   const instalar = useInstalarApp()
   const [aberto, setAberto] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -142,8 +154,13 @@ function MenuConta({ escuro, alternarTema }: { escuro: boolean; alternarTema: ()
           <p className="px-3 py-2 text-xs text-gray-400 dark:text-gray-500 truncate" title={email ?? ''}>
             {email}
           </p>
-          <Link to="/cadastros" role="menuitem" className={item} onClick={() => setAberto(false)}>
-            <Settings size={16} /> Cadastros, cópias e conta
+          {papel !== 'noite' && (
+            <Link to="/cadastros" role="menuitem" className={item} onClick={() => setAberto(false)}>
+              <Settings size={16} /> Cadastros, cópias e conta
+            </Link>
+          )}
+          <Link to="/ajuda" role="menuitem" className={item} onClick={() => setAberto(false)}>
+            <CircleHelp size={16} /> Como usar (ajuda)
           </Link>
           <button
             type="button"
@@ -182,6 +199,9 @@ function Sistema() {
   const [escuro, setEscuro] = useState(() => lerTemaSalvo() === 'dark')
   const online = useOnline()
   const { pathname } = useLocation()
+  const { papel } = useAuth()
+  const noite = papel === 'noite'
+  const abas = noite ? abasNoite : abasDono
 
   function alternarTema() {
     const novo = escuro ? 'light' : 'dark'
@@ -196,7 +216,9 @@ function Sistema() {
           <img src="/logo-pequeno.jpg" alt="" className="w-9 h-9 rounded-full object-cover shrink-0 ring-2 ring-marca-500/70" />
           <span className="leading-tight">
             <span className="block font-extrabold text-gray-900 dark:text-gray-100 tracking-tight">Mapa Burger</span>
-            <span className="block text-[11px] font-medium text-gray-500 dark:text-gray-400">Caixa e relatórios</span>
+            <span className="block text-[11px] font-medium text-gray-500 dark:text-gray-400">
+              {noite ? 'Turno da noite' : 'Caixa e relatórios'}
+            </span>
           </span>
         </Link>
         <div className="ml-auto">
@@ -217,21 +239,33 @@ function Sistema() {
         <Suspense fallback={<Carregando />}>
           <Routes>
             <Route path="/" element={<Navigate to="/hoje" replace />} />
-            <Route path="/hoje" element={<Hoje />} />
+            <Route path="/hoje" element={noite ? <HojeNoite /> : <Hoje />} />
             <Route path="/novo" element={<NovoFechamentoDoDia />} />
             <Route path="/historico" element={<Historico />} />
-            <Route path="/mensal" element={<RelatorioMensal />} />
-            <Route path="/semanal" element={<RelatorioSemanal />} />
+            {!noite && <Route path="/mensal" element={<RelatorioMensal />} />}
+            {!noite && <Route path="/semanal" element={<RelatorioSemanal />} />}
             <Route path="/relatorios" element={<Relatorios />} />
             <Route path="/relatorios/novo" element={<NovoRelatorioDoDia />} />
             <Route path="/relatorios/:id" element={<RelatorioDoRegistro />} />
             <Route path="/fechamento/:id" element={<FechamentoDetalhe />} />
             <Route path="/fechamento/:id/editar" element={<EditarFechamentoDoRegistro />} />
-            <Route path="/vales" element={<Vales />} />
-            <Route path="/vales/novo" element={<NovoVale key="novo" />} />
-            <Route path="/vales/:id/editar" element={<NovoVale key="editar" />} />
-            <Route path="/cadastros" element={<Cadastros />} />
-            <Route path="/acerto" element={<Acerto />} />
+            <Route path="/ajuda" element={<Ajuda />} />
+            {noite ? (
+              // Telas do dono: o login da noite volta para o início.
+              <>
+                {['/mensal', '/semanal', '/vales', '/vales/*', '/cadastros', '/acerto'].map((p) => (
+                  <Route key={p} path={p} element={<Navigate to="/hoje" replace />} />
+                ))}
+              </>
+            ) : (
+              <>
+                <Route path="/vales" element={<Vales />} />
+                <Route path="/vales/novo" element={<NovoVale key="novo" />} />
+                <Route path="/vales/:id/editar" element={<NovoVale key="editar" />} />
+                <Route path="/cadastros" element={<Cadastros />} />
+                <Route path="/acerto" element={<Acerto />} />
+              </>
+            )}
             <Route path="*" element={<NaoEncontrado />} />
           </Routes>
         </Suspense>
@@ -291,6 +325,8 @@ export default function App() {
   if (pathname === '/redefinir-senha' || /type=recovery|error_code=/.test(hash)) return <RedefinirSenha />
   if (carregando) return <Carregando />
   if (!sessao) return <Login />
+  // Esperando saber o papel (dono ou noite) para mostrar o menu certo.
+  if (autorizado === null) return <Carregando />
   if (autorizado === false) {
     return (
       <TelaAviso
