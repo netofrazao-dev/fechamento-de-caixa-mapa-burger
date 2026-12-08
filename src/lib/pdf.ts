@@ -146,6 +146,11 @@ function escreverFechamento(r: ReciboTermico, f: Fechamento) {
   r.linhaValor('Dinheiro', f.brendi.dinheiro)
   r.espaco(1)
   r.linhaValor('TOTAL BRENDI', f.resultado.totalBrendi)
+  if (f.brendiObs) {
+    r.espaco(1)
+    r.linha('Obs. Brendi:', { negrito: true })
+    r.paragrafo(f.brendiObs)
+  }
   r.separador()
 
   r.linha('RESULTADO', { negrito: true })
@@ -1167,6 +1172,7 @@ export async function gerarPdfWhatsApp(params: {
       destaques.push(`Ajuste manual no caixa: ${f.resultado.ajusteAplicado > 0 ? '+' : '-'}${formatarMoeda(Math.abs(f.resultado.ajusteAplicado))}.`)
     }
     if (f.observacoes.trim()) destaques.push(`Observação do caixa: ${f.observacoes.trim()}`)
+    if (f.brendiObs?.trim()) destaques.push(`Observação do Brendi: ${f.brendiObs.trim()}`)
     if (f.suprimento > 0) {
       destaques.push(`Suprimento no caixa: ${formatarMoeda(f.suprimento)}${f.suprimentoObs ? ` (${f.suprimentoObs})` : ''} — não entra no total.`)
     }
@@ -1335,7 +1341,12 @@ export async function gerarPdfWhatsApp(params: {
       brendi,
       f.resultado.totalBrendi,
       margem + meia + 6,
-      f.brendi.dinheiro ? `Dinheiro do Brendi: ${formatarMoeda(f.brendi.dinheiro)} (vai só para o sistema).` : undefined,
+      [
+        f.brendi.dinheiro ? `Dinheiro do Brendi: ${formatarMoeda(f.brendi.dinheiro)} (vai só para o sistema).` : '',
+        f.brendiObs ? `Observação: ${f.brendiObs}` : '',
+      ]
+        .filter(Boolean)
+        .join(' ') || undefined,
     )
     y = Math.max(fimLc, fimBrendi) + 6
 

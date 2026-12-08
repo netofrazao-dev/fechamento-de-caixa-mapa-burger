@@ -65,6 +65,8 @@ export interface ConteudoFechamento {
   /** Dinheiro colocado no caixa durante o dia (só informativo). */
   suprimento: number
   suprimentoObs: string
+  /** Observação do Brendi (só informação). */
+  brendiObs: string
 }
 
 /**
@@ -126,6 +128,7 @@ export const FECHAMENTO_VAZIO = (data: string): ConteudoFechamento => ({
   observacoes: '',
   suprimento: 0,
   suprimentoObs: '',
+  brendiObs: '',
 })
 
 // ─── Comparação ───────────────────────────────────────────────
@@ -423,6 +426,7 @@ export function completarFechamento(c: Partial<ConteudoFechamento> | null | unde
     observacoes: typeof x.observacoes === 'string' ? x.observacoes : '',
     suprimento: Number(x.suprimento) || 0,
     suprimentoObs: typeof x.suprimentoObs === 'string' ? x.suprimentoObs : '',
+    brendiObs: typeof x.brendiObs === 'string' ? x.brendiObs : '',
   }
 }
 
@@ -468,6 +472,10 @@ export function mesclarFechamento(
     suprimentoObs: a.campo(
       'Observação do suprimento',
       mesclarValor(base.suprimentoObs, meu.suprimentoObs, deles.suprimentoObs, (x, y) => x.trim() === y.trim()),
+    ),
+    brendiObs: a.campo(
+      'Observação do Brendi',
+      mesclarValor(base.brendiObs, meu.brendiObs, deles.brendiObs, (x, y) => x.trim() === y.trim()),
     ),
   }
   return { resultado, deFora: a.deFora, conflitos: a.conflitos }

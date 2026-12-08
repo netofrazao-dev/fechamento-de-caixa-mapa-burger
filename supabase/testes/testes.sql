@@ -221,6 +221,18 @@ delete from fechamentos where data = '2026-10-25';
 reset role;
 select public.t_confere(not exists (select 1 from fechamentos where total_vendas_lc <> 0), 'fechamentos antigos ficam com total de vendas do LC zero (não informado)');
 
+-- ---------------- Observação do Brendi (v15) ----------------
+select public.t_como('dono@teste.com');
+set role authenticated;
+insert into fechamentos (data, turno, total_lc, total_brendi, total_caixa, total_sistema, diferenca_original, diferenca_final, status, brendi_obs)
+  values ('2026-10-25', 'manha', 0, 0, 0, 0, 0, 0, 'fechou', 'comanda 1234 paga no balcão');
+select public.t_confere((select brendi_obs = 'comanda 1234 paga no balcão' and diferenca_final = 0 from fechamentos where data = '2026-10-25'),
+  'observação do Brendi fica guardada e não mexe na conta');
+select public.t_deve_falhar($$update fechamentos set brendi_obs = repeat('x', 501) where data = '2026-10-25'$$, 'fechamentos_brendi_obs_tamanho',
+  'observação do Brendi com mais de 500 letras é recusada');
+delete from fechamentos where data = '2026-10-25';
+reset role;
+
 -- ---------------- Login da cozinha removido (v12) ----------------
 select public.t_confere(to_regclass('public.estragos_cozinha') is null and to_regprocedure('public.usuario_cozinha()') is null,
   'login da cozinha removido (tabela e funções)');

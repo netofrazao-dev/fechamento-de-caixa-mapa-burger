@@ -237,6 +237,12 @@ export default function FechamentoDetalhe() {
         <Linha label="Crédito Online" valor={f.brendi.creditoOnline} />
         <Linha label="Dinheiro" valor={f.brendi.dinheiro} nota="só no Total Sistema" />
         <Linha label="Total Brendi" valor={f.resultado.totalBrendi} destaque />
+        {f.brendiObs && (
+          <div className="pt-2 text-sm">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">Observação do Brendi</p>
+            <p className="text-gray-800 dark:text-gray-200 whitespace-pre-wrap">{f.brendiObs}</p>
+          </div>
+        )}
       </Bloco>
 
       <Bloco icone={Scale} titulo="Conferência">

@@ -71,6 +71,11 @@ Para criar o login da noite: crie o usuário em Authentication → Users → Add
 `insert into public.usuarios_autorizados (email, nome, papel) values ('email@exemplo.com', 'Nome', 'noite') on conflict (email) do update set papel = 'noite', ativo = true;`
 O app tem uma página **Ajuda** (menu de baixo do login da noite, e no menu da conta) com o passo a passo.
 
+**M. Observação do Brendi:** rode `migration_v15_obs_brendi.sql` (depois da v14). A parte do Brendi no fechamento
+ganha um campo de **observação** (ex.: "comanda 1234 fechada no Brendi, mas paga no balcão"). É só informação:
+não mexe em conta nenhuma e não precisa de ajuste. Aparece no detalhe do fechamento, no recibo, no PDF do dia e
+na busca do Histórico. **Precisa dessa migração** para salvar fechamentos nesta versão.
+
 Para incluir alguém depois: crie o login (passo B) e rode
 `insert into public.usuarios_autorizados (email, nome) values ('email@exemplo.com', 'Nome');`
 Para tirar o acesso: `update public.usuarios_autorizados set ativo = false where email = '...';`

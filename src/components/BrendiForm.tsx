@@ -8,10 +8,13 @@ import { LinhaTotal, Subgrupo } from './ui'
 interface Props {
   value: DadosBrendi
   onChange: (value: DadosBrendi) => void
+  /** Observação da parte do Brendi (só informação, sem ajuste). */
+  observacao: string
+  onObservacaoChange: (texto: string) => void
   defaultAberto?: boolean
 }
 
-export default function BrendiForm({ value, onChange, defaultAberto }: Props) {
+export default function BrendiForm({ value, onChange, observacao, onObservacaoChange, defaultAberto }: Props) {
   const set = <K extends keyof DadosBrendi>(key: K, v: number) => onChange({ ...value, [key]: v })
   const total = calcularTotalBrendi(value)
 
@@ -19,8 +22,8 @@ export default function BrendiForm({ value, onChange, defaultAberto }: Props) {
     <Secao
       titulo="2. Brendi"
       icone={Smartphone}
-      preenchido={total > 0 || value.dinheiro > 0}
-      resumo={`Total ${formatarMoeda(total)}${value.dinheiro > 0 ? ` · dinheiro ${formatarMoeda(value.dinheiro)}` : ''}`}
+      preenchido={total > 0 || value.dinheiro > 0 || Boolean(observacao.trim())}
+      resumo={`Total ${formatarMoeda(total)}${value.dinheiro > 0 ? ` · dinheiro ${formatarMoeda(value.dinheiro)}` : ''}${observacao.trim() ? ' · com observação' : ''}`}
       defaultAberto={defaultAberto}
       ajuda="Vendas do Brendi (delivery)."
     >
@@ -42,6 +45,19 @@ export default function BrendiForm({ value, onChange, defaultAberto }: Props) {
           helper="Não soma no Total Brendi; entra só no Total Sistema da conferência."
         />
       </Subgrupo>
+
+      <label className="flex flex-col gap-1">
+        <span className="text-[13px] font-medium text-gray-600 dark:text-gray-300">Observação do Brendi (opcional)</span>
+        <textarea
+          rows={2}
+          maxLength={500}
+          placeholder="Ex.: comanda 1234 fechada no Brendi, mas paga em dinheiro no balcão."
+          className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500"
+          value={observacao}
+          onChange={(e) => onObservacaoChange(e.target.value)}
+        />
+        <span className="text-[11px] text-gray-500 dark:text-gray-400">Só para explicar algo do Brendi. Não mexe em nenhuma conta.</span>
+      </label>
     </Secao>
   )
 }
