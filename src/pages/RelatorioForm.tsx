@@ -366,6 +366,12 @@ export default function RelatorioForm() {
     setProcessando(true)
     try {
       const { c, relatorio } = await relatorioAtual()
+      // Foto tirada no outro aparelho que ainda está chegando: não gera o PDF sem ela.
+      if ([c.imagem1, c.imagem2].some((v) => v && ehReferenciaFoto(v))) {
+        setErro('Uma foto que veio do outro aparelho ainda está chegando. Espere uns segundos (até ela aparecer em Anexos) e toque em PDF WhatsApp de novo.')
+        mostrarAlertas()
+        return
+      }
       const [doDia, pdf] = await Promise.all([buscarFechamentosDoDia(c.data), carregarPdf()])
       const fechamentos = comMarmitasDoRelatorio(doDia, [c])
       const vales = await valesParaPdf(c.data)
