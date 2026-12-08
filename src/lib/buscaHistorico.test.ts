@@ -79,6 +79,13 @@ describe('busca do Histórico', () => {
     ])
   })
 
+  it('acha a observação do Brendi', () => {
+    const f = { ...fechamento, brendiObs: 'Comanda 1234 fechada no Brendi, paga no balcão' } as unknown as Fechamento
+    expect(buscarItens(itensDoDia({ fechamentos: [f], vales: [] }), 'comanda 1234')).toEqual([
+      { rotulo: 'Observação do Brendi', texto: 'Comanda 1234 fechada no Brendi, paga no balcão' },
+    ])
+  })
+
   it('acha o suprimento pela observação e as marmitas contadas no relatório', () => {
     const f = { ...fechamento, suprimento: 50, suprimentoObs: 'troco trazido pelo patrão', marmitas: [] } as unknown as Fechamento
     const r = { ...relatorio, marmitas: [{ prato: 'Frango Grelhado', quantidade: 4 }] } as unknown as RelatorioDiario

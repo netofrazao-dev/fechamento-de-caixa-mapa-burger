@@ -89,6 +89,7 @@ export function normalizarFechamento(input: NovoFechamentoInput): NovoFechamento
     observacoes: input.observacoes.trim().slice(0, 2000),
     suprimento: dinheiro(input.suprimento ?? 0),
     suprimentoObs: (input.suprimentoObs ?? '').trim().slice(0, 300),
+    brendiObs: (input.brendiObs ?? '').trim().slice(0, 500),
   }
 }
 

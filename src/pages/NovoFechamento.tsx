@@ -63,6 +63,7 @@ export default function NovoFechamento() {
   const [observacoes, setObservacoes] = useState('')
   const [suprimento, setSuprimento] = useState(0)
   const [suprimentoObs, setSuprimentoObs] = useState('')
+  const [brendiObs, setBrendiObs] = useState('')
 
   const [registro, setRegistro] = useState<RegistroBanco<ConteudoFechamento> | null>(null)
   const [carregando, setCarregando] = useState(editando)
@@ -94,7 +95,7 @@ export default function NovoFechamento() {
 
   // Sincronia com o outro aparelho (rascunho do dia na nuvem + fechamento salvo).
   const dataDocumento = editando ? (registro?.data ?? null) : diaDoLink
-  const conteudo: ConteudoFechamento = { data, lc, brendi, sangrias, marmitas, totalLCSistema, totalVendasLC, ajuste, observacoes, suprimento, suprimentoObs }
+  const conteudo: ConteudoFechamento = { data, lc, brendi, sangrias, marmitas, totalLCSistema, totalVendasLC, ajuste, observacoes, suprimento, suprimentoObs, brendiObs }
   const aplicar = useCallback((c: ConteudoFechamento) => {
     setData(c.data)
     setLc({ ...LC_VAZIO, ...c.lc })
@@ -107,6 +108,7 @@ export default function NovoFechamento() {
     setObservacoes(c.observacoes ?? '')
     setSuprimento(c.suprimento ?? 0)
     setSuprimentoObs(c.suprimentoObs ?? '')
+    setBrendiObs(c.brendiObs ?? '')
   }, [])
   const sinc = useSincronia<ConteudoFechamento>({
     chave: dataDocumento && !erroCarregar && !carregando ? chaveFechamentoDoDia(dataDocumento, turno) : null,
@@ -143,7 +145,7 @@ export default function NovoFechamento() {
   )
 
   function montarInput(): NovoFechamentoInput {
-    return { data, turno, lc, brendi, sangrias, marmitas, totalLCSistema, totalVendasLC, ajuste, observacoes, suprimento, suprimentoObs }
+    return { data, turno, lc, brendi, sangrias, marmitas, totalLCSistema, totalVendasLC, ajuste, observacoes, suprimento, suprimentoObs, brendiObs }
   }
 
   function mostrarAlertas() {
@@ -344,7 +346,7 @@ export default function NovoFechamento() {
           setSuprimentoObs(obs)
         }}
       />
-      <BrendiForm value={brendi} onChange={setBrendi} />
+      <BrendiForm value={brendi} onChange={setBrendi} observacao={brendiObs} onObservacaoChange={setBrendiObs} />
       {sangrias.length > 0 && (
         // Fechamentos antigos podem ter sangrias lançadas aqui. Agora elas ficam só no Relatório do dia.
         <div className="rounded-2xl border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/40 p-3.5 text-sm text-blue-900 dark:text-blue-200 space-y-2">

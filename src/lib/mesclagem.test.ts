@@ -171,6 +171,13 @@ describe('mesclagem entre aparelhos', () => {
     expect(deFora).toEqual(['Suprimento', 'Observação do suprimento'])
   })
 
+  it('fechamento: observação do Brendi escrita no celular chega no PC (e o PC continua com os valores dele)', () => {
+    const base = FECHAMENTO_VAZIO('2026-11-07')
+    const { resultado, deFora } = mesclarFechamento(base, { ...base, lc: { ...base.lc, pix: 10 } }, { ...base, brendiObs: 'comanda 1234 paga no balcão' })
+    expect(resultado).toMatchObject({ brendiObs: 'comanda 1234 paga no balcão', lc: { pix: 10 } })
+    expect(deFora).toEqual(['Observação do Brendi'])
+  })
+
   it('rascunho e registro salvo da mesma contagem (idempotente): fica a maior, sem somar duas vezes', () => {
     const vazio = rel()
     const rascunho = rel({ marmitas: [{ prato: 'Estrogonofe', quantidade: 5 }] })

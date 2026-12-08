@@ -101,6 +101,8 @@ export interface Fechamento {
   suprimento: number
   /** De onde veio o suprimento (obrigatório quando há suprimento). */
   suprimentoObs: string
+  /** Observação da parte do Brendi (ex.: comanda fechada num lugar e paga em outro). Só informação. */
+  brendiObs: string
 
   resultado: ResultadoCalculado
 }
@@ -119,6 +121,8 @@ export interface NovoFechamentoInput {
   observacoes: string
   suprimento: number
   suprimentoObs: string
+  /** Observação do Brendi (opcional). */
+  brendiObs?: string
 }
 
 // ============================================================
