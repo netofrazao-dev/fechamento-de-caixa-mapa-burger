@@ -109,7 +109,8 @@ export type ResumoDoPeriodo = ReturnType<typeof resumirPeriodo>
 /** "Em 20 dias, o caixa fechou certinho em 13, sobrou em 4 e faltou em 3." (só o que aconteceu) */
 export function fraseDosResultados({ fechou, sobrou, faltou }: Record<StatusFechamento, number>): string {
   const total = fechou + sobrou + faltou
-  if (fechou === total) return total === 1 ? 'O caixa fechou certinho.' : `O caixa fechou certinho nos ${total} dias.`
+  const sempre = fechou === total ? 'O caixa fechou certinho' : sobrou === total ? 'Sobrou dinheiro no caixa' : faltou === total ? 'Faltou dinheiro no caixa' : null
+  if (sempre) return total === 1 ? `${sempre}.` : `${sempre} nos ${total} dias.`
   const partes = [fechou && `fechou certinho em ${fechou}`, sobrou && `sobrou em ${sobrou}`, faltou && `faltou em ${faltou}`].filter(Boolean)
   return `Em ${plural(total, 'dia')}, o caixa ${partes.join(', ').replace(/, ([^,]*)$/, ' e $1')}.`
 }

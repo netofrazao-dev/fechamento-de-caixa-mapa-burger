@@ -4,7 +4,7 @@ import { ChevronRight, DatabaseBackup, Smartphone, Wallet } from 'lucide-react'
 import { CaixaErro } from '../components/Avisos'
 import CartaoNoite from '../components/CartaoNoite'
 import GraficoVendasDia from '../components/graficos/GraficoVendasDia'
-import { BotaoPendencia, Pendencias, Saudacao, UltimasNoites, type Pendencia } from '../components/Inicio'
+import { BotaoPendencia, Pendencias, Saudacao, TituloComAtalho, UltimasNoites, type Pendencia } from '../components/Inicio'
 import { Carregando, IconeBloco, Numero, Pagina } from '../components/ui'
 import { buscarAcerto } from '../lib/acertoService'
 import { comMarmitasDoRelatorio, formatarMoeda } from '../lib/calculations'
@@ -18,6 +18,8 @@ import { listarDiasLojaFechada, marcarLojaFechada, semDiasFechados, type DiaLoja
 import { noitesPorTerminar } from '../lib/noite'
 import { COR_DIFERENCA, statusPorDiferenca } from '../lib/relatorioResumo'
 import { listarRelatorios } from '../lib/relatorioService'
+import { ultimoDiaPronto } from '../lib/resumoPeriodo'
+import { inicioDaSemana } from '../lib/semana'
 import { maiuscula, plural } from '../lib/texto'
 import { hojeDaLoja } from '../lib/turno'
 import { useDados } from '../lib/useDados'
@@ -83,7 +85,7 @@ export default function Hoje() {
   const todos = useMemo(() => (dados ? [...dados.fechamentos, ...dados.fechamentosAnterior].sort((a, b) => b.data.localeCompare(a.data)) : []), [dados])
   const daNoite = (data: string) => (x: { data: string; turno: string }) => x.data === data && x.turno === 'noite'
   const comparacao = useMemo(
-    () => (dados ? compararMeses({ mes, fechamentos: dados.fechamentos, fechamentosAnterior: dados.fechamentosAnterior, hoje }) : null),
+    () => (dados ? compararMeses({ mes, ...dados, hoje: ultimoDiaPronto(dados.fechamentos, hoje) }) : null),
     [dados, mes, hoje],
   )
 
@@ -183,15 +185,21 @@ function OQueFalta({ dados, todos, rascunhos, ontem, mes, onMudou }: PropsFalta)
 }
 
 function MesAteAgora({ mes, comparacao: { atual, anterior } }: { mes: string; comparacao: Comparacao }) {
+  const antes = somarMeses(mes, -1)
+  const titulo = `${maiuscula(soMes(mes))} até agora`
+  // Dia 1º antes de fechar: nada para somar nem comparar (daria "-100%"). O que interessa é como o outro mês terminou.
+  if (atual.dias === 0) {
+    return (
+      <section aria-label="Resumo do mês" className="cartao space-y-3 p-4">
+        <TituloComAtalho titulo={titulo} atalho={`Ver ${soMes(antes)}`} para={`/mensal?mes=${antes}`} />
+        <p className="text-sm text-gray-600 dark:text-gray-300">Os números de {soMes(mes)} aparecem aqui depois do primeiro fechamento.</p>
+      </section>
+    )
+  }
   const v = variacao(atual.vendas, anterior.vendas)
   return (
     <section aria-label="Resumo do mês" className="cartao space-y-4 p-4">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="titulo-bloco">{maiuscula(soMes(mes))} até agora</h2>
-        <Link to={`/mensal?mes=${mes}`} className="-my-2 -mr-2 inline-flex items-center gap-0.5 rounded-lg p-2 text-sm font-semibold text-marca-800 dark:text-marca-300">
-          Ver o mês <ChevronRight size={16} aria-hidden />
-        </Link>
-      </div>
+      <TituloComAtalho titulo={titulo} atalho="Ver o mês" para={`/mensal?mes=${mes}`} />
       <div>
         <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Total do caixa</p>
         <p className="text-[28px] leading-tight font-extrabold tracking-tight text-gray-900 dark:text-gray-50">{formatarMoeda(atual.vendas)}</p>
@@ -200,7 +208,7 @@ function MesAteAgora({ mes, comparacao: { atual, anterior } }: { mes: string; co
             <span className={`font-bold ${v.sentido === 'subiu' ? 'text-green-700 dark:text-green-400' : v.sentido === 'caiu' ? 'text-red-700 dark:text-red-400' : ''}`}>
               {v.sentido === 'subiu' ? '▲' : v.sentido === 'caiu' ? '▼' : '='} {v.texto}
             </span>{' '}
-            comparado aos mesmos dias de {soMes(somarMeses(mes, -1))}
+            comparado aos mesmos dias de {soMes(antes)}
           </p>
         )}
       </div>
@@ -228,12 +236,8 @@ function UltimosDias({ todos, hoje }: { todos: Fechamento[]; hoje: string }) {
   const media = Math.round((somarValores(comVenda.map((d) => d.vendas ?? 0)) / comVenda.length) * 100) / 100
   return (
     <section aria-label="Últimos 7 dias" className="cartao space-y-3 p-4">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="titulo-bloco">Últimos 7 dias</h2>
-        <Link to="/semanal" className="-my-2 -mr-2 inline-flex items-center gap-0.5 rounded-lg p-2 text-sm font-semibold text-marca-800 dark:text-marca-300">
-          Ver a semana <ChevronRight size={16} aria-hidden />
-        </Link>
-      </div>
+      {/* A semana da última noite fechada: na segunda, a semana nova ainda está vazia. */}
+      <TituloComAtalho titulo="Últimos 7 dias" atalho="Ver a semana" para={`/semanal?inicio=${inicioDaSemana(comVenda[comVenda.length - 1].data)}`} />
       <GraficoVendasDia dias={dias} mediaAtual={media} rotuloMedia="Média dos 7 dias" />
     </section>
   )

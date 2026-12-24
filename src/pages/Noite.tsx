@@ -488,7 +488,7 @@ function NoiteAberta({ dia, aba, contando, f, r, valePelaMetade, setValePelaMeta
 
   return (
     <DestinoContext value={pulo && pulo.aba === aba ? pulo : null}>
-      <div className="mx-auto max-w-2xl p-4 pb-44 lg:flex lg:h-dvh lg:max-w-none lg:flex-col lg:p-0" onKeyDown={enterVaiParaOProximo}>
+      <main className="mx-auto max-w-2xl p-4 pb-44 lg:flex lg:h-dvh lg:max-w-none lg:flex-col lg:p-0" onKeyDown={enterVaiParaOProximo}>
         <div className="contents lg:mx-auto lg:grid lg:w-full lg:max-w-6xl lg:shrink-0 lg:grid-cols-[auto_minmax(0,29rem)] lg:items-center lg:justify-between lg:gap-x-6 lg:px-8 lg:pt-5 lg:pb-3">
           <div className="flex items-center justify-between gap-3 lg:justify-start lg:gap-4">
             <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 lg:text-xl lg:whitespace-nowrap xl:text-2xl dark:text-gray-50">Noite de {diaDaSemana(dia).replace('-feira', '')}</h1>
@@ -653,7 +653,7 @@ function NoiteAberta({ dia, aba, contando, f, r, valePelaMetade, setValePelaMeta
           onCorrigir={() => setPerguntando(null)}
           onConfirmar={(acao) => void entregar(acao, true)}
         />
-      </div>
+      </main>
       {contando && (
         <ContagemEstoque
           dia={dia}

@@ -103,7 +103,7 @@ const vale = (f, data, valor) => ({ id: uid(), funcionario: f.nome, funcionario_
   await esperar('Mês fechado')
   ok(true, 'mês dos vales fechou junto')
   await page.goto(`${BASE}/relatorios/${rid}`)
-  await esperar('Vem do fechamento da manhã, sem digitar de novo')
+  await esperar('Vem do fechamento da manhã, sem digitar de novo'); await esperar('Para mudar, abra o fechamento.')
   {
     const dia = (await page.getByLabel('Dados do fechamento do dia').innerText()).replace(/\u00a0/g, ' ')
     ok(/Abertura\s*R\$ 150,00/.test(dia) && /Fechamento\s*R\$ 4\.000,00/.test(dia), 'relatório pega abertura e fechamento do fechamento do dia')

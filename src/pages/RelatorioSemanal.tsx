@@ -35,6 +35,7 @@ export default function RelatorioSemanal() {
           </button>
         </section>
       }
+      verAnterior={{ para: `/semanal?inicio=${inicioAntes}`, texto: 'Ver a semana anterior' }}
       textos={{
         contexto: 'nesta semana',
         no: 'na semana',

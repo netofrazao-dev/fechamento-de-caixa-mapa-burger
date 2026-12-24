@@ -21,13 +21,13 @@ import type { StatusFechamento } from '../types/fechamento'
  */
 export function Pagina({ larga, rodape, children }: { larga?: boolean; rodape?: boolean; children: ReactNode }) {
   return (
-    <div
+    <main
       className={`mx-auto max-w-2xl space-y-3 p-4 lg:px-8 lg:pt-7 ${larga ? 'lg:max-w-6xl lg:space-y-4' : 'lg:max-w-3xl'} ${
         rodape ? 'pb-44 lg:pb-32' : 'pb-24 lg:pb-12'
       }`}
     >
       {children}
-    </div>
+    </main>
   )
 }
 

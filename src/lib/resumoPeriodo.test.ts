@@ -51,7 +51,9 @@ describe('frases e comparação', () => {
     expect(fraseDosResultados({ fechou: 1, sobrou: 0, faltou: 0 })).toBe('O caixa fechou certinho.')
     expect(fraseDosResultados({ fechou: 6, sobrou: 0, faltou: 0 })).toBe('O caixa fechou certinho nos 6 dias.')
     expect(fraseDosResultados({ fechou: 13, sobrou: 4, faltou: 3 })).toBe('Em 20 dias, o caixa fechou certinho em 13, sobrou em 4 e faltou em 3.')
-    expect(fraseDosResultados({ fechou: 0, sobrou: 0, faltou: 1 })).toBe('Em 1 dia, o caixa faltou em 1.')
+    expect(fraseDosResultados({ fechou: 5, sobrou: 0, faltou: 1 })).toBe('Em 6 dias, o caixa fechou certinho em 5 e faltou em 1.')
+    expect(fraseDosResultados({ fechou: 0, sobrou: 0, faltou: 1 })).toBe('Faltou dinheiro no caixa.')
+    expect(fraseDosResultados({ fechou: 0, sobrou: 2, faltou: 0 })).toBe('Sobrou dinheiro no caixa nos 2 dias.')
   })
 
   it('compara até ontem enquanto a noite de hoje não foi fechada', () => {

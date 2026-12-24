@@ -216,7 +216,7 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
 
   console.log('4. Histórico')
   await page.goto(`${BASE}/historico`)
-  await esperarTexto('1 fechamento: 1 certinho, 0 com sobra e 0 com falta.')
+  await esperarTexto('O caixa fechou certinho.')
   ok((await texto()).includes('sem fechamento no período'), 'mostra dias sem fechamento')
   await shot('13-historico')
   await page.goto(`${BASE}/historico?de=2026-11-10&ate=2026-11-01`)

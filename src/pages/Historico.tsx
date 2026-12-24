@@ -10,12 +10,14 @@ import LinhaNoite, { Folhinha } from '../components/LinhaNoite'
 import { Abas, Aviso, Bloco, CabecalhoPagina, Carregando, Opcoes, Pagina, SeloManha, SeloResultado, Vazio } from '../components/ui'
 import { resultadosDaBusca } from '../lib/buscaHistorico'
 import { formatarMoeda } from '../lib/calculations'
+import { metricasDoMes } from '../lib/comparacao'
 import { datasEntre, diaAnterior, limitesDoMes, somarDias } from '../lib/datas'
 import { listarFechamentos } from '../lib/fechamentoService'
 import { listarDiasLojaFechada, semDiasFechados, type DiaLojaFechada } from '../lib/lojaFechadaService'
 import { ABAS_HISTORICO } from '../lib/navegacao'
 import { statusPorDiferenca } from '../lib/relatorioResumo'
 import { listarRelatorios } from '../lib/relatorioService'
+import { fraseDosResultados } from '../lib/resumoPeriodo'
 import { maiuscula, plural } from '../lib/texto'
 import { hojeDaLoja, mesDaLoja } from '../lib/turno'
 import { useDados } from '../lib/useDados'
@@ -50,8 +52,10 @@ export default function Historico() {
     const v = params.get(nome)
     return v && dataValida(v) ? v : padrao
   }
-  const de = daUrl('de', prontos.mes[0])
-  const ate = daUrl('ate', prontos.mes[1])
+  // Nos primeiros dias do mês, "Este mês" viria quase vazio: começa pelos últimos 7 dias.
+  const comeco = prontos.semana[0] < prontos.mes[0] ? prontos.semana : prontos.mes
+  const de = daUrl('de', comeco[0])
+  const ate = daUrl('ate', comeco[1])
   const invalido = de > ate
   // A busca fica no endereço, então volta junto ao navegar.
   const busca = params.get('busca') ?? ''
@@ -161,8 +165,7 @@ function DoPeriodo({ dados, de, ate, onMudou }: { dados: Dados; de: string; ate:
     return [...lista.values()].sort((a, b) => b.data.localeCompare(a.data) || b.turno.localeCompare(a.turno))
   }, [fechamentos, relatorios])
 
-  const contagem = { fechou: 0, sobrou: 0, faltou: 0 } satisfies Record<StatusFechamento, number>
-  for (const f of fechamentos) contagem[f.resultado.status]++
+  const total = metricasDoMes(fechamentos)
 
   // Até ontem: a noite de hoje ainda pode ser feita.
   const ontem = diaAnterior(hojeDaLoja())
@@ -179,16 +182,15 @@ function DoPeriodo({ dados, de, ate, onMudou }: { dados: Dados; de: string; ate:
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <p className="text-xs text-white/75">Total do caixa</p>
-                <p className="text-lg font-bold tracking-tight">{formatarMoeda(somarValores(fechamentos.map((f) => f.resultado.totalCaixa)))}</p>
+                <p className="text-lg font-bold tracking-tight">{formatarMoeda(total.vendas)}</p>
               </div>
               <div>
                 <p className="text-xs text-white/75">Sobras e faltas somadas</p>
-                <p className="text-lg font-bold tracking-tight">{formatarMoeda(somarValores(fechamentos.map((f) => f.resultado.diferencaFinal)))}</p>
+                <p className="text-lg font-bold tracking-tight">{formatarMoeda(total.diferenca)}</p>
               </div>
             </div>
             <p className="text-xs text-white/75">
-              {plural(fechamentos.length, 'fechamento')}: {contagem.fechou} certinho{contagem.fechou === 1 ? '' : 's'}, {contagem.sobrou} com sobra e {contagem.faltou} com
-              falta.
+              {fraseDosResultados({ fechou: total.dias - total.diasSobrou - total.diasFaltou, sobrou: total.diasSobrou, faltou: total.diasFaltou })}
             </p>
           </section>
         )}

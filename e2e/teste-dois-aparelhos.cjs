@@ -189,7 +189,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
   console.log('5. Relatório do celular mostra o fechamento feito no PC (atualiza sozinho)')
   await cel.page.goto(`${BASE}/relatorios/${rel3.id}`)
-  await cel.esperar('Vem do fechamento da manhã, sem digitar de novo')
+  await cel.esperar('Vem do fechamento da manhã, sem digitar de novo'); await cel.esperar('Para mudar, abra o fechamento.')
   const dia = (await cel.page.getByLabel('Dados do fechamento do dia').innerText()).replace(/ /g, ' ')
   ok(/Fechamento\s*R\$ 150,50/.test(dia) && /Suprimento\s*R\$ 30,00/.test(dia) && dia.includes('troco trazido pelo patrão'),
     'relatório mostra o fechamento e o suprimento salvos no outro aparelho')

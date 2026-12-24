@@ -74,16 +74,25 @@ export function BotaoPendencia({ onClick, disabled, children }: { onClick: () =>
   )
 }
 
+/** Título de um bloco, com o atalho "Ver ..." do lado. */
+export function TituloComAtalho({ titulo, atalho, para }: { titulo: string; atalho: string; para: string }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <h2 className="titulo-bloco">{titulo}</h2>
+      <Link to={para} className="-my-2 -mr-2 inline-flex shrink-0 items-center gap-0.5 rounded-lg p-2 text-sm font-semibold text-marca-800 dark:text-marca-300">
+        {atalho} <ChevronRight size={16} aria-hidden />
+      </Link>
+    </div>
+  )
+}
+
 /** As noites anteriores, para bater o olho em como cada uma fechou. */
 export function UltimasNoites({ fechamentos, relatorios }: { fechamentos: Fechamento[]; relatorios: RelatorioDiario[] }) {
   if (fechamentos.length === 0) return null
   return (
     <section aria-label="Últimas noites" className="cartao overflow-hidden">
-      <div className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-1.5">
-        <h2 className="titulo-bloco">Últimas noites</h2>
-        <Link to="/historico" className="-my-2 -mr-2 inline-flex items-center gap-0.5 rounded-lg p-2 text-sm font-semibold text-marca-800 dark:text-marca-300">
-          Ver todas <ChevronRight size={16} aria-hidden />
-        </Link>
+      <div className="px-4 pt-3.5 pb-1.5">
+        <TituloComAtalho titulo="Últimas noites" atalho="Ver todas" para="/historico" />
       </div>
       <ul className="divide-y divide-gray-100 dark:divide-gray-800">
         {fechamentos.map((f) => (

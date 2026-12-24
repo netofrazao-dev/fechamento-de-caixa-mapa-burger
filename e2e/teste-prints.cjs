@@ -180,7 +180,7 @@ const relat = (extra = {}) => ({ id: uid(), data: HOJE, turno: 'noite', created_
     v(jpeg(db.fechamentos[0].imagem2) && (await cel.print(BRENDI).waitFor({ timeout: 25000 }).then(() => true, () => false)), 'e o print colado fica salvo e aparece no celular')
 
     await cel.page.goto(`${BASE}/hoje`); await cel.page.getByRole('link', { name: /Fechamento .*por Brenner/ }).waitFor()
-    await cel.page.goto(`${BASE}/historico`); await cel.esperar('1 fechamento:')
+    await cel.page.goto(`${BASE}/historico`); await cel.esperar('Sobras e faltas somadas')
     v(cel.listasComPrint.length + pc.listasComPrint.length === 0, 'início, histórico e listas não baixam os prints (são pesados)')
     return l
   }

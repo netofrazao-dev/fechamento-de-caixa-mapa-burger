@@ -16,7 +16,7 @@ import { DO_TURNO, mesDaLoja } from '../lib/turno'
 import { useDados } from '../lib/useDados'
 import { useRascunhosAbertos } from '../lib/useRascunhosAbertos'
 import { listarValesDoMes } from '../lib/valeService'
-import { mesValido, nomeMes, somarValores } from '../lib/vales'
+import { mesValido, nomeMes, somarMeses, somarValores } from '../lib/vales'
 import type { RelatorioDiario, Vale } from '../types/fechamento'
 
 /** Vales e relatórios são por dia e turno (o vale da noite é sangria do relatório da noite). */
@@ -27,6 +27,7 @@ export default function Relatorios() {
   const [params, setParams] = useSearchParams()
   const mesUrl = params.get('mes')
   const mes = mesUrl && mesValido(mesUrl) ? mesUrl : mesDaLoja()
+  const mesAntes = somarMeses(mes, -1)
   const { rascunhos, tirar } = useRascunhosAbertos()
   const { dados, erro, carregando, recarregar } = useDados(
     `relatorios|${mes}`,
@@ -61,7 +62,15 @@ export default function Relatorios() {
       {erro && <CaixaErro onTentarDeNovo={recarregar}>{erro}</CaixaErro>}
       {carregando && <Carregando linhas={6} />}
       {dados?.lista.length === 0 && (
-        <Vazio icone={FileText} titulo={`Nenhum relatório em ${nomeMes(mes)}`}>
+        <Vazio
+          icone={FileText}
+          titulo={`Nenhum relatório em ${nomeMes(mes)}`}
+          acao={
+            <button type="button" onClick={() => setParams({ mes: mesAntes }, { replace: true })} className="botao-secundario px-5 py-3 text-sm">
+              Ver {nomeMes(mesAntes).split(' de ')[0]}
+            </button>
+          }
+        >
           O relatório é feito junto com o fechamento, na tela “Fechar o caixa”.
         </Vazio>
       )}

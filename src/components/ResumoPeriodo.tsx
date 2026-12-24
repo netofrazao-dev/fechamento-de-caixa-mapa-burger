@@ -43,6 +43,8 @@ interface Props {
   antes: Periodo
   /** Setas para trocar de mês ou de semana. */
   seletor: ReactNode
+  /** Botão de quando o período está vazio (ex.: dia 1º, antes de fechar): "Ver dezembro". */
+  verAnterior: { para: string; texto: string }
   textos: {
     /** Fim das frases: "em dezembro", "nesta semana". */
     contexto: string
@@ -61,7 +63,7 @@ interface Props {
 }
 
 /** Resumo do mês ou da semana: totais, comparação, gráficos e noite por noite. */
-export default function ResumoPeriodo({ titulo, rota, periodo, antes, seletor, textos, comparar, gerarPdf }: Props) {
+export default function ResumoPeriodo({ titulo, rota, periodo, antes, seletor, verAnterior, textos, comparar, gerarPdf }: Props) {
   const hoje = hojeDaLoja()
   const { inicio, fim } = periodo
   const { dados, erro, carregando, recarregar } = useDados(`resumo|${inicio}|${fim}`, (automatica) => buscarPeriodo(periodo, antes, automatica), {
@@ -128,7 +130,15 @@ export default function ResumoPeriodo({ titulo, rota, periodo, antes, seletor, t
       {dados && r && comparacao && (
         <>
           {r.linhas.length === 0 ? (
-            <Vazio icone={CalendarSearch} titulo={`Nenhum fechamento ${textos.contexto}`}>
+            <Vazio
+              icone={CalendarSearch}
+              titulo={`Nenhum fechamento ${textos.contexto}`}
+              acao={
+                <Link to={verAnterior.para} replace className="botao-secundario inline-block px-5 py-3 text-sm">
+                  {verAnterior.texto}
+                </Link>
+              }
+            >
               Use as setas para ver outro período.
             </Vazio>
           ) : (

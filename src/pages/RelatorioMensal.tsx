@@ -22,6 +22,7 @@ export default function RelatorioMensal() {
       periodo={limitesDoMes(mes)}
       antes={limitesDoMes(mesAntes)}
       seletor={<SeletorMes mes={mes} nome={nomeMes(mes)} onTrocar={(novo) => mesValido(novo) && setParams({ mes: novo }, { replace: true })} />}
+      verAnterior={{ para: `/mensal?mes=${mesAntes}`, texto: `Ver ${anterior}` }}
       textos={{ contexto: `em ${nomeMes(mes)}`, no: 'no mês', media: 'Média do mês', anterior, daAnterior: `de ${anterior}`, anteriorNoPdf: anterior }}
       comparar={(d) => {
         const c = compararMeses({ mes, fechamentos: d.fechamentos, fechamentosAnterior: d.anterior, hoje: ultimoDiaPronto(d.fechamentos, hojeDaLoja()) })
