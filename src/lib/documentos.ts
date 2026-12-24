@@ -44,9 +44,11 @@ export const DOC_FECHAMENTO: TipoDocumento<ConteudoFechamento> = {
       suprimentoObs: n.suprimento > 0 ? n.suprimentoObs : '',
       brendiObs: n.brendiObs ?? '',
       responsavel: n.responsavel ?? '',
+      imagem1: c.imagem1 ?? null,
+      imagem2: c.imagem2 ?? null,
     }
   },
-  camposFoto: [],
+  camposFoto: ['imagem1', 'imagem2'],
 }
 
 /** Rascunho compartilhado do relatório de um dia e turno (o mesmo no PC e no celular). */

@@ -16,7 +16,7 @@ MIGRACOES="migration_vales.sql migration_rascunhos.sql migration_vales_v2.sql mi
   migration_v5_manter_ativo.sql /tmp/v4_teste.sql migration_v6_copias_seguranca.sql migration_v7_acerto_mes.sql
   migration_v8_produtos_estoque.sql migration_v9_loja_fechada.sql migration_v10_marmitas_suprimento.sql
   migration_v12_remover_cozinha.sql migration_v13_total_vendas.sql migration_v14_turno_noite.sql migration_v15_obs_brendi.sql
-  migration_v16_quem_fechou.sql"
+  migration_v16_quem_fechou.sql migration_v17_prints_fechamento.sql"
 
 for rodada in 1 2; do
   for f in $MIGRACOES; do

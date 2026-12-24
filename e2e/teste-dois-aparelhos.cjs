@@ -80,22 +80,14 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   ok(await cel.page.getByRole('button', { name: 'Diogo', exact: true, pressed: true }).count() === 1, 'celular: abre o relatório do dia já com o que o PC preencheu (e o nome de quem está fazendo)')
   await cel.abrir('Estoque quente')
   await cel.preencher(cel.page.getByLabel('Quantidade de Coca KS'), '12')
-  await cel.abrir('Anexos')
-  await cel.page.getByLabel('Escolher Print 1 da galeria').setInputFiles({ name: 'print.png', mimeType: 'image/png', buffer: PNG })
-  await cel.page.getByRole('img', { name: 'Print 1' }).waitFor()
-  ok(await noBanco(() => {
-    const d = rascunhoRel()
-    return d?.conteudo?.estoqueQuente?.itens?.some((i) => i.produto === 'Coca KS' && i.quantidade === 12) && String(d?.conteudo?.imagem1).startsWith('foto:')
-  }, 'celular mandar estoque e foto'), 'celular: estoque e foto vão para a nuvem (a foto vai à parte, uma vez só)')
-  ok(db.rascunhos.some((r) => r.chave.startsWith('mapa-burger-foto-') && r.dados.imagem.startsWith('data:image/jpeg')), 'foto guardada à parte na nuvem')
+  ok(await noBanco(() => rascunhoRel()?.conteudo?.estoqueQuente?.itens?.some((i) => i.produto === 'Coca KS' && i.quantidade === 12), 'celular mandar o estoque'),
+    'celular: estoque vai para a nuvem')
 
   await pc.esperar('Chegou do outro aparelho')
   const aviso = await pc.page.getByLabel('Chegou do outro aparelho').innerText()
-  ok(aviso.includes('Estoque') && aviso.includes('Print 1'), 'PC: aviso "Chegou do outro aparelho: Estoque, Print 1" sem recarregar a página')
+  ok(aviso.includes('Estoque'), 'PC: aviso "Chegou do outro aparelho: Estoque" sem recarregar a página')
   await pc.abrir('Estoque quente')
   ok(await pc.page.getByLabel('Quantidade de Coca KS').inputValue() === '12', 'PC: estoque contado no celular aparece no PC')
-  await pc.abrir('Anexos')
-  ok((await pc.page.getByRole('img', { name: 'Print 1' }).getAttribute('src')).startsWith('data:image/jpeg'), 'PC: foto tirada no celular aparece no PC (entra no PDF do WhatsApp gerado no PC)')
   ok((await pc.texto()).includes('Ainda não salvo · o outro aparelho já vê'), 'PC: rodapé avisa que ainda não foi salvo, mas o outro aparelho já vê')
   await pc.shot('40-pc-recebeu-do-celular')
 
@@ -110,9 +102,9 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await cel.esperar('Relatório salvo.')
   const rel = db.relatorios[0]
   ok(db.relatorios.length === 1 && rel.cortesia_clientes.some((c) => c.pessoa === 'Maria') && rel.estoque_quente.itens.some((i) => i.produto === 'Coca KS' && i.quantidade === 12) &&
-    String(rel.imagem1).startsWith('data:image/jpeg') && rel.sangrias.some((s) => s.motivo === 'pão' && s.valor === 12.5),
-  'celular salvou tudo junto: o que veio do PC (cortesia, sangria) + estoque e foto')
-  ok(!rascunhoRel() && !db.rascunhos.some((r) => r.chave.startsWith('mapa-burger-foto-')), 'depois de salvar, o rascunho e a cópia da foto saem da nuvem')
+    rel.sangrias.some((s) => s.motivo === 'pão' && s.valor === 12.5),
+  'celular salvou tudo junto: o que veio do PC (cortesia, sangria) + estoque')
+  ok(!rascunhoRel(), 'depois de salvar, o rascunho sai da nuvem')
 
   await pc.page.getByRole('heading', { name: 'Relatório da manhã de 03/11/2026' }).waitFor({ timeout: 15000 })
   await pc.esperar('Tudo salvo')
@@ -122,9 +114,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await pc.page.getByRole('button', { name: 'Salvar', exact: true }).click()
   await pc.esperar('Relatório salvo.')
   const rel2 = db.relatorios[0]
-  ok(db.relatorios.length === 1 && rel2.cortesia_clientes.map((c) => c.pessoa).join('|') === 'Maria|João' && rel2.estoque_quente.itens.some((i) => i.produto === 'Coca KS' && i.quantidade === 12) &&
-    String(rel2.imagem1).startsWith('data:image/jpeg'),
-  'PC salvou por cima: estoque e foto do celular continuam (nada apagado), um relatório só')
+  ok(db.relatorios.length === 1 && rel2.cortesia_clientes.map((c) => c.pessoa).join('|') === 'Maria|João' && rel2.estoque_quente.itens.some((i) => i.produto === 'Coca KS' && i.quantidade === 12),
+  'PC salvou por cima: estoque do celular continua (nada apagado), um relatório só')
   ok(pc.page.url().endsWith(`/relatorios/${rel2.id}`) && cel.page.url().endsWith(`/relatorios/${rel2.id}`), 'os dois agora estão no relatório salvo')
 
   console.log('3. Os dois salvando quase juntos, cada um mexendo numa coisa')
@@ -176,15 +167,22 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   ok(await cel.page.getByRole('button', { name: /Marmitas vendidas/ }).count() === 0, 'fechamento não tem mais o contador de marmitas (fica no relatório)')
   await cel.preencher(cel.campo('Suprimento'), '30')
   await cel.page.getByLabel('Observação do suprimento').fill('troco trazido pelo patrão')
+  await cel.page.getByLabel('Escolher Print monitor LC da galeria').setInputFiles({ name: 'print.png', mimeType: 'image/png', buffer: PNG })
+  ok(await noBanco(() => String(db.rascunhos.find((r) => r.chave === `mapa-burger-rascunho-fechamento-do-dia-${DIA}`)?.dados?.conteudo?.imagem1).startsWith('foto:') &&
+    db.rascunhos.some((r) => r.chave.startsWith('mapa-burger-foto-') && r.dados.imagem.startsWith('data:image/jpeg')), 'celular mandar o print'),
+  'celular: o print do fechamento vai para a nuvem à parte, uma vez só')
   await pc.esperar('Chegou do outro aparelho')
   await pc.page.waitForFunction(() => document.querySelector('[aria-label="Chegou do outro aparelho"]')?.textContent?.includes('Observação do suprimento'), null, { timeout: 15000 })
   ok(await pc.page.getByLabel('Observação do suprimento').inputValue() === 'troco trazido pelo patrão', 'PC: suprimento e observação lançados no celular chegam no PC')
+  await pc.page.getByAltText('Print monitor LC', { exact: true }).waitFor({ timeout: 15000 })
+  ok(true, 'PC: print tirado no celular aparece no fechamento aberto no PC')
   const [pdf] = await Promise.all([pc.page.waitForEvent('download', { timeout: 20000 }), pc.page.getByRole('button', { name: 'Salvar e gerar PDF' }).click()])
   ok(/fechamento_2026-11-03/.test(pdf.suggestedFilename()), 'PC salva o fechamento e baixa o recibo')
   await pc.esperar('Fechamento salvo.')
   const f = db.fechamentos.find((x) => x.data === DIA)
   ok(f && f.dinheiro_fechamento === 150.5 && f.suprimento === 30 && f.suprimento_obs === 'troco trazido pelo patrão' && f.total_lc === 150.5 && f.total_vendas_lc === 120,
     'fechamento salvo com os valores do PC e o suprimento do celular (suprimento não entra no total)')
+  ok(String(f?.imagem1).startsWith('data:image/jpeg') && !db.rascunhos.some((r) => r.chave.startsWith('mapa-burger-foto-')), 'e com o print do celular (a cópia que ficava no rascunho sai da nuvem)')
   await cel.page.getByRole('heading', { name: 'Fechamento da manhã de 03/11/2026' }).waitFor({ timeout: 15000 })
   ok(true, 'celular: percebe que o PC salvou o fechamento do dia')
 

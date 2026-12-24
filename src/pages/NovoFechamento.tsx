@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Info } from 'lucide-react'
+import { Image as ImageIcon, Info } from 'lucide-react'
 import LCForm from '../components/LCForm'
 import BrendiForm from '../components/BrendiForm'
 import ResultadoCard from '../components/ResultadoCard'
 import VendasDiaCard from '../components/VendasDiaCard'
+import AnexoImagem from '../components/AnexoImagem'
 import { CaixaErro, PainelAvisos } from '../components/Avisos'
 import { AvisosSincronia, LinhaSincronia } from '../components/StatusSincronia'
 import EscolhaResponsavel from '../components/EscolhaResponsavel'
 import NotaMadrugada from '../components/NotaMadrugada'
-import { SeloManha } from '../components/ui'
+import { CabecalhoBloco, SeloManha } from '../components/ui'
 import { calcularResultado, comMarmitasDoRelatorio, formatarMoeda, STATUS_LABEL, totalMarmitas } from '../lib/calculations'
 import { buscarRelatorioDoDia } from '../lib/relatorioService'
 import {
@@ -26,7 +27,7 @@ import { levarParaOutroDia, type RegistroBanco } from '../lib/sincronia'
 import { localNavegador } from '../lib/sincroniaSupabase'
 import { chaveFechamentoDoDia, DOC_FECHAMENTO } from '../lib/documentos'
 import { legadoFechamento } from '../lib/rascunhosLegados'
-import { AJUSTE_VAZIO, BRENDI_VAZIO, LC_VAZIO, type ConteudoFechamento } from '../lib/mesclagem'
+import { AJUSTE_VAZIO, BRENDI_VAZIO, LC_VAZIO, NOMES_PRINTS, type ConteudoFechamento } from '../lib/mesclagem'
 import { avisosFechamento, errosFechamento } from '../lib/conferencia'
 import { dataValida, somarValores } from '../lib/vales'
 import { mensagemErro } from '../lib/erros'
@@ -70,6 +71,8 @@ export default function NovoFechamento() {
   const [brendiObs, setBrendiObs] = useState('')
   const [responsavel, setResponsavel] = useState('')
   const [faltaNome, setFaltaNome] = useState(false)
+  const [imagem1, setImagem1] = useState<string | null>(null)
+  const [imagem2, setImagem2] = useState<string | null>(null)
 
   const [registro, setRegistro] = useState<RegistroBanco<ConteudoFechamento> | null>(null)
   const [carregando, setCarregando] = useState(editando)
@@ -102,7 +105,7 @@ export default function NovoFechamento() {
 
   // Sincronia com o outro aparelho (rascunho do dia na nuvem + fechamento salvo).
   const dataDocumento = editando ? (registro?.data ?? null) : diaDoLink
-  const conteudo: ConteudoFechamento = { data, lc, brendi, sangrias, marmitas, totalLCSistema, totalVendasLC, ajuste, observacoes, suprimento, suprimentoObs, brendiObs, responsavel }
+  const conteudo: ConteudoFechamento = { data, lc, brendi, sangrias, marmitas, totalLCSistema, totalVendasLC, ajuste, observacoes, suprimento, suprimentoObs, brendiObs, responsavel, imagem1, imagem2 }
   const aplicar = useCallback((c: ConteudoFechamento) => {
     setData(c.data)
     setLc({ ...LC_VAZIO, ...c.lc })
@@ -117,6 +120,8 @@ export default function NovoFechamento() {
     setSuprimentoObs(c.suprimentoObs ?? '')
     setBrendiObs(c.brendiObs ?? '')
     setResponsavel(c.responsavel ?? '')
+    setImagem1(c.imagem1 ?? null)
+    setImagem2(c.imagem2 ?? null)
   }, [])
   const sinc = useSincronia<ConteudoFechamento>({
     chave: dataDocumento && !erroCarregar && !carregando ? chaveFechamentoDoDia(dataDocumento, turno) : null,
@@ -157,12 +162,18 @@ export default function NovoFechamento() {
     [lc, brendi, totalLCSistema, ajuste],
   )
 
+  /** O que é conferido antes de salvar (os prints não entram na conferência). */
   function montarInput(): NovoFechamentoInput {
     return { data, turno, lc, brendi, sangrias, marmitas, totalLCSistema, totalVendasLC, ajuste, observacoes, suprimento, suprimentoObs, brendiObs, responsavel }
   }
 
   function mostrarAlertas() {
     requestAnimationFrame(() => alertasRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
+  }
+
+  function erroDoPrint(mensagem: string) {
+    setErro(mensagem)
+    mostrarAlertas()
   }
 
   /** Fechamento novo: trocar a data abre o fechamento daquele dia (levando junto o que foi preenchido aqui). */
@@ -400,6 +411,14 @@ export default function NovoFechamento() {
         onObservacoesChange={setObservacoes}
       />
       <VendasDiaCard totalVendasLC={totalVendasLC} onTotalVendasLCChange={setTotalVendasLC} brendi={brendi} />
+
+      <section className="cartao p-4 space-y-4" aria-label="Prints">
+        <CabecalhoBloco icone={ImageIcon} titulo="5. Prints" subtitulo="Vão junto no relatório, no PDF do WhatsApp." />
+        <div className="grid grid-cols-2 gap-3">
+          <AnexoImagem valor={imagem1} onChange={setImagem1} label={NOMES_PRINTS.imagem1} onErro={erroDoPrint} />
+          <AnexoImagem valor={imagem2} onChange={setImagem2} label={NOMES_PRINTS.imagem2} onErro={erroDoPrint} />
+        </div>
+      </section>
 
       <div ref={alertasRef} className="space-y-3 scroll-mb-44">
         {erro && (

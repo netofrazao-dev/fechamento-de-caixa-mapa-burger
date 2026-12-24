@@ -88,8 +88,8 @@ const DIA = '2026-11-03'
   const botoes = await n.page.getByRole('button').allInnerTexts()
   const tem = (t) => botoes.some((b) => b.startsWith(t))
   ok(!tem('Marmitas vendidas') && !tem('Funcionários que comeram') && !tem('Estragou'), 'sem marmitas, sem funcionários que comeram e sem estragou')
-  ok(['Consumo de funcionários', 'Consumo dos motoboys', 'Cortesia a clientes', 'Sangrias e vales', 'Estoque quente', 'Anexos'].every(tem),
-    'com consumo, motoboys, cortesia, sangrias e vales, estoque e anexos')
+  ok(['Consumo de funcionários', 'Consumo dos motoboys', 'Cortesia a clientes', 'Sangrias e vales', 'Estoque quente', 'Prints'].every(tem),
+    'com consumo, motoboys, cortesia, sangrias e vales, estoque e prints')
   await n.esperar('Vem do fechamento do caixa deste dia')
   ok(/Fechamento\s*R\$ 300,00/.test((await n.page.getByLabel('Dados do fechamento do dia').innerText()).replace(/\u00a0/g, ' ')), 'puxa o fechamento da noite (R$ 300,00)')
   await n.abrir('Consumo dos motoboys')

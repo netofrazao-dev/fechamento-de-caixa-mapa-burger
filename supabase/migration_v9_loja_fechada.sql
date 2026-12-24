@@ -90,7 +90,11 @@ begin
   revoke execute on function public.fechamento_desmarca_loja_fechada() from public, anon, authenticated;
 
   -- As cópias de segurança (v6) passam a incluir os dias de loja fechada.
-  if to_regprocedure('public.gerar_copia_seguranca(text)') is not null then
+  -- Se já deixam de fora os prints do fechamento (v17), ficam como estão: a versão daqui é menor.
+  if to_regprocedure('public.gerar_copia_seguranca(text)') is not null and not exists (
+    select 1 from pg_proc
+    where oid = to_regprocedure('public.gerar_copia_seguranca(text)') and prosrc like '%v17:%'
+  ) then
     execute $f$
       create or replace function public.gerar_copia_seguranca(p_origem text default 'automatica')
       returns jsonb

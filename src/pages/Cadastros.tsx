@@ -345,7 +345,7 @@ function CopiaSeguranca() {
 
       <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
         <input type="checkbox" checked={comImagens} onChange={(e) => setComImagens(e.target.checked)} className="w-4 h-4" />
-        Incluir os prints dos relatórios (arquivo bem maior)
+        Incluir os prints dos fechamentos e relatórios (arquivo bem maior)
       </label>
       <button
         type="button"

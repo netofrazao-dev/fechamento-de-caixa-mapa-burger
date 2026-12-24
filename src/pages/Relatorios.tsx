@@ -95,7 +95,7 @@ export default function Relatorios() {
       <header className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">Relatórios da noite</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">Um por noite: consumo, estoque, prints e mais.</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Um por noite: consumo, sangrias, estoque e mais.</p>
         </div>
         <Link
           to="/relatorios/novo"

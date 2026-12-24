@@ -181,7 +181,13 @@ function handle2(db, method, path, params, body, wantsObject, hooks) {
     // No banco, updated_at sempre existe (o gatilho troca a cada gravação).
     db.fechamentos.forEach((f) => { if (!f.updated_at) f.updated_at = f.created_at || ts() })
     const comSangrias = (f) => ({ ...f, sangrias: db.sangrias.filter((s) => s.fechamento_id === f.id) })
-    if (method === 'GET' || method === 'HEAD') return responder(filtrar(db.fechamentos, params).sort((a, b) => b.data.localeCompare(a.data)).map(comSangrias))
+    if (method === 'GET' || method === 'HEAD') {
+      // Só as colunas pedidas, como no banco (as listas não pedem os prints).
+      const sel = Object.fromEntries(params).select || '*'
+      const cols = sel.startsWith('*') ? null : sel.replace(/\([^)]*\)/g, '').split(',').map((c) => c.trim())
+      const proj = (f) => (cols ? Object.fromEntries(cols.map((c) => [c, f[c]])) : f)
+      return responder(filtrar(db.fechamentos, params).sort((a, b) => b.data.localeCompare(a.data)).map(comSangrias).map(proj))
+    }
     if (method === 'POST') {
       if (db.fechamentos.some((f) => f.data === body.data && f.turno === body.turno)) return { status: 409, body: { code: '23505', message: 'duplicate key value violates unique constraint' } }
       const f = { id: uid(), created_at: new Date().toISOString(), ...body, updated_at: ts() }; db.fechamentos.push(f)

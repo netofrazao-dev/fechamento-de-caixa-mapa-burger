@@ -150,6 +150,12 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   ok((await texto()).includes('troco') && (await texto()).includes('Relatório do dia'), 'mostra a sangria antiga e onde lançar agora')
   await page.getByRole('button', { name: /Tirar do fechamento/ }).click()
   ok(!(await texto()).includes('lançada(s) antes'), '"Tirar do fechamento" some com o aviso')
+  const pngTransparente = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
+  await page.getByLabel('Escolher Print monitor LC da galeria').setInputFiles({ name: 'print.png', mimeType: 'image/png', buffer: pngTransparente })
+  await page.getByAltText('Print monitor LC', { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Salvar alterações' }).click()
+  await esperarTexto('Alterações salvas.')
+  ok(db.fechamentos.length === 1 && db.fechamentos[0].imagem1?.startsWith('data:image/jpeg') && db.sangrias.length === 0, 'print da galeria salvo no fechamento (comprimido em JPEG)')
   db.sangrias = []
 
   console.log('3. Dia que já tem fechamento: "Novo" abre o salvo para continuar (não duplica)')
@@ -264,13 +270,9 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   ok(/Total de sangrias \(saiu do caixa\)\s*R\$ 142,50/.test(totais) && /Pago no PIX \(não entra no total\)\s*R\$ 80,00/.test(totais),
     'tela: total de sangrias R$ 142,50 (compra + pagamento + vale); PIX R$ 80,00 à parte')
   await shot('15a-sangrias')
-  // Anexos: "Tirar foto" abre a câmera do celular; "Da galeria" escolhe uma imagem do aparelho.
-  await page.getByRole('button', { name: /^Anexos/ }).click()
-  ok(await page.getByLabel('Tirar foto para o Print 1').getAttribute('capture') === 'environment', 'anexo: botão "Tirar foto" abre a câmera de trás do celular')
-  const pngTransparente = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
-  await page.getByLabel('Escolher Print 1 da galeria').setInputFiles({ name: 'print.png', mimeType: 'image/png', buffer: pngTransparente })
-  await page.getByRole('button', { name: 'Remover Print 1' }).waitFor()
-  ok((await page.getByRole('img', { name: 'Print 1' }).getAttribute('src')).startsWith('data:image/jpeg'), 'anexo da galeria aparece na hora (comprimido em JPEG)')
+  // O print colocado no fechamento (parte 2b) aparece aqui sozinho.
+  await page.getByRole('button', { name: /^Prints/ }).click()
+  await page.getByAltText('Print monitor LC', { exact: true }).waitFor()
   await page.getByRole('button', { name: 'Salvar', exact: true }).click()
   await page.getByText('Relatório salvo.').waitFor()
   ok(db.relatorios.length === 1 && db.relatorios[0].fechamento_caixa === 150.5, 'relatório gravado')
@@ -283,8 +285,8 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   const textoDia = require('child_process').execSync(`pdftotext -layout ${SHOTS}/dia.pdf -`).toString().replace(/\u00a0/g, ' ')
   ok(/TOTAL DE VENDAS DA NOITE/i.test(textoDia) && /= Total de vendas do dia\s+R\$ 300,00/.test(textoDia), 'PDF do dia: total de vendas do dia (LC + Brendi)')
   ok(textoDia.includes('Observação do Brendi: comanda 1234'), 'PDF do dia: observação do Brendi nos destaques')
-  ok(db.relatorios[0].imagem1?.startsWith('data:image/jpeg') && /Pages:\s+3\b/.test(require('child_process').execSync(`pdfinfo ${SHOTS}/dia.pdf`).toString()),
-    'foto anexada salva no relatório e vira página extra no PDF do WhatsApp')
+  ok(!db.relatorios[0].imagem1 && textoDia.includes('Print monitor LC') && /Pages:\s+3\b/.test(require('child_process').execSync(`pdfinfo ${SHOTS}/dia.pdf`).toString()),
+    'print do fechamento vira página extra no PDF do WhatsApp do relatório')
   ok(/RETIRADAS \(SANGRIAS\)/.test(textoDia) && textoDia.includes('R$ 142,50'), 'PDF do dia: card de retiradas R$ 142,50 (com o vale, sem o PIX)')
   ok(textoDia.includes('pagamento do gás') && textoDia.includes('Pagamentos') && textoDia.includes('Compras ($)') && /Vale\s+Neto\s+R\$ 100,00/.test(textoDia) &&
     /Total retirado do caixa\s+R\$ 142,50/.test(textoDia) && !/Vale\s+Pâmela/.test(textoDia),
@@ -401,7 +403,7 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   await copia.saveAs(`${SHOTS}/copia.json`)
   const conteudo = JSON.parse(fs.readFileSync(`${SHOTS}/copia.json`, 'utf8'))
   ok(/^copia-mapa-burger_.*\.json$/.test(copia.suggestedFilename()), 'cópia baixada: ' + copia.suggestedFilename())
-  ok(conteudo.fechamentos.length === 1 && conteudo.relatorios.length === 2 && conteudo.produtos_estoque?.length === 5 && conteudo.funcionarios.length >= 6 && conteudo.relatorios[0].imagem1 === undefined && Array.isArray(conteudo.dias_loja_fechada),
+  ok(conteudo.fechamentos.length === 1 && conteudo.relatorios.length === 2 && conteudo.produtos_estoque?.length === 5 && conteudo.funcionarios.length >= 6 && conteudo.relatorios[0].imagem1 === undefined && conteudo.fechamentos[0].dinheiro_fechamento === 150.5 && conteudo.fechamentos[0].imagem1 === undefined && Array.isArray(conteudo.dias_loja_fechada),
     'cópia tem fechamentos, relatórios (sem prints), funcionários, produtos do estoque e dias de loja fechada')
   await esperarTexto('Cópia baixada:')
   ok((await texto()).includes('Última cópia baixada neste aparelho'), 'mostra quando foi a última cópia')

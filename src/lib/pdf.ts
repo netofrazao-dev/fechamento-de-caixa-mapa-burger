@@ -1120,7 +1120,8 @@ export async function gerarPdfWhatsApp(params: {
   fechamentos: Fechamento[]
   /** Vales do dia (são sangrias: saíram do caixa). */
   vales?: ValeDaSangria[]
-  imagens?: (string | null | undefined)[]
+  /** Prints (uma página para cada um, com o nome em cima). */
+  imagens?: { nome: string; dataUrl: string }[]
   compartilhar?: boolean
 }): Promise<ResultadoEntrega> {
   const { relatorio: rel, fechamentos, vales = [], imagens = [], compartilhar } = params
@@ -1515,10 +1516,7 @@ export async function gerarPdfWhatsApp(params: {
   }
 
   // ---------- Anexos (prints) ----------
-  let indiceAnexo = 0
-  for (const dataUrl of imagens) {
-    if (!dataUrl) continue
-    indiceAnexo += 1
+  for (const { nome, dataUrl } of imagens) {
     // Foto estragada (ou num formato que o PDF não aceita) não pode impedir o PDF de sair: avisa na página.
     const dimensoes = await dimensoesImagem(dataUrl).catch(() => null)
     doc.addPage()
@@ -1528,7 +1526,7 @@ export async function gerarPdfWhatsApp(params: {
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(11)
     doc.setTextColor(20)
-    doc.text(`Anexo ${indiceAnexo}`, margemAnexo + 5, margemAnexo + 4.8)
+    doc.text(nome, margemAnexo + 5, margemAnexo + 4.8)
     doc.setTextColor(0)
     const semImagem = () => {
       doc.setFont('helvetica', 'italic')

@@ -3,6 +3,7 @@ import {
   assinaturaFoto,
   canonico,
   FECHAMENTO_VAZIO,
+  completarFechamento,
   mesclarFechamento,
   mesclarLista,
   mesclarRelatorio,
@@ -10,6 +11,7 @@ import {
   RELATORIO_VAZIO,
   type ConteudoRelatorio,
 } from './mesclagem'
+import { DOC_FECHAMENTO } from './documentos'
 
 const rel = (mudar: Partial<ConteudoRelatorio> = {}): ConteudoRelatorio => ({ ...RELATORIO_VAZIO('2026-11-07'), ...mudar })
 const s = (valor: number, motivo: string, tipo: 'compra' | 'pagamento' | 'pix' = 'compra') => ({ valor, motivo, tipo })
@@ -187,6 +189,19 @@ describe('mesclagem entre aparelhos', () => {
     expect(dois.resultado.responsavel).toBe('Neto')
     expect(dois.conflitos).toEqual(['Quem fechou o caixa'])
     expect(mesclarRelatorio(rel(), rel(), rel({ responsavel: 'Diogo' }))).toMatchObject({ resultado: { responsavel: 'Diogo' }, deFora: ['Quem fez o relatório'] })
+  })
+
+  it('prints do fechamento: o tirado no celular chega no PC; trocado nos dois avisa com o nome do print', () => {
+    const base = FECHAMENTO_VAZIO('2026-11-07')
+    const chegou = mesclarFechamento(base, { ...base, imagem1: foto(1) }, { ...base, imagem2: assinaturaFoto(foto(2)) })
+    expect(chegou.resultado).toMatchObject({ imagem1: foto(1), imagem2: assinaturaFoto(foto(2)) })
+    expect(chegou.deFora).toEqual(['Print resumo Brendi'])
+    const dois = mesclarFechamento(base, { ...base, imagem1: foto(1) }, { ...base, imagem1: foto(2) })
+    expect(dois.resultado.imagem1).toBe(foto(1))
+    expect(dois.conflitos).toEqual(['Print monitor LC'])
+    // Rascunho de antes dos prints, e a limpeza antes de gravar.
+    expect(completarFechamento({ observacoes: 'x' }, '2026-11-07')).toMatchObject({ imagem1: null, imagem2: null })
+    expect(DOC_FECHAMENTO.normalizar({ ...base, imagem1: foto(1) })).toMatchObject({ imagem1: foto(1), imagem2: null })
   })
 
   it('rascunho e registro salvo da mesma contagem (idempotente): fica a maior, sem somar duas vezes', () => {

@@ -52,6 +52,8 @@ interface FechamentoRow {
   suprimento_obs?: string | null
   brendi_obs?: string | null
   responsavel?: string | null
+  imagem1?: string | null
+  imagem2?: string | null
   total_vendas_lc?: number | null
   sangrias?: { id: string; valor: number; motivo: string }[]
 }
@@ -90,6 +92,8 @@ function rowToFechamento(row: FechamentoRow): Fechamento {
     suprimentoObs: row.suprimento_obs ?? '',
     brendiObs: row.brendi_obs ?? '',
     responsavel: row.responsavel ?? '',
+    imagem1: row.imagem1 ?? null,
+    imagem2: row.imagem2 ?? null,
     resultado: {
       totalLC: row.total_lc,
       totalBrendi: row.total_brendi,
@@ -138,10 +142,21 @@ function montarLinha(input: NovoFechamentoInput, resultado: ResultadoCalculado) 
     suprimento_obs: input.suprimento > 0 ? input.suprimentoObs || null : null,
     brendi_obs: input.brendiObs || null,
     responsavel: input.responsavel || null,
+    imagem1: input.imagem1 ?? null,
+    imagem2: input.imagem2 ?? null,
   }
 }
 
-const SELECT_COLUMNS = '*, sangrias(id, valor, motivo)'
+/** Colunas para telas, listas e cópia de segurança: tudo menos os prints (que são pesados). */
+export const COLUNAS_FECHAMENTO =
+  'id, data, turno, created_at, updated_at, dinheiro_abertura, dinheiro_fechamento, pix_lc, debito_lc, credito_lc, consumo_loja, ' +
+  'a_prazo, ticket, pix_brendi, debito_brendi, credito_brendi, credito_online_brendi, dinheiro_brendi, total_lc, total_brendi, ' +
+  'total_caixa, total_lc_sistema, total_sistema, diferenca_original, ajuste_tipo, ajuste_valor, ajuste_aplicado, diferenca_final, ' +
+  'status, observacoes, marmitas, suprimento, suprimento_obs, total_vendas_lc, brendi_obs, responsavel'
+
+const SELECT_COLUMNS = `${COLUNAS_FECHAMENTO}, sangrias(id, valor, motivo)`
+/** Com os prints: só para abrir o fechamento e editar. */
+const SELECT_COM_PRINTS = '*, sangrias(id, valor, motivo)'
 
 /** Salva um novo fechamento (calcula os totais aqui, na hora de gravar). */
 export async function criarFechamento(entrada: NovoFechamentoInput): Promise<Fechamento> {
@@ -237,7 +252,20 @@ export async function buscarFechamentoPorId(id: string): Promise<Fechamento> {
   return rowToFechamento(data as unknown as FechamentoRow)
 }
 
-/** Lista fechamentos entre duas datas (inclusive), mais recentes primeiro. */
+export interface PrintsFechamento {
+  imagem1: string | null
+  imagem2: string | null
+}
+
+/** Os prints colocados no fechamento (as outras buscas não trazem, porque são pesados). */
+export async function buscarPrintsDoFechamento(id: string): Promise<PrintsFechamento> {
+  const { data, error } = await supabase.from('fechamentos').select('imagem1, imagem2').eq('id', id).single()
+  if (error) throw error
+  const row = data as unknown as Partial<PrintsFechamento>
+  return { imagem1: row.imagem1 ?? null, imagem2: row.imagem2 ?? null }
+}
+
+/** Lista fechamentos entre duas datas (inclusive), mais recentes primeiro. Sem os prints. */
 export async function listarFechamentos(params: {
   dataInicio: string
   dataFim: string
@@ -293,6 +321,8 @@ export function conteudoDoFechamento(f: Fechamento): ConteudoFechamento {
     suprimentoObs: f.suprimentoObs,
     brendiObs: f.brendiObs,
     responsavel: f.responsavel,
+    imagem1: f.imagem1 ?? null,
+    imagem2: f.imagem2 ?? null,
   }
 }
 
@@ -304,9 +334,9 @@ function comStatus<E extends object>(erro: E, status: number): E & { status: num
   return Object.assign(erro, { status })
 }
 
-/** Fechamento salvo no formato da sincronia (com a versão). */
+/** Fechamento salvo (com os prints) no formato da sincronia (com a versão). */
 export async function buscarRegistroFechamento(id: string): Promise<{ fechamento: Fechamento; registro: RegistroBanco<ConteudoFechamento> }> {
-  const { data, error, status } = await supabase.from('fechamentos').select(SELECT_COLUMNS).eq('id', id).single()
+  const { data, error, status } = await supabase.from('fechamentos').select(SELECT_COM_PRINTS).eq('id', id).single()
   if (error) throw comStatus(error, status)
   const fechamento = rowToFechamento(data as unknown as FechamentoRow)
   return { fechamento, registro: registroDeFechamento(fechamento) }
@@ -339,7 +369,7 @@ async function trocarSangrias(id: string, sangrias: NovoFechamentoInput['sangria
 export function adaptadorFechamento(turno: Turno): AdaptadorBanco<ConteudoFechamento> {
   return {
     async ler(alvo) {
-      const q = supabase.from('fechamentos').select(SELECT_COLUMNS)
+      const q = supabase.from('fechamentos').select(SELECT_COM_PRINTS)
       const { data, error, status } = await (alvo.id ? q.eq('id', alvo.id) : q.eq('data', alvo.data).eq('turno', turno)).limit(1)
       if (error) throw comStatus(error, status)
       const row = (data as unknown as FechamentoRow[])[0]
