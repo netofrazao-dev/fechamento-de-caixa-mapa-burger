@@ -42,6 +42,7 @@ const DIA = '2026-11-03'
     await page.getByLabel('E-mail').fill(email)
     await page.getByLabel('Senha', { exact: true }).fill(senha)
     await page.getByRole('button', { name: /Entrar/ }).click()
+    await page.getByRole('navigation', { name: 'Navegação principal' }).waitFor()
     return { page, texto, esperar, campo, preencher, abrir, shot, tela: telaDaNoite(page) }
   }
 

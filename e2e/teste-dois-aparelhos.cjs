@@ -48,7 +48,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await page.goto(`${BASE}/hoje`)
     await page.getByLabel('E-mail').fill('dono@teste.com'); await page.getByLabel('Senha', { exact: true }).fill('senha-forte-123')
     await page.getByRole('button', { name: /Entrar/ }).click()
-    await page.waitForURL(/\/hoje/)
+    await page.getByRole('navigation', { name: 'Navegação principal' }).waitFor() // o endereço já era /hoje antes de entrar: espera o menu
     return { page, texto, esperar, campo, preencher, abrir, shot }
   }
 
