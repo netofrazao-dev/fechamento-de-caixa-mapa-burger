@@ -14,6 +14,7 @@ const TEMPO_LIMITE_MS = 15_000
 
 interface RespostaSupabase {
   error: { code?: string; message?: string } | null
+  status?: number
 }
 
 /** Sinal que cancela a requisição se a internet travar (para não prender o salvar). */
@@ -32,6 +33,14 @@ const SEM_RASCUNHOS = ['42P01', 'PGRST205', '42501']
 export function motivoDaFalha(r: RespostaSupabase): 'agora-nao' | 'sem-rascunhos' | null {
   if (!r.error) return null
   return SEM_RASCUNHOS.includes(r.error.code ?? '') ? 'sem-rascunhos' : 'agora-nao'
+}
+
+/**
+ * Por que o rascunho não foi gravado: undefined = não deu agora (tenta de novo); 'indisponivel' = a nuvem não aceita
+ * (sem a tabela, ou recusou este conteúdo e recusaria de novo): segue só com o registro salvo, sem impedir de salvar.
+ */
+export function naoGravou(r: RespostaSupabase): 'indisponivel' | undefined {
+  return motivoDaFalha(r) === 'sem-rascunhos' || [400, 413, 422].includes(r.status ?? 0) ? 'indisponivel' : undefined
 }
 
 /** O aparelho sabe que está sem internet: nem tenta (a renovação do login ficaria insistindo por muitos segundos). */
@@ -80,9 +89,7 @@ export const remotoSupabase: ArmazemRemoto = {
       if (esperado === null) {
         const r = await comSinal(supabase.from('rascunhos').insert({ chave, dados: env, salvo_em: env.salvoEm }))
         if (!r.error) return true
-        if (r.error.code === '23505') return false // alguém criou antes
-        // Sem a tabela de rascunhos: segue só com o banco (não trava a tela).
-        return motivoDaFalha(r) === 'agora-nao' ? undefined : 'indisponivel'
+        return r.error.code === '23505' ? false : naoGravou(r) // (repetido: alguém criou antes)
       }
       const r = await comSinal(
         supabase
@@ -92,9 +99,7 @@ export const remotoSupabase: ArmazemRemoto = {
           .eq('dados->>versao', esperado)
           .select('chave'),
       )
-      const f = motivoDaFalha(r)
-      if (f) return f === 'agora-nao' ? undefined : 'indisponivel'
-      return ((r.data as unknown[] | null)?.length ?? 0) > 0
+      return r.error ? naoGravou(r) : (r.data?.length ?? 0) > 0
     } catch {
       return undefined
     }

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  Sincronizador,
+  abrirSincronizador,
   type AdaptadorBanco,
   type EstadoSincronia,
   type RascunhoLegado,
   type RegistroBanco,
   type ResultadoSalvar,
+  type Sincronizador,
   type TipoDocumento,
 } from './sincronia'
 import { idDoAparelho, limparCopiasAntigas, localNavegador, remotoSupabase } from './sincroniaSupabase'
@@ -63,7 +64,7 @@ export function useSincronia<C>(op: Opcoes<C>) {
     if (!op.chave) return
     const atual = ultimo.current
     limparCopiasAntigas()
-    const motor = new Sincronizador<C>({
+    const motor = abrirSincronizador<C>({
       chave: op.chave,
       dataDocumento: op.dataDocumento,
       aparelho: idDoAparelho(),

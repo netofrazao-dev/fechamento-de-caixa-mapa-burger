@@ -1,7 +1,8 @@
 // PC e celular no MESMO relatório, do jeito que é usado no dia a dia:
 // o PC preenche consumo/sangrias enquanto o celular conta os refrigerantes.
 // Cobre: os dois digitando juntos, celular sem sinal (as fotos são do fechamento: teste-prints),
-// celular recarregando a página no meio, e o turno da noite com o login da noite nos dois.
+// celular recarregando a página no meio, resposta que se perde no caminho, e o turno da noite com o
+// login da noite nos dois.
 const { execSync } = require('child_process')
 const { chromium } = require('playwright')
 const { criarDb2, handle2 } = require('./simulacao.cjs')
@@ -21,13 +22,18 @@ const DIA = '2026-11-03'
     await context.clock.setFixedTime(new Date('2026-11-03T15:15:00Z')) // 03/11/2026 12:15 (Belém)
     const page = await context.newPage()
     page.on('pageerror', (e) => erros.push(`${nome}: ${e.message}`))
+    let perder = null, recusar = false
     await context.route('http://supabase.test/**', async (route) => {
       const req = route.request(); const url = new URL(req.url())
       if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } })
       let body = null; try { body = req.postData() ? JSON.parse(req.postData()) : null } catch {}
       const params = [...url.searchParams.entries()]
       db.sessaoEmail = email
+      if (recusar && ['POST', 'PATCH'].includes(req.method()) && url.pathname.endsWith('/rascunhos')) {
+        return route.fulfill({ status: 400, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ code: '22P05', message: 'unsupported Unicode escape sequence' }) })
+      }
       const r = handle2(db, req.method(), url.pathname, params, body, (req.headers()['accept'] || '').includes('vnd.pgrst.object'))
+      if (perder && req.method() !== 'GET' && url.pathname.endsWith(`/${perder}`)) { perder = null; return route.abort('connectionreset') }
       await route.fulfill({ status: r.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: r.body === null ? '' : JSON.stringify(r.body) })
     })
     const texto = async () => (await page.locator('body').innerText()).replace(/ /g, ' ')
@@ -42,12 +48,15 @@ const DIA = '2026-11-03'
     await page.getByLabel('E-mail').fill(email); await page.getByLabel('Senha', { exact: true }).fill(senha)
     await page.getByRole('button', { name: /Entrar/ }).click()
     await page.getByRole('navigation', { name: 'Navegação principal' }).waitFor() // o endereço já era /hoje antes de entrar: espera o menu
-    return { context, page, texto, esperar, campo, preencher, abrir }
+    /** A próxima gravação nesta tabela chega lá, mas a internet cai antes de a resposta voltar. */
+    const perderResposta = (tabela) => { perder = tabela }
+    const recusarRascunho = (sim) => { recusar = sim }
+    return { context, page, texto, esperar, campo, preencher, abrir, perderResposta, recusarRascunho }
   }
 
   async function noBanco(cond, msg, timeout = 20000) {
     const ate = Date.now() + timeout
-    while (Date.now() < ate) { if (cond()) return true; await new Promise((r) => setTimeout(r, 100)) }
+    while (Date.now() < ate) { if (await cond()) return true; await new Promise((r) => setTimeout(r, 100)) }
     console.log('    (esperou demais: ' + msg + ')')
     return false
   }
@@ -57,7 +66,7 @@ const DIA = '2026-11-03'
   const pc = await aparelho('PC', { width: 1280, height: 900 }, 'dono@teste.com', 'senha-forte-123')
   const cel = await aparelho('celular', { width: 390, height: 844 }, 'dono@teste.com', 'senha-forte-123')
 
-  // 1 a 4: um dia antigo da manhã (o dono ainda abre); 5: a noite, no login da noite.
+  // 1 a 5: um dia antigo da manhã (o dono ainda abre); 6: a noite, no login da noite.
   console.log('1. Os dois abertos no relatório: PC digitando o consumo enquanto o celular conta os refrigerantes')
   await pc.page.goto(`${BASE}/relatorios/novo?turno=manha`)
   await pc.page.getByRole('heading', { name: 'Novo relatório da manhã' }).waitFor()
@@ -126,7 +135,37 @@ const DIA = '2026-11-03'
   await pc.page.waitForFunction(() => document.querySelector('[aria-label="Quantidade de Monster Azul"]')?.value === '4', null, { timeout: 25000 })
   ok(true, 'PC: vê a contagem que o celular ainda não salvou')
 
-  console.log('5. Turno da noite: o login da noite no PC e no celular ao mesmo tempo')
+  console.log('5. Sinal ruim: o que o celular manda chega lá, mas a resposta se perde no caminho')
+  const paes = (sangrias) => (sangrias ?? []).filter((s) => s.motivo === 'pão').map((s) => s.valor).join(' e ')
+  const compras = (a) => a.page.getByLabel(/^Valor da compra/).count()
+  await cel.abrir('Sangrias')
+  cel.perderResposta('rascunhos')
+  await cel.page.getByRole('button', { name: 'Adicionar compra', exact: true }).click()
+  await cel.campo('Motivo da compra 2').fill('pão')
+  await cel.preencher(cel.campo('Valor da compra 2'), '1')
+  await noBanco(() => paes(rascunho(CHAVE)?.conteudo?.sangrias) === '1', 'o envio do celular chegar')
+  await cel.preencher(cel.campo('Valor da compra 2'), '12,50') // corrige na mesma hora
+  await noBanco(() => paes(rascunho(CHAVE)?.conteudo?.sangrias).includes('12.5'), 'a correção chegar')
+  await pc.abrir('Sangrias')
+  await noBanco(async () => (await pc.page.getByLabel('Valor da compra 2').inputValue().catch(() => '')) === '12,50', 'a correção aparecer no PC', 10000)
+  ok(paes(rascunho(CHAVE)?.conteudo?.sangrias) === '12.5' && await compras(cel) === 2 && await compras(pc) === 2, 'valor corrigido em seguida: a linha não fica repetida, nem no celular nem no PC')
+  cel.perderResposta('relatorios')
+  await cel.page.getByRole('button', { name: 'Salvar', exact: true }).click()
+  await cel.esperar('Sem conexão com a internet')
+  await cel.preencher(cel.campo('Valor da compra 2'), '13')
+  await cel.page.getByRole('button', { name: 'Salvar', exact: true }).click()
+  await cel.esperar('Relatório salvo.')
+  const salvo3 = db.relatorios.filter((r) => r.data === DIA)
+  ok(salvo3.length === 1 && paes(salvo3[0].sangrias) === '13' && salvo3[0].sangrias.length === 2, 'a resposta do salvar se perdeu, corrigiu e salvou de novo: fica uma linha só, com o valor certo')
+  ok(!rascunho(CHAVE)?.pendente, 'e não sobra rascunho por salvar')
+  cel.recusarRascunho(true)
+  await cel.preencher(cel.campo('Valor da compra 2'), '14')
+  await cel.page.getByRole('button', { name: 'Salvar', exact: true }).click()
+  await cel.esperar('Relatório salvo.')
+  ok(paes(db.relatorios.find((r) => r.data === DIA).sangrias) === '14', 'a nuvem recusou só o rascunho: dá para salvar mesmo assim')
+  cel.recusarRascunho(false)
+
+  console.log('6. Turno da noite: o login da noite no PC e no celular ao mesmo tempo')
   const npc = await aparelho('PC noite', { width: 1280, height: 900 }, 'noite@teste.com', 'senha-noite-123')
   const ncel = await aparelho('celular noite', { width: 390, height: 844 }, 'noite@teste.com', 'senha-noite-123')
   const telas = [npc, ncel].map((a) => telaDaNoite(a.page))
