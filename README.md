@@ -85,7 +85,7 @@ na busca do Histórico. **Precisa dessa migração** para salvar fechamentos nes
 ela o app novo não abre os relatórios nem salva. (A versão que está no ar continua funcionando com ela rodada.) O
 fechamento e o relatório passam a pedir **quem está fazendo**: um toque no nome. O nome aparece no histórico, na busca, no recibo e no PDF. A migração
 já deixa marcados Brenner, Neto, Diogo e Luciano; para mudar, **Cadastros → Funcionários → botão Caixa**. Os fechamentos
-antigos ficam sem nome.
+antigos ficam sem nome. O resumo do mês (tela e PDF, só do dono) mostra quanto sobrou e faltou com cada pessoa.
 
 Todos podem usar o mesmo login (o nome é escolhido a cada fechamento) ou cada um pode ter o seu: crie um login da noite
 para cada pessoa, como no passo L. Aí o "Histórico de alterações" do fechamento também mostra o e-mail de quem mexeu.

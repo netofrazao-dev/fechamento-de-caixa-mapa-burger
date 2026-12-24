@@ -262,6 +262,7 @@ export default function Historico() {
               <p className="font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-1.5 flex-wrap">
                 {formatarDataBr(r.data)} <span className="text-xs font-normal text-gray-400">{diaDaSemana(r.data)}</span>
                 {r.turno === 'manha' && <SeloManha />}
+                {r.fechamento && <SeloResultado fechamento={r.fechamento} />}
               </p>
               <ul className="space-y-1.5">
                 {r.achados.map((a, i) => (
@@ -365,6 +366,17 @@ export default function Historico() {
   )
 }
 
+/** Como o caixa fechou, com o valor quando sobrou ou faltou. */
+function SeloResultado({ fechamento }: { fechamento: Fechamento }) {
+  const { status, diferencaFinal } = fechamento.resultado
+  return (
+    <span className={`text-[10px] font-semibold rounded-full border px-2 py-0.5 ${STATUS_COLOR[status]}`}>
+      {STATUS_LABEL[status]}
+      {status !== 'fechou' && ` ${formatarMoeda(Math.abs(diferencaFinal))}`}
+    </span>
+  )
+}
+
 /** Fechamento e relatório de um turno no dia (ou os botões para fazer). */
 function LinhaTurno({ data, turno, doTurno, rotulo }: { data: string; turno: Turno; doTurno: TurnoDoDia; rotulo: boolean }) {
   const { fechamento: f, relatorio } = doTurno
@@ -382,10 +394,7 @@ function LinhaTurno({ data, turno, doTurno, rotulo }: { data: string; turno: Tur
         >
           <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Caixa</span>
           <span className="text-xs tabular-nums text-gray-500 dark:text-gray-400">{formatarMoeda(f.resultado.totalCaixa)}</span>
-          <span className={`text-[10px] font-semibold rounded-full border px-2 py-0.5 ${STATUS_COLOR[f.resultado.status]}`}>
-            {STATUS_LABEL[f.resultado.status]}
-            {f.resultado.status !== 'fechou' && ` ${formatarMoeda(Math.abs(f.resultado.diferencaFinal))}`}
-          </span>
+          <SeloResultado fechamento={f} />
           {f.responsavel && <span className="text-xs text-gray-600 dark:text-gray-300">{f.responsavel}</span>}
         </Link>
       ) : (

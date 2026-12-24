@@ -7,7 +7,7 @@ import { descricaoVale, infoTipoSangria, resumoSangrias, tipoDaSangria, type Ret
 import { centralizar, COLUNAS_RECIBO, linhaComValor, quebrarTexto, separadorTexto } from './reciboTexto'
 import { LOGO_MAPA_BURGER_JPEG } from './brand'
 import { compartilharOuBaixar, type ResultadoEntrega } from './arquivos'
-import { formasDePagamento, notaDinheiroGaveta, resumoDoMes, situacaoDoCaixa, vendasDoPeriodo, type ItemPagamento } from './relatorioResumo'
+import { formasDePagamento, notaDinheiroGaveta, resumoDoMes, situacaoDoCaixa, vendasDoPeriodo, type ItemPagamento, type ResumoPessoa } from './relatorioResumo'
 
 function formatarData(iso: string): string {
   const [ano, mes, dia] = iso.split('-')
@@ -388,6 +388,8 @@ export async function gerarPdfMensal(params: {
   totalVales?: number | null
   /** Quanto saiu do caixa no período (compras, pagamentos, vales) e o PIX do patrão à parte. */
   retiradas?: RetiradasPeriodo | null
+  /** Sobras e faltas de cada pessoa que fechou o caixa. */
+  porPessoa?: ResumoPessoa[]
   compartilhar?: boolean
   /** Vendas de cada dia (null = sem fechamento) + médias, para o gráfico de colunas. */
   grafico?: {
@@ -400,7 +402,7 @@ export async function gerarPdfMensal(params: {
   /** Comparação com o mês anterior, já formatada: [indicador, este mês, mês anterior, variação]. */
   comparacao?: { titulo: string; frase: string; linhas: [string, string, string, string][] } | null
 }): Promise<ResultadoEntrega> {
-  const { mes, linhas, vendasPorPrato = [], diasSemFechamento = [], diasLojaFechada = [], totalVales, retiradas, compartilhar, grafico, comparacao } = params
+  const { mes, linhas, vendasPorPrato = [], diasSemFechamento = [], diasLojaFechada = [], totalVales, retiradas, porPessoa = [], compartilhar, grafico, comparacao } = params
   const [ano, m] = mes.split('-')
   const mesLabel = `${m}/${ano}`
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
@@ -516,6 +518,40 @@ export async function gerarPdfMensal(params: {
       y = desenharSobraFalta(doc, grafico.dias, margem, y + 1, larguraUtil, 38)
       y += 4
     }
+  }
+
+  // Quem fechou o caixa
+  if (porPessoa.length > 0) {
+    garantir(24 + porPessoa.length * 7)
+    y = tituloSecaoPdf(doc, 'Por quem fechou o caixa', y, margem, larguraUtil)
+    const valor = (total: number, vezes: number) => (vezes === 0 ? '—' : `${formatarMoeda(total)} (${vezes}x)`)
+    autoTable(doc, {
+      startY: y,
+      margin: { left: margem, right: margem },
+      head: [[
+        'Quem',
+        { content: 'Fechamentos', styles: { halign: 'right' } },
+        { content: 'Fechou certo', styles: { halign: 'right' } },
+        { content: 'Sobrou', styles: { halign: 'right' } },
+        { content: 'Faltou', styles: { halign: 'right' } },
+      ]],
+      body: porPessoa.map((p) => [
+        p.nome || 'Sem nome (antigos)',
+        `${p.fechamentos}${p.comAjuste > 0 ? ` (${p.comAjuste} com ajuste)` : ''}`,
+        String(p.certos),
+        valor(p.sobrou, p.vezesSobrou),
+        valor(p.faltou, p.vezesFaltou),
+      ]),
+      styles: { fontSize: 9.5, cellPadding: 1.5 },
+      headStyles: { fillColor: [60, 60, 64] },
+      columnStyles: { 0: { fontStyle: 'bold' }, 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' } },
+      didParseCell: (data) => {
+        if (data.section !== 'body' || data.cell.raw === '—') return
+        if (data.column.index === 3) data.cell.styles.textColor = COR_STATUS.sobrou
+        if (data.column.index === 4) data.cell.styles.textColor = COR_STATUS.faltou
+      },
+    })
+    y = finalY(doc) + 6
   }
 
   // Formas de pagamento

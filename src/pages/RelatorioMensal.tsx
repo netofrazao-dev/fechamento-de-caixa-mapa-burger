@@ -21,11 +21,12 @@ import GraficoSobraFalta from '../components/graficos/GraficoSobraFalta'
 import BarrasHorizontais from '../components/graficos/BarrasHorizontais'
 import BarraResultados from '../components/graficos/BarraResultados'
 import AbasResumo from '../components/AbasResumo'
+import ResumoPorPessoa from '../components/ResumoPorPessoa'
 import RetiradasCaixa from '../components/RetiradasCaixa'
 import PainelDiasSemFechamento from '../components/PainelDiasSemFechamento'
 import { listarDiasLojaFechada, semDiasFechados, type DiaLojaFechada } from '../lib/lojaFechadaService'
 import { retiradasDoPeriodo } from '../lib/sangrias'
-import { formasDePagamento, notaDinheiroGaveta, statusPorDiferenca, vendasDoPeriodo, relatorioPrincipalPorDia } from '../lib/relatorioResumo'
+import { formasDePagamento, notaDinheiroGaveta, resumoPorPessoa, statusPorDiferenca, vendasDoPeriodo, relatorioPrincipalPorDia } from '../lib/relatorioResumo'
 import { SeletorMes } from '../components/ui'
 
 function agruparPorDia(fechamentos: Fechamento[]): (LinhaRelatorioMensal & { fechamentoId: string })[] {
@@ -139,6 +140,7 @@ export default function RelatorioMensal() {
     [atual],
   )
 
+  const porPessoa = useMemo(() => resumoPorPessoa(atual?.fechamentos ?? []), [atual])
   const vendas = useMemo(() => vendasDoPeriodo(atual?.fechamentos ?? []), [atual])
   const resumo = useMemo(() => {
     const { inicio, fim } = limitesDoMes(mes)
@@ -217,6 +219,7 @@ export default function RelatorioMensal() {
         diasLojaFechada: (atual?.fechados ?? []).map((f) => f.data),
         totalVales: atual?.totalVales ?? null,
         retiradas,
+        porPessoa,
       })
     } catch (e) {
       setErroPdf(mensagemErro(e, 'Não consegui gerar o PDF.'))
@@ -360,6 +363,8 @@ export default function RelatorioMensal() {
               <GraficoSobraFalta dias={diasGrafico.map((d) => ({ data: d.data, diferenca: d.diferenca ?? null }))} />
             </section>
           )}
+
+          <ResumoPorPessoa pessoas={porPessoa} {...limitesDoMes(mes)} />
 
           {linhas.length > 0 && (
             <section className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-3">
