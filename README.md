@@ -116,11 +116,18 @@ registra a verificação na tabela `sistema_verificacoes`. Ela não devolve nenh
   longo; aí só a própria Vercel consegue chamar a função.
 - De 3 em 3 dias, e não de 5 em 5: se uma chamada falhar, a seguinte ainda acontece antes dos 7 dias.
 
-## Entrega da noite (fechamento → relatório → enviar)
-A mesma pessoa faz os dois, em seguida, antes de ir embora (a loja vai das 17h às 00h, às vezes até 1h). Por isso o app trata
-como uma tarefa só: salvar o fechamento abre o relatório da mesma noite, já com o nome de quem fechou; o cartão **Entrega da
-noite** mostra em que passo está e o que falta (fechamento, prints, envio); e o botão laranja é sempre o próximo passo. O
-**PDF WhatsApp** salva o relatório antes de gerar, para o que foi enviado estar sempre no sistema.
+## Entrega da noite (Fechamento, Relatório e Enviar)
+A mesma pessoa faz os dois ao mesmo tempo, indo e voltando, e entrega antes de ir embora (a loja vai das 17h às 00h, às vezes até
+1h). Por isso é uma tela só (`src/pages/Noite.tsx`), com três abas que têm endereço próprio: `/novo`, `/relatorios/novo` e
+`/enviar`. Os dois formulários ficam montados juntos: trocar de aba não salva nem perde nada.
+- **Enviar** mostra o resumo da noite, o que falta (com um botão que leva até o lugar) e um botão só, **Salvar e enviar**: salva o
+  fechamento, depois o relatório (que copia dele a abertura, o fechamento do dinheiro e o nome) e manda o PDF.
+- **Só salvar** (em Outras opções) grava o que foi preenchido, sem enviar. O relatório ainda vazio fica de fora: gravado em branco,
+  pareceria que já foi feito.
+- O que falta e o que pede confirmação está em `src/lib/noite.ts` (com testes). A marca de "noite enviada" fica no aparelho e na
+  tabela `rascunhos` (`src/lib/envioNoite.ts`), com as versões enviadas: se algo mudar depois, a tela pede para enviar de novo.
+- Correção de outros dias e dias antigos da manhã continuam nas telas separadas (`NovoFechamento.tsx` e `RelatorioForm.tsx`), com
+  os mesmos campos (`CamposFechamento` e `CamposRelatorio`).
 
 ## Acerto do mês (vales + consumo)
 Aba **Vales → Acerto do mês**: para cada funcionário, **vales + consumo na loja = total a descontar
@@ -134,14 +141,14 @@ funcionário é escolhido numa lista (não digitado).
 - PDF com resumo + uma folha por funcionário com declaração e assinatura; planilha (CSV).
 
 ## Tela Hoje
-É a tela inicial: mostra se o fechamento e o relatório de hoje já foram feitos, o que ficou
+É a tela inicial: mostra se o fechamento e o relatório de hoje já foram feitos e enviados, o que ficou
 pendente (ontem sem fechamento/relatório, acerto do mês anterior aberto, cópia de segurança), o
 mês até agora comparado com os mesmos dias do mês anterior e os vales do mês.
 
 ## App no celular
 O sistema é instalável (PWA): no Android aparece "Instalar app" (tela Hoje e menu); no iPhone,
 Compartilhar → Adicionar à Tela de Início. Abre em tela cheia, com atalhos (fechar caixa,
-relatório, vale). O service worker guarda só os arquivos do app — nunca dados do Supabase.
+relatório, enviar, vale). O service worker guarda só os arquivos do app — nunca dados do Supabase.
 
 ## Cópias de segurança
 - **Automáticas:** a cada verificação da Vercel (3 em 3 dias) o banco guarda uma cópia completa
@@ -253,7 +260,7 @@ Para apagar um vale de verdade (só em caso extremo, pelo SQL Editor):
 - Produtos do estoque quente: `src/lib/produtos.ts`.
 
 ## Impressora térmica (recibo de 80 mm)
-O botão **Impressão** (relatório do dia) e **PDF (impressão)** (fechamento) baixam um recibo de 80 mm,
+Os botões **Impressão** e **Recibo do caixa** (aba Enviar) e **PDF (impressão)** (fechamento salvo) baixam um recibo de 80 mm,
 com a altura exata do conteúdo. Na tela de impressão do Chrome, abra **Ver mais** e escolha:
 - **Tamanho do papel:** o papel de rolo de 80 mm da impressora (ex.: *Roll Paper 80 x 297 mm*), nunca *Carta* ou *A4*
   — com Carta/A4 a impressora solta uma folha inteira de papel em branco;

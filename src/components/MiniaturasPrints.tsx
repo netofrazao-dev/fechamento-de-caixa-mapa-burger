@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { X } from 'lucide-react'
-import type { PrintSalvo } from '../lib/usePrintsDoFechamento'
+import type { PrintSalvo } from '../lib/prints'
 
 /** Miniaturas dos prints: um toque abre grande, outro fecha. */
 export default function MiniaturasPrints({

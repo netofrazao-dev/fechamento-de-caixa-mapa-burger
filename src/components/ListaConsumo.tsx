@@ -1,9 +1,10 @@
-import { Plus, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import type { ConsumoItem, Funcionario } from '../types/fechamento'
 import { normalizarNome } from '../lib/vales'
 import { formatarMoeda } from '../lib/calculations'
 import { somarValores } from '../lib/vales'
 import CampoMoeda from './CampoMoeda'
+import { BotaoAdicionar } from './ui'
 
 interface Props {
   value: ConsumoItem[]
@@ -54,7 +55,7 @@ export default function ListaConsumo({ value, onChange, placeholderPessoa = 'Pes
               type="text"
               maxLength={120}
               disabled={travado}
-              placeholder="O que consumiu"
+              placeholder="O quê?"
               aria-label={`Item da linha ${i + 1}`}
               className={campo}
               value={it.item}
@@ -78,19 +79,12 @@ export default function ListaConsumo({ value, onChange, placeholderPessoa = 'Pes
         </div>
       ))}
 
-      <div className="flex items-center justify-between pt-1">
-        <button
-          type="button"
-          disabled={travado}
-          onClick={adicionar}
-          className="flex items-center gap-1 text-sm font-medium text-gray-900 dark:text-gray-100 hover:underline"
-        >
-          <Plus size={15} /> Adicionar
-        </button>
-        {value.length > 0 && (
-          <span className="text-sm text-gray-500 dark:text-gray-400 tabular-nums">Total: {formatarMoeda(total)}</span>
-        )}
-      </div>
+      {value.length > 0 && (
+        <p className="text-right text-sm font-semibold text-gray-600 dark:text-gray-300 tabular-nums">Total: {formatarMoeda(total)}</p>
+      )}
+      <BotaoAdicionar disabled={travado} onClick={adicionar}>
+        Adicionar
+      </BotaoAdicionar>
     </div>
   )
 }
@@ -128,7 +122,7 @@ function SeletorPessoa({
       }}
     >
       <option value="" disabled>
-        Quem consumiu?
+        Quem?
       </option>
       {nomeSolto && (
         <option value="__solto" disabled>

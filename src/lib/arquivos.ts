@@ -23,21 +23,39 @@ export function podeCompartilharArquivos(): boolean {
 
 export type ResultadoEntrega = 'compartilhado' | 'baixado' | 'cancelado'
 
+const mimeDe = (blob: Blob) => blob.type || 'application/pdf'
+
 /**
  * Abre o "Compartilhar" do celular com o arquivo (WhatsApp, e-mail...).
- * Se o aparelho não suportar, ou o navegador recusar, baixa o arquivo.
+ * - sem-toque: o navegador só abre logo depois de um toque, e já passou tempo demais (internet
+ *   lenta para salvar): peça mais um toque e chame de novo com o mesmo arquivo.
+ * - sem-suporte: este aparelho não compartilha arquivos (computador): baixe.
+ */
+export async function compartilharArquivo(
+  blob: Blob,
+  nome: string,
+  titulo: string,
+): Promise<'compartilhado' | 'cancelado' | 'sem-toque' | 'sem-suporte'> {
+  if (!podeCompartilharArquivos()) return 'sem-suporte'
+  try {
+    await navigator.share({ files: [new File([blob], nome, { type: mimeDe(blob) })], title: titulo })
+    return 'compartilhado'
+  } catch (e) {
+    const motivo = e instanceof DOMException ? e.name : ''
+    if (motivo === 'AbortError') return 'cancelado'
+    return motivo === 'NotAllowedError' || motivo === 'InvalidStateError' ? 'sem-toque' : 'sem-suporte'
+  }
+}
+
+/** Título que aparece no "Compartilhar": o nome do arquivo sem o ".pdf". */
+export const tituloDoArquivo = (nome: string) => nome.replace(/\.pdf$/, '').replace(/_/g, ' ')
+
+/**
+ * Compartilha pelo celular; se o aparelho não suportar, ou o navegador recusar, baixa o arquivo.
  */
 export async function compartilharOuBaixar(blob: Blob, nome: string, titulo: string): Promise<ResultadoEntrega> {
-  const arquivo = new File([blob], nome, { type: blob.type || 'application/pdf' })
-  if (podeCompartilharArquivos()) {
-    try {
-      await navigator.share({ files: [arquivo], title: titulo })
-      return 'compartilhado'
-    } catch (e) {
-      if (e instanceof DOMException && e.name === 'AbortError') return 'cancelado'
-      // NotAllowedError etc.: cai no download
-    }
-  }
-  baixarArquivo(blob, nome, blob.type || 'application/pdf')
+  const r = await compartilharArquivo(blob, nome, titulo)
+  if (r === 'compartilhado' || r === 'cancelado') return r
+  baixarArquivo(blob, nome, mimeDe(blob))
   return 'baixado'
 }

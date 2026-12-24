@@ -297,6 +297,14 @@ select public.t_deve_falhar($$select fechar_acerto_mes('2026-12-01')$$, 'Acesso 
 insert into rascunhos (chave, dados) values ('mapa-burger-rascunho-relatorio-do-dia-2026-10-26-noite', '{"v": 2}');
 select public.t_deve_falhar($$insert into rascunhos (chave, dados) values ('mapa-burger-rascunho-relatorio-do-dia-2026-10-26', '{"v": 2}')$$,
   'row-level security', 'noite não mexe no rascunho da manhã');
+-- Marca de "noite enviada" (tela da noite, aba Enviar): grava, grava por cima ao enviar de novo e apaga as das noites anteriores.
+insert into rascunhos (chave, dados) values ('mapa-burger-rascunho-envio-do-dia-2026-10-25-noite', '{"dia": "2026-10-25"}');
+insert into rascunhos (chave, dados) values ('mapa-burger-rascunho-envio-do-dia-2026-10-26-noite', '{"em": "primeiro"}');
+insert into rascunhos (chave, dados) values ('mapa-burger-rascunho-envio-do-dia-2026-10-26-noite', '{"em": "de novo"}')
+  on conflict (chave) do update set chave = excluded.chave, dados = excluded.dados;
+delete from rascunhos where chave like 'mapa-burger-rascunho-envio-do-dia-%' and chave < 'mapa-burger-rascunho-envio-do-dia-2026-10-26-noite';
+select public.t_confere((select count(*) = 1 and min(dados->>'em') = 'de novo' from rascunhos where chave like 'mapa-burger-rascunho-envio-do-dia-%'),
+  'noite marca que enviou, marca de novo por cima e só fica a última');
 reset role;
 
 select public.t_como('dono@teste.com');
@@ -307,6 +315,11 @@ select public.t_confere((select turno = 'noite' and funcionario = 'Neto' from va
 select public.t_deve_falhar($$insert into relatorios (data, turno) values ('2026-10-26', 'noite')$$, 'duplicate', 'um relatório por dia e turno');
 reset role;
 delete from rascunhos where chave like 'mapa-burger-rascunho-relatorio-do-dia-2026-10-26%';
+select public.t_como('dono@teste.com');
+set role authenticated;
+select public.t_confere((select count(*) = 1 from rascunhos where chave = 'mapa-burger-rascunho-envio-do-dia-2026-10-26-noite'), 'dono vê que a noite foi enviada');
+reset role;
+delete from rascunhos where chave like 'mapa-burger-rascunho-envio-do-dia-%';
 delete from fechamentos where data = '2026-10-26';
 delete from relatorios where data = '2026-10-26';
 update vales set excluido_em = now(), motivo_exclusao = 'teste' where data = '2026-12-15';

@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CheckCircle2, Plus, Trash2 } from 'lucide-react'
+import { CheckCircle2, Trash2 } from 'lucide-react'
 import type { Turno, Vale } from '../types/fechamento'
 import { formatarMoeda } from '../lib/calculations'
 import { criarVale, excluirVale, mensagemDeErro } from '../lib/valeService'
@@ -10,6 +10,7 @@ import { diaDoTurno } from '../lib/turno'
 import { useAuth } from '../lib/auth'
 import CampoMoeda from './CampoMoeda'
 import SeletorFuncionarios from './SeletorFuncionarios'
+import { BotaoAdicionar } from './ui'
 
 interface Props {
   /** Dia do relatório: é a data do vale. */
@@ -21,6 +22,8 @@ interface Props {
   erroCarregar?: string | null
   /** Chamado depois de lançar ou excluir (a tela atualiza na hora e confere de novo com o banco). */
   onMudou: (mudanca: { lancado?: Vale; excluidoId?: string }) => void
+  /** Avisa que tem um vale começado e ainda não lançado (para lembrar antes de enviar). */
+  onPelaMetade?: (sim: boolean) => void
 }
 
 /**
@@ -28,7 +31,7 @@ interface Props {
  * (conta como sangria do dia) e é lançado na hora na tabela de vales, então já
  * aparece na tela Vales e no acerto do mês da pessoa — sem lançar duas vezes.
  */
-export default function ValesNaSangria({ data, turno, vales, erroCarregar, onMudou }: Props) {
+export default function ValesNaSangria({ data, turno, vales, erroCarregar, onMudou, onPelaMetade }: Props) {
   // A tela de vales é só do dono.
   const { papel } = useAuth()
   const [abrindo, setAbrindo] = useState(false)
@@ -42,6 +45,13 @@ export default function ValesNaSangria({ data, turno, vales, erroCarregar, onMud
   const [excluindo, setExcluindo] = useState<{ id: string; motivo: string } | null>(null)
   // Trava contra toque duplo (o estado do React só atualiza no próximo render).
   const travado = useRef(false)
+
+  const pelaMetade = abrindo && (funcionario.length > 0 || valor > 0)
+  useEffect(() => {
+    if (!pelaMetade) return
+    onPelaMetade?.(true)
+    return () => onPelaMetade?.(false)
+  }, [pelaMetade, onPelaMetade])
 
   const lista = vales ?? []
   const total = somarValores(lista.map((v) => v.valor))
@@ -229,21 +239,19 @@ export default function ValesNaSangria({ data, turno, vales, erroCarregar, onMud
           </p>
         </div>
       ) : (
-        <div className="flex items-center justify-between pt-1">
-          <button
-            type="button"
+        <>
+          {lista.length > 0 && (
+            <p className="text-right text-sm font-semibold text-gray-600 dark:text-gray-300 tabular-nums">Total: {formatarMoeda(total)}</p>
+          )}
+          <BotaoAdicionar
             onClick={() => {
               setAbrindo(true)
               setOk(null)
             }}
-            className="flex items-center gap-1 text-sm font-medium text-gray-900 dark:text-gray-100 hover:underline"
           >
-            <Plus size={15} /> Lançar vale
-          </button>
-          {lista.length > 0 && (
-            <span className="text-sm text-gray-500 dark:text-gray-400 tabular-nums">Total: {formatarMoeda(total)}</span>
-          )}
-        </div>
+            Lançar vale
+          </BotaoAdicionar>
+        </>
       )}
 
       {dataValida(data) && papel !== 'noite' && (

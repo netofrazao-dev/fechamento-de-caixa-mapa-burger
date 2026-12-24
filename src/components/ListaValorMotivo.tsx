@@ -1,8 +1,9 @@
-import { Plus, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import type { Sangria } from '../types/fechamento'
 import { formatarMoeda } from '../lib/calculations'
 import { somarValores } from '../lib/vales'
 import CampoMoeda from './CampoMoeda'
+import { BotaoAdicionar } from './ui'
 
 interface Props {
   value: Sangria[]
@@ -29,13 +30,13 @@ export default function ListaValorMotivo({
   const total = somarValores(value.map((s) => s.valor))
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3 sm:space-y-2">
       {value.map((s, i) => {
         const semMotivo = s.valor > 0 && !s.motivo.trim()
         return (
           <div key={i} className="space-y-1">
-            <div className="flex gap-2 items-center">
-              <div className="w-32 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+              <div className="order-1 flex-1 sm:w-32 sm:flex-none">
                 <CampoMoeda compacto ariaLabel={`Valor ${nomeLinha(i)}`} value={s.valor} onChange={(v) => atualizar(i, 'valor', v)} />
               </div>
               <input
@@ -44,7 +45,7 @@ export default function ListaValorMotivo({
                 placeholder={placeholderMotivo}
                 aria-label={`Motivo ${nomeLinha(i)}`}
                 aria-invalid={semMotivo}
-                className={`flex-1 min-w-0 rounded-lg border bg-transparent px-2.5 py-1.5 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500 ${
+                className={`order-3 min-w-0 basis-full sm:order-2 sm:flex-1 rounded-lg border bg-transparent px-2.5 py-1.5 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500 ${
                   semMotivo ? 'border-red-400 dark:border-red-700' : 'border-gray-300 dark:border-gray-600'
                 }`}
                 value={s.motivo}
@@ -53,7 +54,7 @@ export default function ListaValorMotivo({
               <button
                 type="button"
                 onClick={() => remover(i)}
-                className="shrink-0 p-2 text-gray-400 dark:text-gray-500 hover:text-red-500"
+                className="order-2 sm:order-3 shrink-0 p-2 text-gray-400 dark:text-gray-500 hover:text-red-500"
                 aria-label={`Remover ${nomeLinha(i).replace(/^d[aeo] /, '')}`}
               >
                 <Trash2 size={16} />
@@ -63,18 +64,10 @@ export default function ListaValorMotivo({
           </div>
         )
       })}
-      <div className="flex items-center justify-between pt-1">
-        <button
-          type="button"
-          onClick={adicionar}
-          className="flex items-center gap-1 text-sm font-medium text-gray-900 dark:text-gray-100 hover:underline"
-        >
-          <Plus size={15} /> {textoAdicionar}
-        </button>
-        {value.length > 0 && (
-          <span className="text-sm text-gray-500 dark:text-gray-400 tabular-nums">Total: {formatarMoeda(total)}</span>
-        )}
-      </div>
+      {value.length > 0 && (
+        <p className="text-right text-sm font-semibold text-gray-600 dark:text-gray-300 tabular-nums">Total: {formatarMoeda(total)}</p>
+      )}
+      <BotaoAdicionar onClick={adicionar}>{textoAdicionar}</BotaoAdicionar>
     </div>
   )
 }

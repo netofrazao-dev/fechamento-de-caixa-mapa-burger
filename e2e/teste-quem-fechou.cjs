@@ -4,6 +4,7 @@
 const { execSync } = require('child_process')
 const { chromium } = require('playwright')
 const { criarDb2, handle2, uid } = require('./simulacao.cjs')
+const { telaDaNoite } = require('./noite.cjs')
 const SHOTS = process.argv[2]
 const BASE = process.env.BASE_URL || 'http://localhost:4173'
 let falhas = 0
@@ -38,6 +39,7 @@ const relat = (data, turno, extra = {}) => ({ id: uid(), data, turno, created_at
     page.on('pageerror', (e) => erros.push(e.message))
     const a = {
       page,
+      tela: telaDaNoite(page),
       texto: async () => (await page.locator('body').innerText()).replace(/\u00a0/g, ' '),
       esperar: (t) => page.waitForFunction((x) => document.body.innerText.replace(/\u00a0/g, ' ').includes(x), t, { timeout: 15000 }),
       campo: (nome) => page.getByRole('textbox', { name: nome, exact: true }),
@@ -81,16 +83,18 @@ const relat = (data, turno, extra = {}) => ({ id: uid(), data, turno, created_at
       'fechamento pergunta quem está fechando: Brenner, Diogo, Luciano, Neto ou outra pessoa (nenhum já marcado)')
     await valores(n)
     await n.shot('80-quem-esta-fechando', false)
-    await n.page.getByRole('button', { name: 'Salvar e ir para o relatório' }).click()
-    await n.esperar('Toque no nome de quem está fechando o caixa e salve de novo.')
+    await n.tela.ir('Enviar')
+    await n.tela.botao('Salvar e enviar').click()
+    await n.esperar('Falta isto para poder salvar')
+    await n.esperar('Toque no nome de quem está fechando o caixa.')
     await n.page.waitForTimeout(600) // rolagem suave até o aviso
     const noTopo = await n.quem(F).evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight })
-    v(db.fechamentos.length === 0 && noTopo, 'sem o nome não salva: avisa e leva até os nomes')
+    v(db.fechamentos.length === 0 && db.relatorios.length === 0 && noTopo && (await n.tela.lista()).includes('Falta dizer quem está fechando o caixa.'), 'sem o nome não salva: avisa, com os nomes ali mesmo para tocar')
     await n.shot('81-falta-o-nome', false)
     await n.nome(F, 'Brenner').click()
-    v((await n.marcado(F)) === 'Brenner' && !(await n.texto()).includes('salve de novo'), 'um toque marca o Brenner e o aviso some')
-    const recibo = await n.pdf(() => n.page.getByRole('button', { name: 'Salvar e ir para o relatório' }).click(), 'quem-recibo.pdf')
-    await n.esperar('Fechamento salvo.')
+    v((await n.marcado(F)) === 'Brenner' && !(await n.texto()).includes('Falta dizer quem') && !(await n.texto()).includes('Toque no nome'), 'um toque marca o Brenner e o aviso some')
+    const recibo = await n.pdf(() => n.tela.opcao('Recibo do caixa').click(), 'quem-recibo.pdf')
+    await n.tela.soSalvar('Fechamento salvo.')
     await n.page.goto(`${BASE}/fechamento/${db.fechamentos[0].id}`)
     await n.esperar('Quem fechou: Brenner')
     v(db.fechamentos[0]?.responsavel === 'Brenner' && /Quem fechou: Brenner/.test(recibo) && (await n.texto()).includes('Quem fechou: Brenner'), 'gravado, no recibo e no detalhe: "Quem fechou: Brenner"')
@@ -105,23 +109,22 @@ const relat = (data, turno, extra = {}) => ({ id: uid(), data, turno, created_at
     await n.nome(R, 'Outra pessoa').click()
     const escrever = n.quem(R).getByRole('textbox')
     v((await escrever.inputValue()) === '', '"Outra pessoa" abre um campo vazio para escrever o nome')
-    await n.page.getByRole('button', { name: 'Salvar', exact: true }).click()
-    await n.esperar('Toque no nome de quem está fazendo o relatório e salve de novo.')
-    v(db.relatorios.length === 0, 'relatório também não salva sem nome')
     await escrever.fill('  Valéria   Lima ')
     await n.shot('83-relatorio-outra-pessoa', false)
-    await n.page.getByRole('button', { name: 'Salvar', exact: true }).click()
-    await n.esperar('Relatório salvo.')
-    v(db.relatorios[0]?.responsavel === 'Valéria Lima', 'relatório gravado com o nome escrito (sem espaços sobrando)')
-    const zap = await n.pdf(() => n.page.getByRole('button', { name: 'PDF WhatsApp', exact: true }).click(), 'quem-whatsapp.pdf')
+    await n.abrir('Estoque quente')
+    await n.preencher(n.page.getByLabel('Quantidade de Coca KS'), '6')
+    await n.tela.soSalvar('Relatório salvo.')
+    v(db.relatorios.length === 1 && db.relatorios[0].responsavel === 'Valéria Lima' && db.fechamentos[0].responsavel === 'Brenner', 'relatório gravado com o nome escrito (sem espaços sobrando); o fechamento continua com o Brenner')
+    const zap = await n.pdf(async () => { await n.tela.botao('Enviar').click(); await n.tela.botao('Está certo, enviar').click() }, 'quem-whatsapp.pdf')
     v(/caixa fechado por Brenner · relatório feito por Valéria Lima/.test(zap), 'PDF do WhatsApp diz quem fechou o caixa e quem fez o relatório')
-    await n.page.reload()
+    await n.page.goto(`${BASE}/relatorios/novo`)
     await n.quem(R).getByRole('textbox').waitFor()
     v((await n.quem(R).getByRole('textbox').inputValue()) === 'Valéria Lima', 'ao reabrir, o nome escrito continua lá')
 
     await n.page.goto(`${BASE}/hoje`)
-    await n.esperar('por Brenner')
-    v((await n.texto()).includes('por Valéria Lima'), 'início mostra quem fechou e quem fez o relatório')
+    const cartao = (nome, quem) => n.page.getByRole('link', { name: new RegExp(nome) }).getByText(`por ${quem}`, { exact: true }).waitFor()
+    await Promise.all([cartao('Fechamento feito', 'Brenner'), cartao('Relatório feito', 'Valéria Lima')])
+    v(true, 'início mostra quem fechou e quem fez o relatório')
     await n.shot('84-inicio-com-nomes', false)
     await n.page.goto(`${BASE}/historico?de=2026-11-01&ate=${HOJE}`)
     await n.esperar('Brenner')
@@ -160,10 +163,16 @@ const relat = (data, turno, extra = {}) => ({ id: uid(), data, turno, created_at
     await d.page.waitForURL(/\/vales(\?|$)/)
     v(db.vales[0]?.turno === 'noite' && db.vales[0]?.data === HOJE, 'vale lançado pelo dono fica na noite de hoje')
     await d.page.goto(`${BASE}/relatorios/novo`)
-    await d.page.getByRole('heading', { name: 'Novo relatório da noite' }).waitFor()
+    await d.tela.parte('Relatório').waitFor()
     await d.abrir('Sangrias')
     await d.page.getByLabel('Vales do dia').getByText('Luciano').waitFor()
     v(true, 'e já aparece nas sangrias do relatório da noite')
+    // Relatório de um dia antigo da manhã (outra tela, fora das abas): novo, também precisa do nome.
+    await d.page.goto(`${BASE}/relatorios/novo?data=2026-10-20&turno=manha`)
+    await d.quem(R).waitFor()
+    await d.page.getByRole('button', { name: 'Salvar', exact: true }).click()
+    await d.esperar('Toque no nome de quem está fazendo o relatório e salve de novo.')
+    v(db.relatorios.length === 0, 'relatório novo de um dia antigo também não salva sem nome')
     return l
   }
 
@@ -257,8 +266,7 @@ const relat = (data, turno, extra = {}) => ({ id: uid(), data, turno, created_at
     await n.quem(F).getByRole('textbox').waitFor({ timeout: 20000 })
     await n.quem(F).getByRole('textbox').fill('Luciano')
     await valores(n)
-    await n.page.getByRole('button', { name: 'Salvar e ir para o relatório' }).click()
-    await n.esperar('Fechamento salvo.')
+    await n.tela.soSalvar('Fechamento salvo.')
     v(db.fechamentos[0]?.responsavel === 'Luciano', 'se a lista de nomes não carregar, dá para escrever o nome e fechar o caixa')
     return l
   }

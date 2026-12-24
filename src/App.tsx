@@ -16,7 +16,9 @@ import {
   Wallet,
   WifiOff,
 } from 'lucide-react'
+import { ROTAS_NOITE } from './lib/noite'
 import { aplicarTema, lerTemaSalvo } from './lib/theme'
+import { turnoDoFormulario } from './lib/turno'
 import { useAuth } from './lib/auth'
 import { useOnline } from './lib/useOnline'
 import { useInstalarApp } from './lib/instalar'
@@ -28,6 +30,7 @@ import RedefinirSenha from './pages/RedefinirSenha'
 // Cada tela é baixada só quando é aberta (app abre mais rápido no celular).
 const Hoje = lazy(() => import('./pages/Hoje'))
 const HojeNoite = lazy(() => import('./pages/HojeNoite'))
+const Noite = lazy(() => import('./pages/Noite'))
 const NovoFechamento = lazy(() => import('./pages/NovoFechamento'))
 const Historico = lazy(() => import('./pages/Historico'))
 const FechamentoDetalhe = lazy(() => import('./pages/FechamentoDetalhe'))
@@ -41,15 +44,19 @@ const Cadastros = lazy(() => import('./pages/Cadastros'))
 const Acerto = lazy(() => import('./pages/Acerto'))
 const Ajuda = lazy(() => import('./pages/Ajuda'))
 
-// Formulário novo aberto por link de um dia (?data=...): cada dia é uma tela nova
-// (sem levar valores nem rascunho de um dia para o outro).
-function NovoFechamentoDoDia() {
+/**
+ * /novo, /relatorios/novo e /enviar são as três abas da mesma tela (a noite), que continua montada
+ * ao trocar de uma para outra: nada do que foi preenchido some.
+ * O dono ainda abre dias antigos da manhã (?turno=manha), nas telas separadas: cada dia é uma tela
+ * nova, sem levar valores nem rascunho de um dia para o outro.
+ */
+function FormularioDoDia() {
   const [sp] = useSearchParams()
-  return <NovoFechamento key={`novo-${sp.get('data') ?? ''}-${sp.get('turno') ?? ''}`} />
-}
-function NovoRelatorioDoDia() {
-  const [sp] = useSearchParams()
-  return <RelatorioForm key={`novo-${sp.get('data') ?? ''}-${sp.get('turno') ?? ''}`} />
+  const { pathname } = useLocation()
+  const { papel } = useAuth()
+  if (turnoDoFormulario(papel, sp.get('turno')) === 'noite') return <Noite />
+  const chave = `novo-${sp.get('data') ?? ''}-manha`
+  return pathname === '/novo' ? <NovoFechamento key={chave} /> : <RelatorioForm key={chave} />
 }
 // Edição: cada registro é uma tela nova (não sobra nada do anterior ao trocar de um para outro).
 function RelatorioDoRegistro() {
@@ -60,6 +67,8 @@ function EditarFechamentoDoRegistro() {
   const { id } = useParams<{ id: string }>()
   return <NovoFechamento key={`editar-${id}`} />
 }
+
+const ABAS_DA_NOITE = Object.values(ROTAS_NOITE)
 
 const abasDono = [
   { to: '/hoje', label: 'Hoje', icon: Home },
@@ -230,7 +239,7 @@ function Sistema() {
         <div role="status" className="max-w-2xl mx-auto px-4">
           <div className="flex items-center gap-2 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-100 dark:bg-amber-950/60 px-3.5 py-2.5 text-sm font-medium text-amber-950 dark:text-amber-200">
             <WifiOff size={16} className="shrink-0" />
-            Sem internet. Você pode continuar preenchendo (fica no rascunho), mas só dá para salvar quando a conexão voltar.
+            Sem internet. Pode continuar preenchendo: fica guardado neste aparelho. Só dá para salvar e enviar quando a conexão voltar.
           </div>
         </div>
       )}
@@ -240,12 +249,15 @@ function Sistema() {
           <Routes>
             <Route path="/" element={<Navigate to="/hoje" replace />} />
             <Route path="/hoje" element={noite ? <HojeNoite /> : <Hoje />} />
-            <Route path="/novo" element={<NovoFechamentoDoDia />} />
+            <Route element={<FormularioDoDia />}>
+              {ABAS_DA_NOITE.map((p) => (
+                <Route key={p} path={p} element={null} />
+              ))}
+            </Route>
             <Route path="/historico" element={<Historico />} />
             {!noite && <Route path="/mensal" element={<RelatorioMensal />} />}
             {!noite && <Route path="/semanal" element={<RelatorioSemanal />} />}
             <Route path="/relatorios" element={<Relatorios />} />
-            <Route path="/relatorios/novo" element={<NovoRelatorioDoDia />} />
             <Route path="/relatorios/:id" element={<RelatorioDoRegistro />} />
             <Route path="/fechamento/:id" element={<FechamentoDetalhe />} />
             <Route path="/fechamento/:id/editar" element={<EditarFechamentoDoRegistro />} />
@@ -277,12 +289,14 @@ function Sistema() {
       >
         <div className="flex max-w-2xl mx-auto px-1">
           {abas.map(({ to, label, icon: Icon }) => {
-            const ativa =
-              pathname === to ||
-              pathname.startsWith(`${to}/`) ||
-              (to === '/novo' && pathname.startsWith('/fechamento/')) ||
-              (to === '/vales' && pathname.startsWith('/acerto')) ||
-              (to === '/mensal' && pathname.startsWith('/semanal'))
+            // As três abas da noite são o "Fechar" (mesmo a do relatório).
+            const ativa = ABAS_DA_NOITE.includes(pathname)
+              ? to === '/novo'
+              : pathname === to ||
+                pathname.startsWith(`${to}/`) ||
+                (to === '/novo' && pathname.startsWith('/fechamento/')) ||
+                (to === '/vales' && pathname.startsWith('/acerto')) ||
+                (to === '/mensal' && pathname.startsWith('/semanal'))
             return (
               <Link
                 key={to}

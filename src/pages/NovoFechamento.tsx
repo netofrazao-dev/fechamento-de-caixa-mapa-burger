@@ -1,43 +1,30 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Image as ImageIcon, Info } from 'lucide-react'
-import LCForm from '../components/LCForm'
-import BrendiForm from '../components/BrendiForm'
-import ResultadoCard from '../components/ResultadoCard'
-import VendasDiaCard from '../components/VendasDiaCard'
-import AnexoImagem from '../components/AnexoImagem'
+import { useCallback, useRef, useState } from 'react'
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Info } from 'lucide-react'
+import CamposFechamento from '../components/CamposFechamento'
 import { CaixaErro, PainelAvisos } from '../components/Avisos'
 import { AvisosSincronia, LinhaSincronia } from '../components/StatusSincronia'
 import EscolhaResponsavel from '../components/EscolhaResponsavel'
 import NotaMadrugada from '../components/NotaMadrugada'
-import PassosNoite from '../components/PassosNoite'
-import { CabecalhoBloco, SeloManha } from '../components/ui'
-import { calcularResultado, comMarmitasDoRelatorio, formatarMoeda, STATUS_LABEL, totalMarmitas } from '../lib/calculations'
+import { SeloManha } from '../components/ui'
+import { calcularResultado, comMarmitasDoRelatorio, formatarMoeda, STATUS_LABEL } from '../lib/calculations'
 import { buscarRelatorioDoDia } from '../lib/relatorioService'
-import {
-  adaptadorFechamento,
-  buscarFechamentoPorId,
-  buscarIdFechamento,
-  buscarRegistroFechamento,
-  listarFechamentos,
-  normalizarFechamento,
-} from '../lib/fechamentoService'
+import { buscarFechamentoPorId, buscarIdFechamento, normalizarFechamento } from '../lib/fechamentoService'
 import { carregarPdf } from '../lib/pdfSobDemanda'
-import { useSincronia } from '../lib/useSincronia'
-import { levarParaOutroDia, type RegistroBanco } from '../lib/sincronia'
+import { levarParaOutroDia } from '../lib/sincronia'
 import { localNavegador } from '../lib/sincroniaSupabase'
 import { chaveFechamentoDoDia, DOC_FECHAMENTO } from '../lib/documentos'
-import { legadoFechamento } from '../lib/rascunhosLegados'
-import { AJUSTE_VAZIO, BRENDI_VAZIO, LC_VAZIO, NOMES_PRINTS, type ConteudoFechamento } from '../lib/mesclagem'
+import { textoJuntou } from '../lib/mesclagem'
 import { avisosFechamento, errosFechamento } from '../lib/conferencia'
-import { dataValida, somarValores } from '../lib/vales'
+import { dataValida } from '../lib/vales'
 import { mensagemErro } from '../lib/erros'
 import { useAuth } from '../lib/auth'
-import { diaDoTurno, DO_TURNO, parametroTurno, turnoDoFormulario } from '../lib/turno'
+import { linkDaNoite } from '../lib/noite'
+import { diaDoTurno, DO_TURNO, hojeDaLoja, parametroTurno, turnoDoFormulario } from '../lib/turno'
 import { useAtualizarAoVoltar } from '../lib/useAtualizarAoVoltar'
-import type { Ajuste, DadosBrendi, DadosLC, Fechamento, MarmitaItem, NovoFechamentoInput, Sangria, Turno } from '../types/fechamento'
-import { diaDaSemana, formatarDataBr, somarDias } from '../lib/datas'
-
+import { useFormFechamento } from '../lib/useFormFechamento'
+import type { NovoFechamentoInput } from '../types/fechamento'
+import { diaDaSemana, formatarDataBr } from '../lib/datas'
 
 const COR_STATUS_RODAPE = {
   fechou: 'text-green-700 dark:text-green-400',
@@ -45,6 +32,10 @@ const COR_STATUS_RODAPE = {
   faltou: 'text-red-600 dark:text-red-400',
 } as const
 
+/**
+ * Correção de um fechamento salvo (de qualquer dia) e dias antigos da manhã.
+ * O fechamento da noite de hoje é feito na tela da noite (pages/Noite.tsx).
+ */
 export default function NovoFechamento() {
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
@@ -53,130 +44,39 @@ export default function NovoFechamento() {
   const voltarPara = (useLocation().state as { voltarPara?: string } | null)?.voltarPara
   const [searchParams] = useSearchParams()
   const dataInicial = searchParams.get('data')
-  // Turno: a noite. O dono ainda abre dias antigos da manhã (pelo link do histórico). Editando: o do fechamento.
   const { papel } = useAuth()
-  const [turno, setTurno] = useState<Turno>(() => turnoDoFormulario(papel, searchParams.get('turno')))
+  const turnoDoLink = turnoDoFormulario(papel, searchParams.get('turno'))
   // Muda sozinho quando o dia vira, mas só se não há nada digitado sem salvar (senão a tela esvaziaria).
-  const [diaPadrao, setDiaPadrao] = useState(() => diaDoTurno(turno))
+  const [diaPadrao, setDiaPadrao] = useState(() => diaDoTurno(turnoDoLink))
   // Fechamento novo: o dia vem do link (ou é o do turno). Cada dia tem um rascunho só, o mesmo no PC e no celular.
   const diaDoLink = dataInicial && dataValida(dataInicial) ? dataInicial : diaPadrao
-  const [data, setData] = useState(diaDoLink)
-  const [lc, setLc] = useState<DadosLC>(LC_VAZIO)
-  const [brendi, setBrendi] = useState<DadosBrendi>(BRENDI_VAZIO)
-  const [sangrias, setSangrias] = useState<Sangria[]>([])
-  const [marmitas, setMarmitas] = useState<MarmitaItem[]>([])
-  const [totalLCSistema, setTotalLCSistema] = useState(0)
-  const [totalVendasLC, setTotalVendasLC] = useState(0)
-  const [ajuste, setAjuste] = useState<Ajuste>(AJUSTE_VAZIO)
-  const [observacoes, setObservacoes] = useState('')
-  const [suprimento, setSuprimento] = useState(0)
-  const [suprimentoObs, setSuprimentoObs] = useState('')
-  const [brendiObs, setBrendiObs] = useState('')
-  const [responsavel, setResponsavel] = useState('')
-  const [faltaNome, setFaltaNome] = useState(false)
-  const [imagem1, setImagem1] = useState<string | null>(null)
-  const [imagem2, setImagem2] = useState<string | null>(null)
 
-  const [registro, setRegistro] = useState<RegistroBanco<ConteudoFechamento> | null>(null)
-  const [carregando, setCarregando] = useState(editando)
-  const [erroCarregar, setErroCarregar] = useState<string | null>(null)
+  const { c, mudar, turno, registro, dataDocumento, sinc, jaSalvo, pronto, erroCarregar, resultado, recentes } = useFormFechamento({
+    id,
+    dia: diaDoLink,
+    turno: turnoDoLink,
+  })
+  const { data } = c
+  const [faltaNome, setFaltaNome] = useState(false)
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [duplicadoId, setDuplicadoId] = useState<string | null>(null)
   const [pendencia, setPendencia] = useState<{ avisos: string[]; chave: string } | null>(null)
-
   const salvandoRef = useRef(false)
   const alertasRef = useRef<HTMLDivElement>(null)
   const responsavelRef = useRef<HTMLDivElement>(null)
 
-  // Ao editar, carrega o fechamento salvo (para saber o dia e o turno dele).
-  useEffect(() => {
-    if (!id) return
-    let ativo = true
-    buscarRegistroFechamento(id)
-      .then(({ fechamento, registro: r }) => {
-        if (!ativo) return
-        setTurno(fechamento.turno)
-        setRegistro(r)
-      })
-      .catch((e) => ativo && setErroCarregar(mensagemErro(e, 'Erro ao carregar o fechamento.')))
-      .finally(() => ativo && setCarregando(false))
-    return () => {
-      ativo = false
-    }
-  }, [id])
-
-  // Sincronia com o outro aparelho (rascunho do dia na nuvem + fechamento salvo).
-  const dataDocumento = editando ? (registro?.data ?? null) : diaDoLink
-  const conteudo: ConteudoFechamento = { data, lc, brendi, sangrias, marmitas, totalLCSistema, totalVendasLC, ajuste, observacoes, suprimento, suprimentoObs, brendiObs, responsavel, imagem1, imagem2 }
-  const aplicar = useCallback((c: ConteudoFechamento) => {
-    setData(c.data)
-    setLc({ ...LC_VAZIO, ...c.lc })
-    setBrendi({ ...BRENDI_VAZIO, ...c.brendi })
-    setSangrias(c.sangrias ?? [])
-    setMarmitas(c.marmitas ?? [])
-    setTotalLCSistema(c.totalLCSistema ?? 0)
-    setTotalVendasLC(c.totalVendasLC ?? 0)
-    setAjuste(c.ajuste?.tipo ? c.ajuste : AJUSTE_VAZIO)
-    setObservacoes(c.observacoes ?? '')
-    setSuprimento(c.suprimento ?? 0)
-    setSuprimentoObs(c.suprimentoObs ?? '')
-    setBrendiObs(c.brendiObs ?? '')
-    setResponsavel(c.responsavel ?? '')
-    setImagem1(c.imagem1 ?? null)
-    setImagem2(c.imagem2 ?? null)
-  }, [])
-  const sinc = useSincronia<ConteudoFechamento>({
-    chave: dataDocumento && !erroCarregar && !carregando ? chaveFechamentoDoDia(dataDocumento, turno) : null,
-    dataDocumento: dataDocumento ?? diaDoLink,
-    tipo: DOC_FECHAMENTO,
-    banco: adaptadorFechamento(turno),
-    conteudo,
-    aplicar,
-    registro: editando ? registro : undefined,
-    // Rascunhos do formato antigo só existiam no turno da manhã.
-    legado: () => (turno === 'manha' ? legadoFechamento(id, dataDocumento ?? diaDoLink) : null),
-  })
-  const jaSalvo = Boolean(sinc.estado.banco)
   // Tela que ficou aberta de um dia para o outro: passa para o dia novo só se não há nada sem salvar.
   useAtualizarAoVoltar(() => {
     const dia = diaDoTurno(turno)
     if (!editando && dia !== diaPadrao && sinc.estado.pronto && !sinc.estado.pendente) setDiaPadrao(dia)
   }, 15_000)
 
-  // Últimos 45 dias antes da data: para perceber valor digitado fora do normal (ex.: 15050 em vez de 150,50).
-  const [historico, setHistorico] = useState<{ data: string; dias: Fechamento[] } | null>(null)
-  useEffect(() => {
-    if (!dataValida(data)) return
-    let ativo = true
-    listarFechamentos({ dataInicio: somarDias(data, -45), dataFim: somarDias(data, -1) })
-      // Compara com o mesmo turno (a noite vende diferente da manhã).
-      .then((dias) => ativo && setHistorico({ data, dias: dias.filter((f) => f.turno === turno) }))
-      .catch(() => {
-        // sem histórico (sem internet): só não compara
-      })
-    return () => {
-      ativo = false
-    }
-  }, [data, turno])
-
-  const resultado = useMemo(
-    () => calcularResultado({ lc, brendi, totalLCSistema, ajuste }),
-    [lc, brendi, totalLCSistema, ajuste],
-  )
-
   /** O que é conferido antes de salvar (os prints não entram na conferência). */
-  function montarInput(): NovoFechamentoInput {
-    return { data, turno, lc, brendi, sangrias, marmitas, totalLCSistema, totalVendasLC, ajuste, observacoes, suprimento, suprimentoObs, brendiObs, responsavel }
-  }
+  const montarInput = (): NovoFechamentoInput => ({ ...c, turno, imagem1: undefined, imagem2: undefined })
 
   function mostrarAlertas() {
     requestAnimationFrame(() => alertasRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
-  }
-
-  function erroDoPrint(mensagem: string) {
-    setErro(mensagem)
-    mostrarAlertas()
   }
 
   /** Fechamento novo: trocar a data abre o fechamento daquele dia (levando junto o que foi preenchido aqui). */
@@ -192,7 +92,7 @@ export default function NovoFechamento() {
       }
     }
     if (levar) {
-      levarParaOutroDia(localNavegador, DOC_FECHAMENTO, chaveFechamentoDoDia(dia, turno), dia, conteudo)
+      levarParaOutroDia(localNavegador, DOC_FECHAMENTO, chaveFechamentoDoDia(dia, turno), dia, c)
       await sinc.descartar()
     }
     navigate(`/novo?data=${dia}${parametroTurno(turno)}`, { replace: true })
@@ -204,7 +104,7 @@ export default function NovoFechamento() {
     setDuplicadoId(null)
 
     // Sem o nome não salva (os fechamentos antigos, já salvos sem nome, continuam podendo ser corrigidos).
-    if (!jaSalvo && !responsavel.trim()) {
+    if (!jaSalvo && !c.responsavel.trim()) {
       setFaltaNome(true)
       requestAnimationFrame(() => responsavelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
       return
@@ -220,8 +120,7 @@ export default function NovoFechamento() {
 
     const chave = JSON.stringify(input)
     if (!confirmado) {
-      const recentes = historico?.data === input.data ? historico.dias.filter((f) => f.id !== id) : []
-      const avisos = avisosFechamento(input, calcularResultado(input), diaDoTurno(turno), recentes)
+      const avisos = avisosFechamento(input, calcularResultado(input), diaDoTurno(turno), recentes.filter((x) => x.id !== id))
       if (avisos.length > 0) {
         setPendencia({ avisos, chave })
         mostrarAlertas()
@@ -265,10 +164,7 @@ export default function NovoFechamento() {
       } catch {
         // Salvo mesmo sem PDF; dá pra gerar depois na tela do fechamento.
       }
-      const salvo = `Fechamento salvo.${aviso ? ` ${aviso}` : ''}`
-      // À noite a mesma pessoa faz os dois antes de ir embora: do fechamento já vai para o relatório.
-      if (turno === 'noite') navigate(`/relatorios/novo?data=${r.registro.data}`, { state: { fechamento: salvo, pdfBaixado } })
-      else navigate(`/fechamento/${r.registro.id}`, { state: { salvo, pdfBaixado } })
+      navigate(`/fechamento/${r.registro.id}`, { state: { salvo: `Fechamento salvo.${aviso ? ` ${aviso}` : ''}`, pdfBaixado } })
     } catch (e) {
       setErro(mensagemErro(e, 'Erro ao salvar o fechamento.'))
       mostrarAlertas()
@@ -283,7 +179,7 @@ export default function NovoFechamento() {
     window.location.reload()
   }, [sinc])
 
-  if (carregando || (!erroCarregar && !sinc.estado.pronto)) {
+  if (!pronto) {
     return <div className="max-w-2xl mx-auto p-4 text-sm text-gray-400 dark:text-gray-500">Carregando...</div>
   }
   if (erroCarregar) {
@@ -296,6 +192,9 @@ export default function NovoFechamento() {
       </div>
     )
   }
+
+  // A noite de hoje, para quem está no caixa, é sempre na tela da noite (com o relatório e o envio juntos).
+  if (editando && papel === 'noite' && registro?.data === hojeDaLoja()) return <Navigate to={linkDaNoite('fechamento', registro.data)} replace />
 
   // A confirmação só vale para os mesmos dados que foram conferidos.
   const avisosVisiveis =
@@ -324,12 +223,6 @@ export default function NovoFechamento() {
         )}
       </header>
 
-      {!editando && turno === 'noite' && !jaSalvo && (
-        <PassosNoite atual="Fechamento" feitos={[]}>
-          <p>Ao salvar, o relatório abre sozinho.</p>
-        </PassosNoite>
-      )}
-
       <AvisosSincronia estado={sinc.estado} nome="fechamento" onFecharChegou={sinc.limparAviso} onDescartar={descartarAlteracoes} />
 
       <section className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-3">
@@ -343,7 +236,7 @@ export default function NovoFechamento() {
               max={diaDoTurno(turno)}
               className="rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent px-3 py-2 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500"
               value={data}
-              onChange={(e) => (editando ? setData(e.target.value) : void trocarDia(e.target.value))}
+              onChange={(e) => (editando ? mudar({ data: e.target.value }) : void trocarDia(e.target.value))}
             />
             {semana && <span className="text-sm text-gray-400 dark:text-gray-500">{semana}</span>}
           </div>
@@ -358,23 +251,15 @@ export default function NovoFechamento() {
               <Link to={`/fechamento/${sinc.estado.banco.id}`} className="font-semibold underline">
                 Ver o fechamento salvo
               </Link>
-              {turno === 'noite' && (
-                <>
-                  {' ou '}
-                  <Link to={`/relatorios/novo?data=${data}`} className="font-semibold underline">
-                    ir para o relatório
-                  </Link>
-                </>
-              )}
             </span>
           </p>
         )}
         <div ref={responsavelRef} className="scroll-mt-24">
           <EscolhaResponsavel
             titulo="Quem está fechando o caixa?"
-            value={responsavel}
-            onChange={(nome) => {
-              setResponsavel(nome)
+            value={c.responsavel}
+            onChange={(responsavel) => {
+              mudar({ responsavel })
               setFaltaNome(false)
             }}
             erro={faltaNome ? 'Toque no nome de quem está fechando o caixa e salve de novo.' : null}
@@ -382,64 +267,7 @@ export default function NovoFechamento() {
         </div>
       </section>
 
-      {marmitas.length > 0 && (
-        // Fechamentos antigos têm as marmitas contadas aqui. Agora a contagem fica no Relatório do dia.
-        <p className="flex gap-2 rounded-2xl border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/40 p-3.5 text-sm text-blue-900 dark:text-blue-200">
-          <Info size={16} className="shrink-0 mt-0.5" />
-          <span>
-            Este fechamento tem {totalMarmitas(marmitas)} marmita(s) contada(s) aqui (antes da mudança). Agora as marmitas são
-            contadas no <strong>Relatório do dia</strong>.
-          </span>
-        </p>
-      )}
-
-      <LCForm
-        value={lc}
-        onChange={setLc}
-        defaultAberto
-        suprimento={suprimento}
-        suprimentoObs={suprimentoObs}
-        onSuprimentoChange={(v, obs) => {
-          setSuprimento(v)
-          setSuprimentoObs(obs)
-        }}
-      />
-      <BrendiForm value={brendi} onChange={setBrendi} observacao={brendiObs} onObservacaoChange={setBrendiObs} />
-      {sangrias.length > 0 && (
-        // Fechamentos antigos podem ter sangrias lançadas aqui. Agora elas ficam só no Relatório do dia.
-        <div className="rounded-2xl border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/40 p-3.5 text-sm text-blue-900 dark:text-blue-200 space-y-2">
-          <p className="flex gap-2">
-            <Info size={16} className="shrink-0 mt-0.5" />
-            <span>
-              Este fechamento tem {sangrias.length} sangria(s) lançada(s) antes (
-              {formatarMoeda(somarValores(sangrias.map((s) => s.valor)))}):{' '}
-              {sangrias.map((s) => s.motivo.trim() || 'sem motivo').join(', ')}. Agora as sangrias ficam só no{' '}
-              <strong>Relatório do dia</strong>.
-            </span>
-          </p>
-          <button type="button" onClick={() => setSangrias([])} className="text-xs font-semibold underline">
-            Tirar do fechamento (lance no relatório)
-          </button>
-        </div>
-      )}
-      <ResultadoCard
-        resultado={resultado}
-        totalLCSistema={totalLCSistema}
-        onTotalLCSistemaChange={setTotalLCSistema}
-        ajuste={ajuste}
-        onAjusteChange={setAjuste}
-        observacoes={observacoes}
-        onObservacoesChange={setObservacoes}
-      />
-      <VendasDiaCard totalVendasLC={totalVendasLC} onTotalVendasLCChange={setTotalVendasLC} brendi={brendi} />
-
-      <section className="cartao p-4 space-y-4" aria-label="Prints">
-        <CabecalhoBloco icone={ImageIcon} titulo="5. Prints" subtitulo="Vão junto no relatório, no PDF do WhatsApp." />
-        <div className="grid grid-cols-2 gap-3">
-          <AnexoImagem valor={imagem1} onChange={setImagem1} label={NOMES_PRINTS.imagem1} onErro={erroDoPrint} />
-          <AnexoImagem valor={imagem2} onChange={setImagem2} label={NOMES_PRINTS.imagem2} onErro={erroDoPrint} />
-        </div>
-      </section>
+      <CamposFechamento c={c} mudar={mudar} resultado={resultado} />
 
       <div ref={alertasRef} className="space-y-3 scroll-mb-44">
         {erro && (
@@ -482,19 +310,10 @@ export default function NovoFechamento() {
             onClick={() => salvar()}
             className="w-full rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 py-3 text-white text-sm font-semibold disabled:opacity-50"
           >
-            {salvando ? 'Salvando...' : editando ? 'Salvar alterações' : turno === 'noite' ? 'Salvar e ir para o relatório' : 'Salvar e gerar PDF'}
+            {salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Salvar e gerar PDF'}
           </button>
         </div>
       </div>
     </div>
   )
 }
-
-/** "Juntei com o que veio do outro aparelho: Marmitas." */
-function textoJuntou(juntou: string[], conflitos: string[]): string {
-  const partes: string[] = []
-  if (juntou.length > 0) partes.push(`Juntei com o que veio do outro aparelho: ${juntou.join(', ')}.`)
-  if (conflitos.length > 0) partes.push(`Mudado nos dois aparelhos (ficou o deste): ${conflitos.join(', ')}.`)
-  return partes.join(' ')
-}
-

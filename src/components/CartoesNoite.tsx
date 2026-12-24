@@ -1,8 +1,11 @@
 import { Link } from 'react-router-dom'
-import { CheckCircle2, FileText, Moon, PencilLine, type LucideIcon } from 'lucide-react'
+import { CheckCircle2, ChevronRight, FileText, Moon, PencilLine, Send, type LucideIcon } from 'lucide-react'
 import { formatarMoeda, STATUS_COLOR, STATUS_LABEL, totalVendasDoDia } from '../lib/calculations'
 import { caixaDoRascunho, type RascunhoAberto } from '../lib/rascunhosAbertos'
 import { formatarHoraRascunho } from '../lib/draft'
+import { situacaoDoEnvio } from '../lib/envioNoite'
+import { linkDaNoite } from '../lib/noite'
+import { useEnvioNoite } from '../lib/useEnvioNoite'
 import type { Fechamento, RelatorioDiario } from '../types/fechamento'
 
 const caixa = 'rounded-2xl bg-white dark:bg-gray-900 shadow-sm'
@@ -16,10 +19,13 @@ interface Props {
   rascunhos: RascunhoAberto[]
   carregando: boolean
   falhou: boolean
+  /** O dono abre o que está salvo (com excluir e histórico); quem está no caixa continua na tela da noite. */
+  dono?: boolean
 }
 
-/** Situação do fechamento e do relatório da noite (feito, em andamento ou a fazer). */
-export default function CartoesNoite({ dia, fechamento, relatorio, rascunhos, carregando, falhou }: Props) {
+/** Situação da noite: fechamento, relatório e envio (feito, em andamento ou a fazer). */
+export default function CartoesNoite({ dia, fechamento, relatorio, rascunhos, carregando, falhou, dono = false }: Props) {
+  const { envio, conferido } = useEnvioNoite(dia)
   const daNoite = (r: RascunhoAberto) => r.turno === 'noite'
   const fechamentoEmAndamento = fechamento
     ? undefined
@@ -29,26 +35,54 @@ export default function CartoesNoite({ dia, fechamento, relatorio, rascunhos, ca
     : rascunhos.find((r) => r.tipo === 'relatorio' && !r.edicao && r.data === dia && daNoite(r))
   const fechamentoComAlteracoes = fechamento && rascunhos.some((r) => r.tipo === 'fechamento' && r.edicao && r.registroId === fechamento.id)
   const relatorioComAlteracoes = relatorio && rascunhos.some((r) => r.tipo === 'relatorio' && r.edicao && r.registroId === relatorio.id)
+  const semSalvar = Boolean(fechamentoComAlteracoes || relatorioComAlteracoes || fechamentoEmAndamento || relatorioEmAndamento)
   const situacao = carregando ? 'Carregando...' : falhou ? 'Não consegui conferir agora' : 'Ainda não foi feito'
+  const entregue = situacaoDoEnvio(envio, {
+    fechamento: fechamento?.updatedAt ?? null,
+    relatorio: relatorio?.updatedAt ?? null,
+    vales: null,
+    pendente: semSalvar,
+  })
+  // Ainda não sabe se a noite foi enviada em outro aparelho: não diz que falta.
+  const buscandoEnvio = !envio && !conferido
+  // Sem os dados do banco não dá para saber se mudou: mostra só que foi enviado.
+  const enviado = Boolean(envio) && (entregue === 'enviado' || carregando || falhou)
+  const comecouCaixa = Boolean(fechamento || fechamentoEmAndamento)
+  const comecouRelatorio = Boolean(relatorio || relatorioEmAndamento)
   const vendas = fechamento ? totalVendasDoDia(fechamento) : null
-  // Os dois são entregues juntos, antes de quem fecha o caixa ir embora: diz o que ainda falta.
-  const entrega =
-    fechamento && relatorio
-      ? fechamentoComAlteracoes || relatorioComAlteracoes
-        ? 'Tem alteração sem salvar: abra e toque em Salvar.'
-        : 'Noite completa: fechamento e relatório salvos.'
-      : fechamento
-        ? 'Falta o relatório para entregar a noite.'
-        : relatorio
-          ? 'Falta o fechamento para entregar a noite.'
-          : 'Para entregar antes de ir embora: o fechamento e, em seguida, o relatório.'
+  // Tudo é entregue junto, antes de quem fecha o caixa ir embora: diz o que ainda falta.
+  const entrega = enviado
+    ? 'Noite completa: tudo salvo e enviado.'
+    : envio
+      ? 'Mudou depois de enviar: confira e envie de novo.'
+      : semSalvar
+        ? !comecouRelatorio
+          ? 'Falta o relatório. Depois é só conferir e enviar.'
+          : !comecouCaixa
+            ? 'Falta o fechamento. Depois é só conferir e enviar.'
+            : 'Falta conferir, salvar e enviar.'
+        : fechamento && relatorio
+          ? 'Fechamento e relatório salvos. Falta enviar o PDF.'
+          : fechamento
+            ? 'Falta o relatório para entregar a noite.'
+            : relatorio
+              ? 'Falta o fechamento para entregar a noite.'
+              : 'Para entregar antes de ir embora: fechamento e relatório, na ordem que quiser, e o envio do PDF.'
+
+  const textoEnvio = envio
+    ? `${envio.como === 'baixado' ? 'PDF baixado' : 'PDF enviado'} ${formatarHoraRascunho(envio.em)}${envio.por ? ` · por ${envio.por}` : ''}`
+    : buscandoEnvio
+      ? 'Carregando...'
+      : comecouCaixa || comecouRelatorio
+        ? 'O resumo da noite, o que falta e o envio do PDF.'
+        : 'Por último, com tudo preenchido.'
 
   return (
     <div className="space-y-2">
-      {!carregando && !falhou && <p className="px-1 text-sm text-gray-600 dark:text-gray-300">{entrega}</p>}
+      {!carregando && !falhou && !buscandoEnvio && <p className="px-1 text-sm text-gray-600 dark:text-gray-300">{entrega}</p>}
       <div className="grid grid-cols-2 gap-2">
         {fechamento ? (
-          <Link to={`/fechamento/${fechamento.id}`} className={`${caixa} p-4 space-y-1.5`}>
+          <Link to={dono ? `/fechamento/${fechamento.id}` : linkDaNoite('fechamento', dia)} className={`${caixa} p-4 space-y-1.5`}>
             <p className="flex items-center gap-1.5 text-xs font-semibold text-green-700 dark:text-green-400">
               <CheckCircle2 size={14} /> Fechamento feito
             </p>
@@ -87,7 +121,7 @@ export default function CartoesNoite({ dia, fechamento, relatorio, rascunhos, ca
         )}
 
         {relatorio ? (
-          <Link to={`/relatorios/${relatorio.id}`} className={`${caixa} p-4 space-y-1.5`}>
+          <Link to={dono ? `/relatorios/${relatorio.id}` : linkDaNoite('relatorio', dia)} className={`${caixa} p-4 space-y-1.5`}>
             <p className="flex items-center gap-1.5 text-xs font-semibold text-green-700 dark:text-green-400">
               <CheckCircle2 size={14} /> Relatório feito
             </p>
@@ -96,7 +130,7 @@ export default function CartoesNoite({ dia, fechamento, relatorio, rascunhos, ca
             {relatorioComAlteracoes ? (
               <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400">Alterações não salvas</p>
             ) : (
-              <p className="text-[11px] text-gray-500 dark:text-gray-400">Toque para abrir ou enviar o PDF</p>
+              <p className="text-[11px] text-gray-500 dark:text-gray-400">Toque para abrir</p>
             )}
           </Link>
         ) : relatorioEmAndamento ? (
@@ -113,10 +147,37 @@ export default function CartoesNoite({ dia, fechamento, relatorio, rascunhos, ca
             </p>
           </Link>
         ) : (
-          <CartaoAFazer to={`/relatorios/novo?data=${dia}`} icone={FileText} titulo="Fazer o relatório da noite" situacao={situacao} proximo={Boolean(fechamento)} />
+          <CartaoAFazer to={linkDaNoite('relatorio', dia)} icone={FileText} titulo="Fazer o relatório da noite" situacao={situacao} proximo={comecouCaixa} />
         )}
       </div>
+      <CartaoEnviar
+        to={linkDaNoite('enviar', dia)}
+        titulo={enviado ? 'Noite enviada' : envio ? 'Enviar de novo' : 'Conferir e enviar'}
+        texto={textoEnvio}
+        tom={enviado ? 'feito' : envio || (comecouCaixa && comecouRelatorio && !buscandoEnvio) ? 'proximo' : 'depois'}
+      />
     </div>
+  )
+}
+
+/** Última parte da noite, de fora a fora embaixo dos outros dois cartões. */
+function CartaoEnviar({ to, titulo, texto, tom }: { to: string; titulo: string; texto: string; tom: 'feito' | 'proximo' | 'depois' }) {
+  const Icone = tom === 'feito' ? CheckCircle2 : Send
+  const cor = {
+    feito: `${caixa} text-gray-900 dark:text-gray-100`,
+    proximo: 'rounded-2xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 text-white shadow-md shadow-marca-900/20',
+    depois: `${caixa} border-2 border-dashed border-marca-300 dark:border-marca-900 text-gray-900 dark:text-gray-100`,
+  }[tom]
+  const corIcone = { feito: 'text-green-700 dark:text-green-400', proximo: '', depois: 'text-marca-700 dark:text-marca-400' }[tom]
+  return (
+    <Link to={to} className={`flex items-center gap-3 p-4 ${cor}`}>
+      <Icone size={20} className={`shrink-0 ${corIcone}`} aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold leading-tight">{titulo}</span>
+        <span className={`block text-[11px] ${tom === 'proximo' ? 'font-medium text-white/85' : 'text-gray-500 dark:text-gray-400'}`}>{texto}</span>
+      </span>
+      <ChevronRight size={18} className="shrink-0 opacity-60" aria-hidden />
+    </Link>
   )
 }
 

@@ -1,9 +1,10 @@
-// Prints colocados no fechamento ("Print monitor LC" e "Print resumo Brendi") e levados sozinhos para o
-// relatório e o PDF do WhatsApp. Usa o login da noite, no PC e no celular. As partes são independentes
-// (cada uma com o seu banco) e rodam juntas.
+// Prints colocados no fechamento ("Print monitor LC" e "Print resumo Brendi") e levados sozinhos para a
+// aba Enviar e o PDF do WhatsApp. Usa o login da noite, no PC e no celular; e o dono, nos dias já salvos.
+// As partes são independentes (cada uma com o seu banco) e rodam juntas.
 const { execSync } = require('child_process')
 const { chromium } = require('playwright')
 const { criarDb2, handle2, uid } = require('./simulacao.cjs')
+const { telaDaNoite } = require('./noite.cjs')
 const SHOTS = process.argv[2], BASE = process.env.BASE_URL || 'http://localhost:4173'
 let falhas = 0
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) falhas++ }
@@ -53,17 +54,24 @@ const relat = (extra = {}) => ({ id: uid(), data: HOJE, turno: 'noite', created_
     })
     const page = await context.newPage()
     page.on('pageerror', (e) => erros.push(e.message))
+    let baixados = 0
+    page.on('download', () => baixados++)
+    const tela = telaDaNoite(page)
     const a = {
-      page, listasComPrint,
+      page, listasComPrint, tela,
+      baixados: () => baixados,
       texto: async () => (await page.locator('body').innerText()).replace(/\u00a0/g, ' '),
       esperar: (t, timeout = 20000) => page.waitForFunction((x) => document.body.innerText.replace(/\u00a0/g, ' ').includes(x), t, { timeout }),
       campo: (nome) => page.getByRole('textbox', { name: nome, exact: true }),
       preencher: async (loc, v) => { await loc.fill(v); await loc.press('Tab') },
-      print: (nome) => page.getByAltText(nome, { exact: true }),
+      print: tela.print,
       escolher: (nome, foto) => page.getByLabel(`Escolher ${nome} da galeria`).setInputFiles(foto),
       shot: (nome, tudo = false) => page.screenshot({ path: `${SHOTS}/${nome}.png`, fullPage: tudo }),
-      pdf: async (arquivo) => {
-        const [d] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.getByRole('button', { name: 'PDF WhatsApp', exact: true }).click()])
+      /** PDF do WhatsApp: pela aba Enviar ou pelo relatório salvo. */
+      pdf: async (arquivo, daNoite = false) => {
+        const [d] = daNoite
+          ? [await tela.enviar()]
+          : await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.getByRole('button', { name: 'PDF WhatsApp', exact: true }).click()])
         await d.saveAs(`${SHOTS}/${arquivo}`)
         const imagens = execSync(`pdfimages -list ${SHOTS}/${arquivo}`).toString().split('\n').filter((l) => /\bimage\b/.test(l) && !/^page/.test(l)).length
         return { texto: execSync(`pdftotext -layout ${SHOTS}/${arquivo} -`).toString().replace(/\u00a0/g, ' '), imagens }
@@ -94,7 +102,7 @@ const relat = (extra = {}) => ({ id: uid(), data: HOJE, turno: 'noite', created_
     const nomes = (await secao.innerText()).replace(/\s+/g, ' ')
     v(nomes.includes(LC) && nomes.includes(BRENDI) && !/Print [12]\b/.test(nomes), 'fechamento tem os dois espaços com nome: "Print monitor LC" e "Print resumo Brendi"')
     v(await cel.page.getByLabel(`Tirar foto para o ${LC}`).getAttribute('capture') === 'environment', '"Tirar foto" abre a câmera de trás do celular')
-    await cel.escolher(LC, fotos.lc)
+    await cel.tela.colocarPrint(LC, fotos.lc)
     await cel.print(LC).waitFor()
     v(jpeg(await cel.print(LC).getAttribute('src')) && (await secao.innerText()).includes(LC), 'a foto aparece na hora (comprimida) e o nome continua em cima dela')
     await pc.esperar('Recebendo a foto do outro aparelho')
@@ -102,18 +110,19 @@ const relat = (extra = {}) => ({ id: uid(), data: HOJE, turno: 'noite', created_
     await pc.preencher(pc.campo('Dinheiro no fechamento'), '300')
     await pc.preencher(pc.campo('Total LC Sistema'), '300')
     await pc.preencher(pc.campo('Total de vendas (LC)'), '300')
-    await pc.page.getByRole('button', { name: 'Salvar e ir para o relatório' }).click()
+    await pc.tela.ir('Enviar')
+    await pc.tela.botao('Salvar e enviar').click()
+    await pc.tela.botao('Está certo, enviar').click()
     await pc.esperar('ainda está chegando')
-    v(db.fechamentos.length === 0, 'PC: não salva sem a foto que ainda está chegando do celular (avisa para esperar)')
+    v(db.fechamentos.length === 0 && db.relatorios.length === 0 && pc.baixados() === 0, 'PC: não salva nem envia sem a foto que ainda está chegando do celular (avisa para esperar)')
     segurar = false
-    await cel.escolher(BRENDI, fotos.brendi)
+    await cel.tela.colocarPrint(BRENDI, fotos.brendi)
     await cel.print(BRENDI).waitFor()
     await secao.scrollIntoViewIfNeeded()
     await cel.shot('91-prints-no-fechamento')
     await Promise.all([LC, BRENDI].map((n) => pc.print(n).waitFor({ timeout: 25000 })))
-    v(true, 'PC: as duas fotos tiradas no celular chegam no fechamento')
-    await Promise.all([pc.page.waitForEvent('download', { timeout: 20000 }), pc.page.getByRole('button', { name: 'Salvar e ir para o relatório' }).click()])
-    await pc.esperar('Fechamento salvo.')
+    v(true, 'PC: as duas fotos tiradas no celular chegam sozinhas (na aba Enviar, sem sair dela)')
+    await pc.tela.soSalvar('Fechamento salvo.')
     const f = db.fechamentos[0]
     v(db.fechamentos.length === 1 && jpeg(f.imagem1) && jpeg(f.imagem2) && f.imagem1 !== f.imagem2 && !db.rascunhos.some((r) => r.chave.startsWith('mapa-burger-foto-')),
       'fechamento salvo com os dois prints (e a cópia que ficava no rascunho sai)')
@@ -128,30 +137,30 @@ const relat = (extra = {}) => ({ id: uid(), data: HOJE, turno: 'noite', created_
     await cel.shot('92-print-grande')
 
     await cel.page.goto(`${BASE}/relatorios/novo`)
-    await cel.page.getByRole('button', { name: /^Prints.*2 prints/s }).waitFor()
-    await cel.abrir('Prints')
+    await cel.tela.esperarSituacao('Fechamento', 'Salvo')
+    v(await cel.tela.parte('Relatório').locator('input[type=file]').count() === 0, 'relatório: não pede foto (os prints são do fechamento)')
+    await cel.tela.ir('Enviar')
     await Promise.all([LC, BRENDI].map((n) => cel.print(n).waitFor()))
-    v(await cel.page.locator('input[type=file]').count() === 0, 'relatório: os dois prints aparecem sozinhos, sem lugar para colocar foto (é no fechamento)')
+    v(!(await cel.tela.lista()).includes('print'), 'Enviar: os dois prints aparecem ali, com o nome, e nada é cobrado')
     await cel.print(BRENDI).scrollIntoViewIfNeeded()
-    await cel.shot('93-prints-no-relatorio')
-    await cel.page.getByRole('button', { name: 'Salvar', exact: true }).click()
-    await cel.esperar('Relatório salvo.')
+    await cel.shot('93-prints-no-enviar')
+    const pdf = await cel.pdf('prints-noite.pdf', true)
     v(db.relatorios.length === 1 && !db.relatorios[0].imagem1 && !db.relatorios[0].imagem2, 'relatório salvo sem copiar as imagens (ficam só no fechamento)')
-    const pdf = await cel.pdf('prints-noite.pdf')
     v(pdf.texto.includes(LC) && pdf.texto.includes(BRENDI) && !/Anexo \d/.test(pdf.texto) && pdf.imagens >= 2, 'PDF do WhatsApp: uma página para cada print, com o nome em cima')
 
-    // Trocar um e tirar o outro, editando o fechamento.
+    // Trocar um e tirar o outro, depois de enviar. "Editar" o fechamento de hoje cai na tela da noite.
     await pc.page.goto(`${BASE}/fechamento/${f.id}/editar`)
+    await pc.page.waitForURL(`**/novo?data=${HOJE}`)
     await pc.page.getByRole('button', { name: `Remover ${LC}` }).click()
-    await pc.escolher(LC, fotos.outro)
+    await pc.tela.colocarPrint(LC, fotos.outro)
     await pc.print(LC).waitFor()
     await pc.page.getByRole('button', { name: `Remover ${BRENDI}` }).click()
     const velho = f.imagem1
-    await pc.page.getByRole('button', { name: 'Salvar alterações' }).click()
-    await pc.esperar('Alterações salvas.')
-    v(jpeg(db.fechamentos[0].imagem1) && db.fechamentos[0].imagem1 !== velho && !db.fechamentos[0].imagem2, 'editar o fechamento troca um print e tira o outro')
-    const pdf2 = await cel.pdf('prints-trocado.pdf')
-    v(pdf2.texto.includes(LC) && !pdf2.texto.includes(BRENDI), 'o relatório que já estava aberto gera o PDF com os prints de agora')
+    await pc.tela.soSalvar('Fechamento salvo.')
+    v(jpeg(db.fechamentos[0].imagem1) && db.fechamentos[0].imagem1 !== velho && !db.fechamentos[0].imagem2, 'mexer no fechamento troca um print e tira o outro')
+    await cel.tela.esperarSituacao('Enviar', 'Envie de novo')
+    const pdf2 = await cel.pdf('prints-trocado.pdf', true)
+    v(pdf2.texto.includes(LC) && !pdf2.texto.includes(BRENDI), 'o outro aparelho, que já tinha enviado, pede para enviar de novo e o PDF sai com os prints de agora')
 
     await cel.page.goto(`${BASE}/hoje`); await cel.esperar('Fechamento feito')
     await cel.page.goto(`${BASE}/historico`); await cel.esperar('1 fechamento(s)')
@@ -178,7 +187,16 @@ const relat = (extra = {}) => ({ id: uid(), data: HOJE, turno: 'noite', created_
     await d.page.getByRole('link', { name: 'edite o fechamento' }).click()
     await d.page.waitForURL(/\/fechamento\/.*\/editar/)
     await d.page.getByRole('region', { name: 'Prints' }).waitFor()
-    v(true, 'o relatório leva até o fechamento para colocar os prints')
+    await d.escolher(BRENDI, fotos.brendi)
+    await d.print(BRENDI).waitFor()
+    await d.page.getByRole('button', { name: 'Salvar alterações' }).click()
+    const confirmar = d.page.getByRole('button', { name: 'Está certo, salvar' })
+    if (await confirmar.waitFor({ timeout: 1500 }).then(() => true, () => false)) await confirmar.click()
+    await d.page.waitForURL(`**/relatorios/${db.relatorios[0].id}`)
+    await d.esperar('Alterações do fechamento salvas.')
+    const pdf2 = await d.pdf('prints-antigo-e-novo.pdf')
+    v(jpeg(db.fechamentos[0].imagem2) && pdf2.texto.includes(BRENDI) && pdf2.texto.includes('Print 1') && !pdf2.texto.includes('Print 2'),
+      'o relatório leva até o fechamento para colocar o print, e salvar lá volta para o relatório (PDF com os dois)')
     return l
   }
 
@@ -187,15 +205,17 @@ const relat = (extra = {}) => ({ id: uid(), data: HOJE, turno: 'noite', created_
     const db = criarDb2()
     let semPrints = false
     const n = await aparelho(db, { filtro: (req, url) => (semPrints && url.pathname.endsWith('/fechamentos') && (url.searchParams.get('select') || '').startsWith('imagem1') ? 403 : 0) })
-    await n.page.goto(`${BASE}/relatorios/novo`)
+    // Um dia que já passou: o relatório abre na tela dele (o de hoje abre na tela da noite).
+    const ANTES = '2026-10-20'
+    db.relatorios.push(relat({ data: ANTES }))
+    await n.page.goto(`${BASE}/relatorios/${db.relatorios[0].id}`)
     await n.page.getByRole('button', { name: /^Prints.*Nenhum print/s }).waitFor()
     await n.abrir('Prints')
     await n.esperar('Os prints são colocados lá')
-    v(await n.page.getByRole('link', { name: 'fazer o fechamento da noite', exact: true }).getAttribute('href') === `/novo?data=${HOJE}`, 'sem fechamento no dia: explica e leva para fazer o fechamento')
+    v(await n.page.getByRole('link', { name: 'fazer o fechamento da noite', exact: true }).getAttribute('href') === `/novo?data=${ANTES}`, 'sem fechamento no dia: explica e leva para fazer o fechamento')
     semPrints = true
-    db.fechamentos.push(fech({ imagem1: comoJpeg(fotos.lc) }))
-    db.relatorios.push(relat())
-    await n.page.goto(`${BASE}/relatorios/${db.relatorios[0].id}`)
+    db.fechamentos.push(fech({ data: ANTES, imagem1: comoJpeg(fotos.lc) }))
+    await n.page.reload()
     await n.abrir('Prints')
     await n.esperar('Não consegui carregar os prints agora')
     await n.page.getByRole('button', { name: 'PDF WhatsApp', exact: true }).click()

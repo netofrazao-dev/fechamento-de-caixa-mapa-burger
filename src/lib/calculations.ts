@@ -184,3 +184,9 @@ export const STATUS_COLOR: Record<StatusFechamento, string> = {
   sobrou: 'text-blue-800 bg-blue-50 border-blue-300 dark:text-blue-300 dark:bg-blue-950/50 dark:border-blue-800',
   faltou: 'text-red-800 bg-red-50 border-red-300 dark:text-red-300 dark:bg-red-950/50 dark:border-red-800',
 }
+
+/** No lugar do resultado, enquanto o total do sistema não foi preenchido. */
+export const FALTA_SISTEMA = {
+  texto: 'Falta o Total LC Sistema para saber se o caixa fechou.',
+  cor: 'border-dashed border-gray-300 text-gray-600 dark:border-gray-700 dark:text-gray-300',
+}

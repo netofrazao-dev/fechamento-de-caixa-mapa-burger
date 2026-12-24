@@ -15,6 +15,7 @@ interface Props {
   vales: Vale[] | null
   erroVales?: string | null
   onValesMudou: (mudanca: { lancado?: Vale; excluidoId?: string }) => void
+  onValePelaMetade?: (sim: boolean) => void
 }
 
 /**
@@ -22,7 +23,7 @@ interface Props {
  * (saem do dinheiro do caixa e entram no total) e PIX (pago no PIX do patrão:
  * fica só registrado, fora do total de sangrias).
  */
-export default function SangriasRelatorio({ value, onChange, data, turno, vales, erroVales, onValesMudou }: Props) {
+export default function SangriasRelatorio({ value, onChange, data, turno, vales, erroVales, onValesMudou, onValePelaMetade }: Props) {
   const resumo = resumoSangrias(value, vales ?? [])
 
   function trocarGrupo(tipo: TipoSangria, lista: Sangria[]) {
@@ -45,7 +46,7 @@ export default function SangriasRelatorio({ value, onChange, data, turno, vales,
                 Vale de funcionário tirado do dinheiro do caixa. Entra no total de sangrias e já vai para os vales do mês da pessoa.
               </p>
             </div>
-            <ValesNaSangria data={data} turno={turno} vales={vales} erroCarregar={erroVales} onMudou={onValesMudou} />
+            <ValesNaSangria data={data} turno={turno} vales={vales} erroCarregar={erroVales} onMudou={onValesMudou} onPelaMetade={onValePelaMetade} />
           </div>
         )
         return [

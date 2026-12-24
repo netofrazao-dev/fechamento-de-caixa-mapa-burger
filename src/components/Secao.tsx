@@ -1,5 +1,6 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useContext, useId, useState, type ReactNode } from 'react'
 import { AlertCircle, ChevronDown, type LucideIcon } from 'lucide-react'
+import { DestinoContext, idDoLugar, type Lugar } from '../lib/destino'
 
 interface Props {
   titulo: string
@@ -14,20 +15,35 @@ interface Props {
   /** Destaca a seção (ex.: falta preencher algo obrigatório). */
   alerta?: boolean
   defaultAberto?: boolean
+  /** Nome do lugar: quem pula para ele (aba Enviar) já encontra a seção aberta e destacada. */
+  lugar?: Lugar
+  /** Lugares que ficam dentro desta seção (pular para um deles também abre a seção). */
+  dentro?: Lugar[]
   children: ReactNode
 }
 
 /** Resumos que significam "nada preenchido" (ficam apagados). */
-const VAZIO = /^(nenhum|nenhuma|0 |0\/|total: 0$|sem )/i
+const VAZIO = /^(nenhum|nenhuma|nada |0 |0\/|total: 0$|sem )/i
 
-export default function Secao({ titulo, resumo, preenchido, icone: Icone, ajuda, alerta, defaultAberto = false, children }: Props) {
+export default function Secao({ titulo, resumo, preenchido, icone: Icone, ajuda, alerta, defaultAberto = false, lugar, dentro, children }: Props) {
   const [aberto, setAberto] = useState(defaultAberto)
   const id = useId()
+  const destino = useContext(DestinoContext)
+  const aqui = Boolean(destino && destino.lugar === lugar)
+  const abrir = destino && (aqui || dentro?.includes(destino.lugar)) ? destino.vez : 0
+  const [atendido, setAtendido] = useState(0)
+  if (abrir && abrir !== atendido) {
+    setAtendido(abrir)
+    setAberto(true)
+  }
   const temAlgo = preenchido ?? (resumo ? !VAZIO.test(resumo.trim()) : false)
 
   return (
     <section
-      className={`cartao overflow-hidden ${alerta ? 'ring-2 ring-red-400 dark:ring-red-700' : ''}`}
+      id={lugar ? idDoLugar(lugar) : undefined}
+      className={`cartao overflow-hidden scroll-mt-28 ${
+        aqui ? 'ring-2 ring-marca-500' : alerta ? 'ring-2 ring-red-400 dark:ring-red-700' : ''
+      }`}
     >
       <button
         type="button"

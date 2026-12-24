@@ -21,6 +21,7 @@ export default function BrendiForm({ value, onChange, observacao, onObservacaoCh
   return (
     <Secao
       titulo="2. Brendi"
+      lugar="brendi"
       icone={Smartphone}
       preenchido={total > 0 || value.dinheiro > 0 || Boolean(observacao.trim())}
       resumo={`Total ${formatarMoeda(total)}${value.dinheiro > 0 ? ` · dinheiro ${formatarMoeda(value.dinheiro)}` : ''}${observacao.trim() ? ' · com observação' : ''}`}
@@ -51,7 +52,7 @@ export default function BrendiForm({ value, onChange, observacao, onObservacaoCh
         <textarea
           rows={2}
           maxLength={500}
-          placeholder="Ex.: comanda 1234 fechada no Brendi, mas paga em dinheiro no balcão."
+          placeholder="Ex.: comanda 1234 do Brendi, paga em dinheiro no balcão."
           className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500"
           value={observacao}
           onChange={(e) => onObservacaoChange(e.target.value)}
