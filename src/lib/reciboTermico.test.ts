@@ -49,6 +49,14 @@ describe('recibo térmico', () => {
     expect(linhas.join(' ')).toContain('fica sobrando 1$ no caixa final.')
   })
 
+  it('total de vendas = "Total de vendas" do LC + todos os valores do Brendi, com o dinheiro', () => {
+    const linhas = textoDoPdf(montarReciboFechamento({ ...fechamentoDaFoto(), totalVendasLC: 650 }).output())
+    expect(linhas.find((l) => l.startsWith('Brendi (com dinheiro)'))).toMatch(/ R\$ 604,24$/) // 348,24 + 120 + 32 + 104
+    expect(linhas.find((l) => l.startsWith('TOTAL DE VENDAS'))).toMatch(/ R\$ 1\.254,24$/)
+    expect(linhas.find((l) => l.startsWith('TOTAL BRENDI'))).toMatch(/ R\$ 500,24$/)
+    linhas.forEach((l) => expect(l.length).toBeLessThanOrEqual(COLUNAS_RECIBO))
+  })
+
   it('dia completo: uma página só, mesmo com fechamento + relatório', () => {
     const rel = {
       id: 'r', data: '2026-11-03', createdAt: '', updatedAt: '', aberturaCaixa: 522, fechamentoCaixa: 135, quantidadeVendida: 41,

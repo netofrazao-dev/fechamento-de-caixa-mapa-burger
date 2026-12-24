@@ -92,7 +92,7 @@ export interface Fechamento {
   totalLCSistema: number
   /**
    * "Total de vendas" que o LC mostra (ele já desconta abertura e outras coisas).
-   * Total de vendas do dia = este valor + Total Brendi. 0 = não informado (dias antigos).
+   * Total de vendas do dia = este valor + todos os valores do Brendi (com o dinheiro). 0 = não informado (dias antigos).
    */
   totalVendasLC: number
   ajuste: Ajuste

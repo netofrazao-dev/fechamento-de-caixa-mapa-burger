@@ -9,6 +9,7 @@ import {
   comMarmitasDoRelatorio,
   totalMarmitas,
   totalVendasDoDia,
+  vendasDoBrendi,
 } from './calculations'
 import type { DadosBrendi, DadosLC } from '../types/fechamento'
 
@@ -153,10 +154,17 @@ describe('marmitas contadas no relatório do dia', () => {
 })
 
 describe('Total de vendas do dia', () => {
-  it('= "Total de vendas" do LC + Total Brendi; sem o do LC (fechamento antigo) fica sem total', () => {
-    expect(totalVendasDoDia({ totalVendasLC: 1850.4, resultado: { totalBrendi: 240.1 } })).toBe(2090.5)
-    expect(totalVendasDoDia({ totalVendasLC: 0, resultado: { totalBrendi: 240 } })).toBeNull()
-    expect(totalVendasDoDia({ resultado: { totalBrendi: 240 } })).toBeNull()
+  const brendi: DadosBrendi = { pix: 100.1, debito: 50, credito: 60, creditoOnline: 30, dinheiro: 45.25 }
+
+  it('= "Total de vendas" do LC + todos os valores do Brendi, com o dinheiro', () => {
+    expect(vendasDoBrendi(brendi)).toBe(285.35)
+    expect(totalVendasDoDia({ totalVendasLC: 1850.4, brendi })).toBe(2135.75)
+    expect(calcularTotalBrendi(brendi)).toBe(240.1) // o Total Brendi da conta do caixa segue sem o dinheiro
+  })
+
+  it('sem o total de vendas do LC (fechamento antigo) fica sem total', () => {
+    expect(totalVendasDoDia({ totalVendasLC: 0, brendi })).toBeNull()
+    expect(totalVendasDoDia({ brendi })).toBeNull()
   })
 })
 

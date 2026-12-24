@@ -1,23 +1,24 @@
 import { TrendingUp } from 'lucide-react'
-import { formatarMoeda, totalVendasDoDia } from '../lib/calculations'
+import type { DadosBrendi } from '../types/fechamento'
+import { formatarMoeda, totalVendasDoDia, vendasDoBrendi } from '../lib/calculations'
 import CampoMoeda from './CampoMoeda'
 import { CabecalhoBloco } from './ui'
 
 interface Props {
   totalVendasLC: number
   onTotalVendasLCChange: (v: number) => void
-  totalBrendi: number
+  brendi: DadosBrendi
 }
 
 /**
  * Total de vendas do dia = "Total de vendas" que o LC mostra (ele já desconta a
- * abertura do caixa) + Total Brendi (no Brendi tudo é venda).
+ * abertura do caixa) + todos os valores do Brendi, com o dinheiro.
  */
-export default function VendasDiaCard({ totalVendasLC, onTotalVendasLCChange, totalBrendi }: Props) {
-  const total = totalVendasDoDia({ totalVendasLC, resultado: { totalBrendi } })
+export default function VendasDiaCard({ totalVendasLC, onTotalVendasLCChange, brendi }: Props) {
+  const total = totalVendasDoDia({ totalVendasLC, brendi })
   return (
     <section className="cartao p-4 space-y-4">
-      <CabecalhoBloco icone={TrendingUp} titulo="4. Total de vendas do dia" subtitulo="Vendas do LC + vendas do Brendi." />
+      <CabecalhoBloco icone={TrendingUp} titulo="4. Total de vendas do dia" subtitulo="Vendas do LC + tudo do Brendi, com o dinheiro." />
 
       <CampoMoeda
         label="Total de vendas (LC)"
@@ -31,7 +32,7 @@ export default function VendasDiaCard({ totalVendasLC, onTotalVendasLCChange, to
         <div className="min-w-0">
           <p className="text-sm font-semibold text-marca-900 dark:text-marca-200">Total de vendas do dia</p>
           <p className="text-[11px] text-gray-600 dark:text-gray-400">
-            Vendas LC {formatarMoeda(totalVendasLC)} + Brendi {formatarMoeda(totalBrendi)}
+            Vendas LC {formatarMoeda(totalVendasLC)} + Brendi {formatarMoeda(vendasDoBrendi(brendi))}
           </p>
         </div>
         <span className="text-lg font-extrabold tabular-nums text-gray-900 dark:text-gray-50">

@@ -110,7 +110,7 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   await page.getByRole('button', { name: 'Corrigir' }).click()
   await campo('Total LC Sistema').fill('350,50')
   await esperarTexto('CAIXA FECHOU')
-  // Total de vendas do dia = "Total de vendas" do LC (já sem a abertura) + Total Brendi.
+  // Total de vendas do dia = "Total de vendas" do LC (já sem a abertura) + tudo do Brendi, com o dinheiro.
   await preencher(campo('Total de vendas (LC)'), '300', '300,00')
   ok((await texto()).includes('Total de vendas do dia') && (await texto()).includes('R$ 300,00'), 'mostra o total de vendas do dia no fechamento')
   // Observação do Brendi: só um texto, sem ajuste.

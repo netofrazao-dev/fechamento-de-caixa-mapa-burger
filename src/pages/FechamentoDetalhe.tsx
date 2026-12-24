@@ -7,7 +7,7 @@ import { listarValesDoDia } from '../lib/valeService'
 import { resumoSangrias } from '../lib/sangrias'
 import { listarAuditoria } from '../lib/auditoriaService'
 import { mudancasFechamento, ROTULO_OPERACAO_AUDITORIA } from '../lib/auditoria'
-import { formatarMoeda, STATUS_COLOR, STATUS_LABEL, totalMarmitas, totalVendasDoDia } from '../lib/calculations'
+import { formatarMoeda, STATUS_COLOR, STATUS_LABEL, totalMarmitas, totalVendasDoDia, vendasDoBrendi } from '../lib/calculations'
 import { carregarPdf, DICA_PAPEL_80MM } from '../lib/pdfSobDemanda'
 import { mensagemErro } from '../lib/erros'
 import { useAtualizacaoAutomatica, useEsquecerAvisoDaNavegacao, veioDaAtualizacao } from '../lib/useAtualizarAoVoltar'
@@ -157,7 +157,7 @@ export default function FechamentoDetalhe() {
       {vendasDia !== null && (
         <Bloco icone={TrendingUp} titulo="Total de vendas do dia">
           <Linha label="Total de vendas (LC)" valor={f.totalVendasLC} />
-          <Linha label="+ Total Brendi" valor={f.resultado.totalBrendi} />
+          <Linha label="+ Brendi (com o dinheiro)" valor={vendasDoBrendi(f.brendi)} />
           <Linha label="= Total de vendas do dia" valor={vendasDia} destaque />
         </Bloco>
       )}
@@ -235,7 +235,7 @@ export default function FechamentoDetalhe() {
         <Linha label="Débito" valor={f.brendi.debito} />
         <Linha label="Crédito" valor={f.brendi.credito} />
         <Linha label="Crédito Online" valor={f.brendi.creditoOnline} />
-        <Linha label="Dinheiro" valor={f.brendi.dinheiro} nota="só no Total Sistema" />
+        <Linha label="Dinheiro" valor={f.brendi.dinheiro} nota="fora do Total Brendi" />
         <Linha label="Total Brendi" valor={f.resultado.totalBrendi} destaque />
         {f.brendiObs && (
           <div className="pt-2 text-sm">

@@ -121,14 +121,22 @@ export function formatarMoeda(valor: number): string {
 }
 
 /**
- * Total de vendas do dia = "Total de vendas" do LC (o LC já desconta abertura e
- * o resto) + Total Brendi (no Brendi tudo é venda: não tem abertura de caixa).
+ * Vendas do Brendi = todos os valores do Brendi, COM o dinheiro (no Brendi tudo é venda).
+ * É diferente do Total Brendi, que deixa o dinheiro de fora por causa da conta do caixa.
+ */
+export function vendasDoBrendi(brendi: DadosBrendi): number {
+  return round2(calcularTotalBrendi(brendi) + brendi.dinheiro)
+}
+
+/**
+ * Total de vendas do dia = "Total de vendas" que o LC mostra (ele já desconta abertura
+ * e o resto) + vendas do Brendi (com o dinheiro).
  * Null quando o total de vendas do LC não foi informado (fechamentos antigos).
  */
-export function totalVendasDoDia(f: { totalVendasLC?: number; resultado: { totalBrendi: number } }): number | null {
+export function totalVendasDoDia(f: { totalVendasLC?: number; brendi: DadosBrendi }): number | null {
   const lc = Number(f.totalVendasLC) || 0
   if (lc <= 0) return null
-  return round2(lc + (Number(f.resultado.totalBrendi) || 0))
+  return round2(lc + vendasDoBrendi(f.brendi))
 }
 
 /** Soma as quantidades de todos os pratos contados num fechamento. */

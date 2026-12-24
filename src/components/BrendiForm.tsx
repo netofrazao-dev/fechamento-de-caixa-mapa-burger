@@ -42,7 +42,7 @@ export default function BrendiForm({ value, onChange, observacao, onObservacaoCh
           label="Dinheiro"
           value={value.dinheiro}
           onChange={(v) => set('dinheiro', v)}
-          helper="Não soma no Total Brendi; entra só no Total Sistema da conferência."
+          helper="Não soma no Total Brendi. Entra no Total Sistema da conferência e no total de vendas do dia."
         />
       </Subgrupo>
 
