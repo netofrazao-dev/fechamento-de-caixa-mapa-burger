@@ -47,7 +47,7 @@ export function useFormRelatorio({ id, dia, turno: turnoDoLink }: Opcoes) {
         setTurno(r.turno)
         setRegistro(r)
       })
-      .catch((e) => ativo && setErroCarregar(mensagemErro(e, 'Erro ao carregar o relatório.')))
+      .catch((e) => ativo && setErroCarregar(mensagemErro(e, 'Não consegui carregar o relatório.')))
       .finally(() => ativo && setCarregando(false))
     return () => {
       ativo = false

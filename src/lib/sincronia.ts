@@ -1,4 +1,4 @@
-import { assinaturaFoto, ehReferenciaFoto, iguais, type OpcoesMescla, type ResultadoMescla } from './mesclagem'
+import { assinaturaFoto, ehReferenciaFoto, iguais, mesmoConteudo, type OpcoesMescla, type ResultadoMescla } from './mesclagem'
 import { ErroAmigavel } from './erros'
 
 /**
@@ -74,13 +74,14 @@ export interface EnvelopeRascunho<C = unknown> {
   salvoEm: string
 }
 
-/** Respostas: undefined = não deu para falar com a nuvem (sem internet). */
+/** Respostas: undefined = não deu para falar com a nuvem (sem internet ou erro passageiro): fica tudo como está. */
 export interface ArmazemRemoto {
   ler(chave: string): Promise<EnvelopeRascunho | null | undefined>
   versao(chave: string): Promise<string | null | undefined>
   /**
    * esperado null = criar; senão só grava se a versão atual for a esperada.
-   * false = alguém gravou antes; 'indisponivel' = não há rascunho na nuvem (tabela faltando/sem permissão).
+   * false = alguém gravou antes; undefined = não deu agora (tenta de novo);
+   * 'indisponivel' = não há rascunho na nuvem (tabela faltando/sem permissão).
    */
   gravar(chave: string, env: EnvelopeRascunho, esperado: string | null): Promise<boolean | undefined | 'indisponivel'>
   apagar(chave: string, esperado: string | null): Promise<boolean | undefined>
@@ -126,6 +127,8 @@ export interface EstadoSincronia {
   enviando: boolean
   /** Há algo na tela que ainda não está salvo no banco. */
   pendente: boolean
+  /** Há algo neste aparelho que o outro ainda não vê (esperando ir para a nuvem). */
+  aEnviar: boolean
   /** Registro salvo deste dia (se existe). */
   banco: { id: string; versao: string; data: string } | null
   /** Última conferência/envio bem-sucedido com a nuvem. */
@@ -243,6 +246,8 @@ export class Sincronizador<C> {
   private desligado = false
   /** A nuvem não aceita rascunhos (banco sem a tabela): segue só com o registro salvo. */
   private remotoIndisponivel = false
+  /** O último envio não chegou à nuvem: vai de novo assim que ela responder. */
+  private envioFalhou = false
   private fotosEnviadas = new Set<string>()
   private readonly fotos: CacheFotos
   private estado: EstadoSincronia = {
@@ -250,6 +255,7 @@ export class Sincronizador<C> {
     online: true,
     enviando: false,
     pendente: false,
+    aEnviar: false,
     banco: null,
     sincronizadoEm: null,
     restaurado: null,
@@ -297,7 +303,6 @@ export class Sincronizador<C> {
     this.editadoEm = this.relogio()
     this.atividadeEm = this.editadoEm
     this.salvarLocal()
-    this.atualizarEstado({ pendente: this.calcularPendente() })
     this.agendarEnvio()
   }
 
@@ -382,7 +387,6 @@ export class Sincronizador<C> {
         this.atualizarEstado({ excluido: false, banco: this.resumoBanco(), restaurado: null })
         await this.depoisDeSalvar(baseAntes, versaoAntes, coletar)
         this.salvarLocal()
-        this.atualizarEstado({ pendente: this.calcularPendente() })
         this.marcarOnline()
         return { registro: r, juntou, conflitos }
       }
@@ -442,6 +446,8 @@ export class Sincronizador<C> {
       // Rascunho do aparelho estragado: segue sem ele (não trava a tela em "Carregando...").
       this.cfg.local.apagar(this.cfg.chave)
     }
+    // Só a cópia do que já estava salvo, e a tela já buscou o registro no banco: vale o do banco.
+    if (local && registro && !local.pendente && mesmoConteudo(this.paraRef(local.conteudo), local.base ?? local.conteudo)) local = null
     let legado: RascunhoLegado<C> | null = null
     if (!local && this.cfg.legado) {
       try {
@@ -466,7 +472,7 @@ export class Sincronizador<C> {
     const restaurado = local?.pendente ? { salvoEm: local.salvoEm } : legado ? { salvoEm: legado.salvoEm } : null
 
     this.mostrar(this.conteudo)
-    this.atualizarEstado({ pronto: true, restaurado, banco: this.resumoBanco(), pendente: this.calcularPendente() })
+    this.atualizarEstado({ pronto: true, restaurado, banco: this.resumoBanco(), pendente: this.calcularPendente(), aEnviar: this.precisaEmpurrar() })
     // O rascunho antigo já foi apagado: guarda logo no formato novo (antes de qualquer espera pela internet).
     if (legado) this.salvarLocal()
 
@@ -482,7 +488,8 @@ export class Sincronizador<C> {
       return
     }
     const bancoRef = reg ? this.refDe(reg) : null
-    if (this.banco && !bancoRef) this.atualizarEstado({ excluido: true })
+    // (Sem nada por salvar aqui, um dia excluído em outro aparelho é só um dia vazio.)
+    if (this.banco && !bancoRef && this.calcularPendente()) this.atualizarEstado({ excluido: true })
     const deles = this.estadoCompartilhado(env, bancoRef)
     // Base da junção: a do rascunho deste aparelho; rascunho antigo de edição vale por cima do salvo;
     // sem rascunho, a tela começou do que estava salvo (ou vazia).
@@ -518,6 +525,7 @@ export class Sincronizador<C> {
       const [vr, vb] = await Promise.all([this.cfg.remoto.versao(this.cfg.chave), this.versaoBanco(alvo)])
       if (vr === undefined) throw this.semInternet()
       this.marcarOnline()
+      if (this.envioFalhou) this.agendarEnvio(0)
       versaoR = vr
       const mudouR = vr !== this.versaoRascunho
       const mudouB = (vb?.id ?? null) !== (this.banco?.id ?? null) || (vb?.versao ?? null) !== (this.banco?.versao ?? null)
@@ -576,13 +584,25 @@ export class Sincronizador<C> {
       this.atividadeEm = this.relogio()
     }
     await this.completarFotos()
-    const veio = m.deFora.length > 0 || m.conflitos.length > 0
+    // (Mudado nos dois: fica o daqui, então nada muda na tela, mas a pessoa precisa saber.)
+    const avisar = (mudou && m.deFora.length > 0) || m.conflitos.length > 0
     this.atualizarEstado({
       banco: this.resumoBanco(),
       pendente: this.calcularPendente(),
-      ...(mudou && veio ? { chegou: { campos: m.deFora, conflitos: m.conflitos, em: this.agora() } } : {}),
+      ...(avisar ? { chegou: this.avisoDeChegada(m) } : {}),
     })
     return true
+  }
+
+  private avisoDeChegada({ deFora, conflitos }: { deFora: string[]; conflitos: string[] }): EstadoSincronia['chegou'] {
+    const antes = this.estado.chegou
+    return {
+      campos: deFora,
+      // O que foi mudado nos dois continua avisado até a pessoa fechar, mesmo chegando mais coisa.
+      conflitos: [...new Set([...(antes?.conflitos ?? []), ...conflitos])],
+      // Sempre maior que o anterior: é assim que a tela sabe que é um aviso novo.
+      em: Math.max(this.agora(), (antes?.em ?? 0) + 1),
+    }
   }
 
   /**
@@ -630,10 +650,10 @@ export class Sincronizador<C> {
           return
         }
         if (ok === undefined) {
-          this.atualizarEstado({ online: false })
-          this.agendarEnvio(10_000)
+          this.envioNaoFoi()
           return
         }
+        this.envioFalhou = false
         if (ok) {
           this.versaoRascunho = env.versao
           this.ultimoRascunho = env
@@ -647,8 +667,7 @@ export class Sincronizador<C> {
         await this.puxarInterno(true, true)
       } catch (e) {
         if (e instanceof SemInternet) {
-          this.atualizarEstado({ online: false })
-          this.agendarEnvio(10_000)
+          this.envioNaoFoi()
           return
         }
         throw e
@@ -656,6 +675,13 @@ export class Sincronizador<C> {
         this.atualizarEstado({ enviando: false })
       }
     }
+  }
+
+  /** Sem resposta da nuvem: tenta de novo daqui a pouco (ou antes, se ela responder a uma conferência). */
+  private envioNaoFoi(): void {
+    this.envioFalhou = true
+    this.atualizarEstado({ online: false })
+    this.agendarEnvio(10_000)
   }
 
   private async montarEnvelope(): Promise<{ env: EnvelopeRascunho<C>; fotoFalhou: boolean }> {
@@ -891,11 +917,11 @@ export class Sincronizador<C> {
   private calcularPendente(): boolean {
     const { tipo, dataDocumento } = this.cfg
     const salvo = this.banco ? this.banco.conteudo : tipo.vazio(dataDocumento)
-    return !iguais(tipo.normalizar(this.paraRef(this.conteudo)), tipo.normalizar(salvo))
+    return !mesmoConteudo(tipo.normalizar(this.paraRef(this.conteudo)), tipo.normalizar(salvo))
   }
 
   private precisaEmpurrar(): boolean {
-    return !iguais(this.paraRef(this.conteudo), this.base)
+    return !mesmoConteudo(this.paraRef(this.conteudo), this.base)
   }
 
   private lerLocal(): RascunhoLocal<C> | null {
@@ -913,17 +939,22 @@ export class Sincronizador<C> {
     }
   }
 
+  /** Guarda no aparelho e atualiza o que ainda falta salvar e o que falta mandar para o outro. */
   private salvarLocal(): void {
     if (this.encerrado) return
     const pendente = this.calcularPendente()
-    if (!pendente && !this.precisaEmpurrar()) {
-      // Nada a guardar: tudo salvo e já igual à nuvem.
+    const aEnviar = this.precisaEmpurrar()
+    this.atualizarEstado({ pendente, aEnviar })
+    const emDia = !pendente && !aEnviar
+    if (emDia && !this.banco) {
+      // Nada preenchido neste dia.
       this.cfg.local.apagar(this.cfg.chave)
       return
     }
     const rascunho: RascunhoLocal<C> = {
       v: 2,
-      conteudo: this.conteudo,
+      // Já salvo: fica só uma cópia leve (sem as fotos), para o dia abrir preenchido mesmo sem internet.
+      conteudo: emDia ? this.paraRef(this.conteudo) : this.conteudo,
       base: this.base,
       versaoRascunho: this.versaoRascunho,
       banco: this.banco,
@@ -967,7 +998,8 @@ export function levarParaOutroDia<C extends { data: string }>(
   const movido = { ...conteudo, data: dataNova }
   const existente = local.ler(chaveNova) as Partial<RascunhoLocal<C>> | null
   const salvoEm = agora.toISOString()
-  if (existente && existente.v === 2 && existente.conteudo) {
+  // (A cópia de um dia que já foi salvo não é rascunho: fica de fora.)
+  if (existente && existente.v === 2 && existente.conteudo && existente.pendente) {
     const atual = tipo.completar(existente.conteudo, dataNova)
     const junto = tipo.mesclar(tipo.vazio(dataNova), atual, movido).resultado
     local.gravar(chaveNova, { ...existente, conteudo: junto, pendente: true, salvoEm })

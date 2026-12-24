@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { Session } from '@supabase/supabase-js'
+import { esquecerTudo } from './memoria'
 
 export type Papel = 'dono' | 'noite'
 
@@ -46,7 +47,7 @@ export function traduzirErroLogin(e: unknown): string {
   if (/same password|different from the old/i.test(msg)) return 'A nova senha precisa ser diferente da atual.'
   if (/for security purposes|only request this after|seconds/i.test(msg)) return 'Espere um minuto antes de pedir outro e-mail.'
   if (/expired|invalid.*(token|link)|otp/i.test(msg)) return 'O link expirou ou já foi usado. Peça um novo na tela de login.'
-  return msg || 'Não foi possível entrar.'
+  return msg || 'Não consegui entrar.'
 }
 
 /**
@@ -54,6 +55,7 @@ export function traduzirErroLogin(e: unknown): string {
  * pra o próximo que usar o aparelho não ver nada.
  */
 export function limparDadosLocais(): void {
+  esquecerTudo()
   try {
     const chaves: string[] = []
     for (let i = 0; i < localStorage.length; i++) {

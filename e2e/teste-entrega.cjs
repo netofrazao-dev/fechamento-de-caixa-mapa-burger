@@ -50,7 +50,7 @@ const relat = (extra = {}) => ({ id: uid(), data: NOITE, turno: 'noite', created
       campo: (nome) => page.getByRole('textbox', { name: nome, exact: true }),
       preencher: async (loc, v) => { await loc.fill(v); await loc.press('Tab') },
       quem: (nome) => page.getByRole('group', { name: 'Quem está fechando o caixa?' }).getByRole('button', { name: nome, exact: true }),
-      laranja: async (nome) => /\bbg-marca-700\b/.test(await tela.botao(nome).getAttribute('class')),
+      laranja: async (nome) => /\bbotao-primario\b/.test(await tela.botao(nome).getAttribute('class')),
       noTopo: () => page.waitForFunction(() => window.scrollY < 200, null, { timeout: 5000 }).then(() => true, () => false),
       shot: (nome, tudo = false) => page.screenshot({ path: `${SHOTS}/${nome}.png`, fullPage: tudo }),
       situacoes: async () => Promise.all(['Fechamento', 'Relatório', 'Enviar'].map(tela.situacao)).then((l) => l.join(' | ')),
@@ -76,8 +76,8 @@ const relat = (extra = {}) => ({ id: uid(), data: NOITE, turno: 'noite', created
     const l = []; const v = (c, m) => l.push([c, m])
     const db = criarDb2()
     const n = await aparelho(db)
-    await n.esperar('Para entregar antes de ir embora: fechamento e relatório, na ordem que quiser, e o envio do PDF.')
-    v((await n.texto()).includes('NOITE DE 03/11'), 'início, às 00h40: diz o que entregar antes de ir embora (noite de 03/11)')
+    await n.esperar('Para entregar antes de ir embora: fechamento, relatório e o envio do PDF.')
+    v((await n.texto()).includes('NOITE DE TERÇA, 03/11'), 'início, às 00h40: diz o que entregar antes de ir embora (noite de 03/11)')
     await n.shot('95-inicio-falta-tudo')
     await n.page.getByRole('link', { name: /Fazer o fechamento da noite/ }).click()
     await n.tela.parte('Fechamento').waitFor()
@@ -93,7 +93,7 @@ const relat = (extra = {}) => ({ id: uid(), data: NOITE, turno: 'noite', created
     await n.preencher(n.campo('Dinheiro no fechamento'), '290')
     v(await n.laranja('Ir para o relatório'), 'com o relatório vazio, o botão laranja leva para ele')
     await n.tela.botao('Ir para o relatório').click()
-    await n.esperar('Feito por Diogo, que fechou o caixa.')
+    await n.esperar('Feito por Diogo, que está no caixa.')
     v(/Fechamento\s*R\$ 290,00/.test(await n.texto(n.page.getByLabel('Dados do fechamento do dia'))), 'no relatório, o nome e o dinheiro do fechamento já aparecem, antes de salvar')
     await n.estoque('Coca KS', 12)
     await n.tela.botao('Fechamento').click()
@@ -133,7 +133,7 @@ const relat = (extra = {}) => ({ id: uid(), data: NOITE, turno: 'noite', created
     await n.tela.ir('Enviar')
     const caixa = await n.texto(n.page.getByRole('region', { name: 'Resumo do fechamento' }))
     const relatorio = await n.texto(n.page.getByRole('region', { name: 'Resumo do relatório' }))
-    v(/FALTOU DINHEIRO\s+R\$ 10,00/.test(caixa) && /Vendas da noite\s+R\$ 300,00/.test(caixa) && /Sangrias R\$ 32,50 · 1 vale\(s\)/.test(relatorio) && relatorio.includes('1 produto(s) contado(s)'), 'Enviar mostra o resumo das duas partes na mesma tela')
+    v(/FALTOU DINHEIRO\s+R\$ 10,00/.test(caixa) && /Vendas da noite\s+R\$ 300,00/.test(caixa) && /Sangrias R\$ 32,50 · 1 vale\b/.test(relatorio) && relatorio.includes('1 de 4 contados'), 'Enviar mostra o resumo das duas partes na mesma tela')
     lista = await n.tela.lista()
     v(!lista.includes('vale') && lista.includes(`Sem o ${BRENDI}.`) && (await n.laranja('Salvar e enviar')), 'o vale lançado sai da lista; falta o print do Brendi')
     await n.shot('96-enviar', true)
@@ -148,7 +148,7 @@ const relat = (extra = {}) => ({ id: uid(), data: NOITE, turno: 'noite', created
     await n.shot('97-noite-entregue')
     await n.page.getByRole('link', { name: 'Voltar ao início' }).click()
     await n.esperar('Noite completa: tudo salvo e enviado.')
-    v(/Noite enviada\s+PDF baixado às 00:40 · por Diogo/.test(await n.texto()), 'início: noite completa, com a hora do envio e quem estava no caixa')
+    v(/Enviar\s+PDF baixado às 00:40 · por Diogo/.test(await n.texto()), 'início: noite completa, com a hora do envio e quem estava no caixa')
     await n.shot('98-inicio-noite-entregue')
 
     // No computador da loja: também aparece entregue. Uma correção pede para enviar de novo.
@@ -180,7 +180,7 @@ const relat = (extra = {}) => ({ id: uid(), data: NOITE, turno: 'noite', created
     })
     await n.esperar('Falta o relatório para entregar a noite.')
     const cartao = n.page.getByRole('link', { name: /Fazer o relatório da noite/ })
-    v(/\bbg-marca-700\b/.test(await cartao.getAttribute('class')), 'só com o fechamento, o relatório fica em laranja no início')
+    v(/\bbotao-primario\b/.test(await cartao.getAttribute('class')), 'só com o fechamento, o relatório fica em laranja no início')
     await cartao.click()
     await n.esperar('Feito por Brenner')
     await n.estoque('Coca KS', 7)
@@ -256,7 +256,7 @@ const relat = (extra = {}) => ({ id: uid(), data: NOITE, turno: 'noite', created
     db.fechamentos.push(f, fech({ data: ANTIGA })); db.relatorios.push(r, antigo)
     const n = await aparelho(db)
     await n.esperar('Fechamento e relatório salvos. Falta enviar o PDF.')
-    v(/\bbg-marca-700\b/.test(await n.page.getByRole('link', { name: /Conferir e enviar/ }).getAttribute('class')), 'tudo salvo e não enviado: no início, o próximo passo (laranja) é enviar')
+    v(/\bbotao-primario\b/.test(await n.page.getByRole('link', { name: /Conferir e enviar/ }).getAttribute('class')), 'tudo salvo e não enviado: no início, o próximo passo (laranja) é enviar')
     // Os registros de hoje, abertos pelo Histórico ou por um link antigo, caem na tela da noite.
     await n.page.goto(`${BASE}/fechamento/${f.id}/editar`)
     await n.page.waitForURL(`**/novo?data=${NOITE}`)
@@ -350,7 +350,7 @@ const relat = (extra = {}) => ({ id: uid(), data: NOITE, turno: 'noite', created
     await caixa.page.getByRole('link', { name: 'Terminar', exact: true }).click()
     await caixa.esperar('Você está na noite de 03/11/2026, não na de hoje.')
     await caixa.tela.esperarSituacao('Relatório', 'Preenchendo')
-    v((await caixa.tela.aqui()) === 'Enviar' && (await caixa.texto()).includes('Fechado por Diogo') && (await caixa.texto()).includes('1 produto(s) contado(s)'), '"Terminar" abre em Enviar, com tudo o que tinha sido preenchido')
+    v((await caixa.tela.aqui()) === 'Enviar' && (await caixa.texto()).includes('Fechado por Diogo') && (await caixa.texto()).includes('1 de 4 contados'), '"Terminar" abre em Enviar, com tudo o que tinha sido preenchido')
     await caixa.tela.enviar()
     await caixa.esperar('Noite entregue')
     v(db.fechamentos.some((x) => x.data === NOITE && x.responsavel === 'Diogo') && db.relatorios.some((x) => x.data === NOITE && estoqueDe(x, 'Coca KS') === 5), 'e salva na noite certa')

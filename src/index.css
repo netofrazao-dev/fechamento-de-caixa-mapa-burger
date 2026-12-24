@@ -138,8 +138,57 @@ select:focus-visible {
 @utility botao-secundario {
   @apply rounded-xl bg-gray-100 font-semibold text-gray-800 transition-colors hover:bg-gray-200 disabled:opacity-50 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700;
 }
+/* Botão dentro do cartão escuro. */
+@utility botao-claro {
+  @apply inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-white/12 px-3.5 text-sm font-semibold text-white transition-colors hover:bg-white/20 disabled:opacity-40;
+}
+/* Botão vermelho: só para confirmar que é para apagar. */
+@utility botao-perigo {
+  @apply rounded-xl bg-red-700 font-semibold text-white shadow-sm transition-colors hover:bg-red-800 disabled:opacity-50;
+}
 @utility titulo-bloco {
   @apply text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400;
+}
+/* Campo de texto, data ou escolha. */
+@utility campo {
+  @apply w-full min-w-0 rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none transition-colors focus:border-marca-500 dark:border-gray-600 dark:bg-gray-900 dark:focus:border-marca-500;
+}
+/* Linha de lista que abre outra tela: a linha inteira é o botão. */
+@utility linha-toque {
+  @apply transition-colors hover:bg-gray-50 active:bg-gray-100 dark:hover:bg-gray-800/50 dark:active:bg-gray-800;
+}
+
+/*
+ * Rodapé preso com os botões da tela. No celular fica em cima do menu de baixo;
+ * no computador, encostado embaixo e ao lado do menu lateral.
+ */
+@utility rodape-fixo {
+  @apply fixed right-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] left-0 z-10 border-t border-gray-200 bg-white/95 backdrop-blur lg:bottom-0 lg:left-60 dark:border-gray-800 dark:bg-gray-900/95;
+}
+
+/* Lugar do que ainda está chegando. Aparece só se demorar um pouco: numa internet boa não pisca. */
+@utility esqueleto {
+  @apply rounded-lg bg-gray-200/80 dark:bg-gray-800;
+}
+@keyframes surgir {
+  from {
+    opacity: 0;
+  }
+}
+@utility surgir-depois {
+  animation: surgir 0.25s ease-out 0.2s backwards;
+}
+@utility surgir {
+  animation: surgir 0.18s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 @media print {

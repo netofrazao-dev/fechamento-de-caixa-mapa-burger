@@ -41,7 +41,7 @@ const DIA = '2026-11-03'
     await page.goto(`${BASE}/hoje`)
     await page.getByLabel('E-mail').fill(email); await page.getByLabel('Senha', { exact: true }).fill(senha)
     await page.getByRole('button', { name: /Entrar/ }).click()
-    await page.waitForURL(/\/hoje/)
+    await page.getByRole('navigation', { name: 'Navegação principal' }).waitFor() // o endereço já era /hoje antes de entrar: espera o menu
     return { context, page, texto, esperar, campo, preencher, abrir }
   }
 

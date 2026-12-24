@@ -1,8 +1,7 @@
 import { Trash2 } from 'lucide-react'
 import type { ConsumoItem, Funcionario } from '../types/fechamento'
-import { normalizarNome } from '../lib/vales'
 import { formatarMoeda } from '../lib/calculations'
-import { somarValores } from '../lib/vales'
+import { normalizarNome, somarValores } from '../lib/vales'
 import CampoMoeda from './CampoMoeda'
 import { BotaoAdicionar } from './ui'
 
@@ -23,14 +22,13 @@ export default function ListaConsumo({ value, onChange, placeholderPessoa = 'Pes
     onChange(value.map((it, idx) => (idx === i ? { ...it, [campo]: v } : it)))
 
   const total = somarValores(value.map((it) => it.valor))
-  const campo =
-    'flex-1 min-w-0 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-2.5 py-1.5 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500'
+  const campo = 'campo flex-1 px-2.5! py-2!'
 
   return (
     <div className="space-y-2">
       {value.map((it, i) => (
-        <div key={i} className="rounded-xl bg-gray-50 dark:bg-gray-800 p-2.5 space-y-1.5">
-          <div className="flex gap-1.5">
+        <div key={i} className="space-y-2 rounded-xl bg-gray-50 p-2.5 dark:bg-gray-800">
+          <div className="flex gap-2">
             {funcionarios ? (
               <SeletorPessoa
                 item={it}
@@ -62,7 +60,7 @@ export default function ListaConsumo({ value, onChange, placeholderPessoa = 'Pes
               onChange={(e) => atualizar(i, 'item', e.target.value)}
             />
           </div>
-          <div className="flex gap-1.5 items-center">
+          <div className="flex items-center gap-1">
             <div className="flex-1">
               <CampoMoeda compacto disabled={travado} ariaLabel={`Valor da linha ${i + 1}`} value={it.valor} onChange={(v) => atualizar(i, 'valor', v)} />
             </div>
@@ -70,17 +68,18 @@ export default function ListaConsumo({ value, onChange, placeholderPessoa = 'Pes
               type="button"
               disabled={travado}
               onClick={() => remover(i)}
-              className="shrink-0 p-2 text-gray-400 dark:text-gray-500 hover:text-red-500"
+              className="-mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-200/70 hover:text-red-700 disabled:opacity-40 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-red-400"
               aria-label={`Remover linha ${i + 1}`}
+              title="Tirar"
             >
-              <Trash2 size={15} />
+              <Trash2 size={17} />
             </button>
           </div>
         </div>
       ))}
 
       {value.length > 0 && (
-        <p className="text-right text-sm font-semibold text-gray-600 dark:text-gray-300 tabular-nums">Total: {formatarMoeda(total)}</p>
+        <p className="px-1 text-right text-sm font-semibold tabular-nums text-gray-900 dark:text-gray-100">Total: {formatarMoeda(total)}</p>
       )}
       <BotaoAdicionar disabled={travado} onClick={adicionar}>
         Adicionar
@@ -114,7 +113,7 @@ function SeletorPessoa({
     <select
       aria-label={rotulo}
       disabled={disabled}
-      className={`${classe} ${nomeSolto ? 'border-amber-400 dark:border-amber-700' : ''}`}
+      className={`${classe} ${nomeSolto ? 'border-amber-500! dark:border-amber-600!' : ''}`}
       value={atual?.id ?? (nomeSolto ? '__solto' : '')}
       onChange={(e) => {
         const f = funcionarios.find((x) => x.id === e.target.value)

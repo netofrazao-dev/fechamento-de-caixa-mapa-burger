@@ -1,5 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { RefreshCw, TriangleAlert } from 'lucide-react'
 import { ehArquivoDeVersaoAntiga } from '../lib/erros'
+import { Pagina, Vazio } from './ui'
 
 interface State {
   erro: Error | null
@@ -42,26 +44,23 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, St
     if (!erro) return this.props.children
     const versaoNova = ehVersaoNova(erro)
     return (
-      <div className="max-w-2xl mx-auto p-4">
-        <div role="alert" className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-5 space-y-3">
-          <h1 className="text-lg font-bold text-gray-900 dark:text-gray-100">
-            {versaoNova ? 'O sistema foi atualizado' : 'Algo deu errado nesta tela'}
-          </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            {versaoNova
-              ? 'Recarregue para usar a versão nova. O que você estava preenchendo fica salvo no rascunho.'
-              : 'Recarregue a página. O que você estava preenchendo fica salvo no rascunho. Se continuar, avise o responsável.'}
-          </p>
-          {!versaoNova && <p className="text-xs text-gray-400 break-words">Detalhe: {erro.message}</p>}
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 px-4 py-2.5 text-sm font-semibold text-white"
+      <Pagina>
+        <div role="alert">
+          <Vazio
+            icone={versaoNova ? RefreshCw : TriangleAlert}
+            titulo={versaoNova ? 'O sistema foi atualizado' : 'Algo deu errado nesta tela'}
+            acao={
+              <button type="button" onClick={() => window.location.reload()} className="botao-primario min-h-12 px-6 text-sm">
+                Recarregar
+              </button>
+            }
           >
-            Recarregar
-          </button>
+            {versaoNova ? 'Recarregue para usar a versão nova.' : 'Recarregue a página. Se continuar, avise o responsável.'} O que você estava preenchendo continua
+            guardado.
+            {!versaoNova && <span className="mt-2 block text-xs break-words">Detalhe: {erro.message}</span>}
+          </Vazio>
         </div>
-      </div>
+      </Pagina>
     )
   }
 }

@@ -1,7 +1,7 @@
 // Noite que passa da meia-noite: até as 5h vale o dia em que a noite começou,
 // e a tela que ficou aberta não perde nem troca de dia o que foi digitado.
 const { chromium } = require('playwright')
-const { criarDb2, handle2 } = require('./simulacao.cjs')
+const { criarDb2, handle2, uid } = require('./simulacao.cjs')
 const { telaDaNoite } = require('./noite.cjs')
 const SHOTS = process.argv[2]
 const BASE = process.env.BASE_URL || 'http://localhost:4173'
@@ -82,7 +82,7 @@ const NOITE_SEGUINTE = '2026-11-05T02:00:00Z' // 04/11 23:00
     const db = criarDb2()
     const n = await aparelho(db, 'noite@teste.com', 'senha-noite-123', MADRUGADA)
     await n.esperar('Fazer o fechamento da noite')
-    v((await n.texto()).includes('Noite de terça-feira, 03/11/2026') && (await n.texto()).includes('NOITE DE 03/11'), 'início mostra a noite de 03/11')
+    v((await n.texto()).includes('Noite de terça-feira, 03/11/2026') && (await n.texto()).includes('NOITE DE TERÇA, 03/11'), 'início mostra a noite de 03/11')
     await n.page.screenshot({ path: `${SHOTS}/70-madrugada-inicio.png`, fullPage: true })
     await n.fechar()
     v(await n.data() === '2026-11-03' && (await n.texto()).includes('até as 5h vale a noite que começou em 03/11/2026'), '"Fechar" às 00h20 abre a noite de 03/11 e explica')
@@ -109,7 +109,7 @@ const NOITE_SEGUINTE = '2026-11-05T02:00:00Z' // 04/11 23:00
   async function dono() {
     const linhas = []; const v = (c, m) => linhas.push([c, m])
     const d = await aparelho(criarDb2(), 'dono@teste.com', 'senha-forte-123', MADRUGADA)
-    await d.esperar('NOITE DE 03/11')
+    await d.esperar('NOITE DE TERÇA, 03/11')
     await d.fechar()
     v(await d.data() === '2026-11-03', 'dono: "Fechar" de madrugada também abre a noite de 03/11')
     await d.page.goto(`${BASE}/novo?data=2026-10-20&turno=manha`); await d.campo('Dinheiro no fechamento').waitFor()
@@ -117,7 +117,52 @@ const NOITE_SEGUINTE = '2026-11-05T02:00:00Z' // 04/11 23:00
     return linhas
   }
 
-  const partes = [['Tela que ficou aberta na virada do dia', telaAberta], ['Abrir e salvar depois da meia-noite', telaComDiaSalvo], ['Dono de madrugada', dono]]
+  /** Uma noite já fechada, só com o que os resumos somam. */
+  const fechada = (data, total, dif = 0) => ({
+    id: uid(), data, turno: 'noite', created_at: `${data}T23:50:00Z`, updated_at: `${data}T23:50:00.000001+00:00`, dinheiro_abertura: 0, dinheiro_fechamento: total,
+    pix_lc: 0, debito_lc: 0, credito_lc: 0, consumo_loja: 0, a_prazo: 0, ticket: 0, pix_brendi: 0, debito_brendi: 0, credito_brendi: 0, credito_online_brendi: 0, dinheiro_brendi: 0,
+    total_lc: total, total_brendi: 0, total_caixa: total, total_lc_sistema: total - dif, total_sistema: total - dif, total_vendas_lc: total, diferenca_original: dif, ajuste_tipo: null,
+    ajuste_valor: 0, ajuste_aplicado: 0, diferenca_final: dif, status: dif === 0 ? 'fechou' : dif > 0 ? 'sobrou' : 'faltou', observacoes: null, marmitas: [], suprimento: 0, suprimento_obs: null,
+    brendi_obs: null, responsavel: 'Neto', imagem1: null, imagem2: null,
+  })
+
+  async function viradaDoMes() {
+    const linhas = []; const v = (c, m) => linhas.push([c, m])
+    const db = criarDb2()
+    db.fechamentos = [fechada('2026-10-01', 200), fechada('2026-10-02', 300), fechada('2026-10-30', 250), fechada('2026-10-31', 250, -5)]
+    const d = await aparelho(db, 'dono@teste.com', 'senha-forte-123', '2026-11-01T22:00:00Z') // 01/11 19:00, domingo
+    const mesNoInicio = async () => (await d.page.getByRole('region', { name: 'Resumo do mês' }).innerText()).replace(/\u00a0/g, ' ')
+    await d.esperar('Os números de novembro aparecem aqui depois do primeiro fechamento.')
+    v(!(await mesNoInicio()).includes('%'), 'dia 1º, antes de fechar: o início não compara um mês vazio (daria -100%)')
+    await d.page.screenshot({ path: `${SHOTS}/72-dia-1-inicio.png`, fullPage: true })
+    await d.page.getByRole('link', { name: 'Ver todas' }).click()
+    await d.esperar('Sobras e faltas somadas')
+    v(/Em 2 dias, o caixa fechou certinho em 1 e faltou em 1\./.test(await d.texto()), 'o Histórico começa pelos últimos 7 dias, e não por um mês vazio')
+    await d.page.goto(`${BASE}/mensal`)
+    await d.page.getByRole('link', { name: 'Ver outubro' }).click()
+    await d.esperar('Em 4 dias, o caixa fechou certinho em 3 e faltou em 1.')
+    v(true, 'resumo do mês vazio: um botão leva para o mês que terminou')
+
+    // Dia 2, antes de fechar: só o dia 1º entra na conta (200 → 220), igual nas duas telas.
+    db.fechamentos.push(fechada('2026-11-01', 220))
+    await d.hora('2026-11-02T22:00:00Z')
+    await d.page.goto(`${BASE}/hoje`); await d.esperar('comparado aos mesmos dias de outubro')
+    const noInicio = (await mesNoInicio()).includes('+10%')
+    await d.page.getByRole('link', { name: 'Ver o mês' }).click(); await d.esperar('Comparado com outubro')
+    v(noInicio && (await d.texto()).includes('Total do caixa 10% maior que no mesmo período de outubro (até o dia 1)'), 'início e resumo do mês dão a mesma porcentagem, só com as noites já fechadas')
+    // Segunda-feira: a semana nova ainda está vazia.
+    await d.page.goto(`${BASE}/hoje`); await d.page.getByRole('link', { name: 'Ver a semana' }).click()
+    await d.esperar('26/10 a 01/11/2026')
+    v(true, 'segunda-feira, antes de fechar: "Ver a semana" abre a última que tem noites')
+    return linhas
+  }
+
+  const partes = [
+    ['Tela que ficou aberta na virada do dia', telaAberta],
+    ['Abrir e salvar depois da meia-noite', telaComDiaSalvo],
+    ['Dono de madrugada', dono],
+    ['Virada do mês e da semana', viradaDoMes],
+  ]
   const resultados = await Promise.all(partes.map(([, f]) => f()))
   partes.forEach(([titulo], i) => { console.log(`${i + 1}. ${titulo}`); resultados[i].forEach(([c, m]) => ok(c, m)) })
   ok(erros.length === 0, 'sem erros de JavaScript: ' + (erros.join(' | ') || 'nenhum'))

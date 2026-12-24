@@ -2,6 +2,7 @@ import { memo } from 'react'
 import { Info } from 'lucide-react'
 import { formatarMoeda, totalMarmitas } from '../lib/calculations'
 import type { ConteudoFechamento } from '../lib/mesclagem'
+import { plural } from '../lib/texto'
 import { somarValores } from '../lib/vales'
 import type { ResultadoCalculado } from '../types/fechamento'
 import BlocoLugar from './BlocoLugar'
@@ -29,7 +30,7 @@ function CamposFechamento({ c, mudar, resultado, faltaSistema }: Props) {
         <p className="flex gap-2 rounded-2xl border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/40 p-3.5 text-sm text-blue-900 dark:text-blue-200">
           <Info size={16} className="shrink-0 mt-0.5" />
           <span>
-            Este fechamento tem {totalMarmitas(marmitas)} marmita(s) contada(s) aqui (antes da mudança). Agora as marmitas são
+            Este fechamento tem {plural(totalMarmitas(marmitas), 'marmita contada', 'marmitas contadas')} aqui (antes da mudança). Agora as marmitas são
             contadas no <strong>Relatório do dia</strong>.
           </span>
         </p>
@@ -46,6 +47,7 @@ function CamposFechamento({ c, mudar, resultado, faltaSistema }: Props) {
       <BrendiForm
         value={c.brendi}
         onChange={(brendi) => mudar({ brendi })}
+        defaultAberto
         observacao={c.brendiObs}
         onObservacaoChange={(brendiObs) => mudar({ brendiObs })}
       />
@@ -55,7 +57,7 @@ function CamposFechamento({ c, mudar, resultado, faltaSistema }: Props) {
           <p className="flex gap-2">
             <Info size={16} className="shrink-0 mt-0.5" />
             <span>
-              Este fechamento tem {sangrias.length} sangria(s) lançada(s) antes (
+              Este fechamento tem {plural(sangrias.length, 'sangria lançada', 'sangrias lançadas')} antes (
               {formatarMoeda(somarValores(sangrias.map((s) => s.valor)))}):{' '}
               {sangrias.map((s) => s.motivo.trim() || 'sem motivo').join(', ')}. Agora as sangrias ficam só no{' '}
               <strong>Relatório do dia</strong>.

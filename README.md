@@ -43,10 +43,11 @@ a chave pública que fica dentro do app não abre mais nada.
 
 **G. Produtos do estoque:** rode `migration_v8_produtos_estoque.sql` (depois da v7). A lista de bebidas
 do "Estoque quente" passa a ficar em **Cadastros → Produtos do estoque**, onde dá para adicionar,
-renomear, desativar e reativar. Sem essa migração o relatório continua com a lista antiga.
+renomear, desativar e reativar. **Mudar a ordem** põe os produtos na sequência em que são contados (é só
+tocar neles na ordem). Sem essa migração o relatório continua com a lista antiga.
 
 **H. Loja fechada:** rode `migration_v9_loja_fechada.sql` (depois da v8). Permite marcar os dias em que a
-loja não abriu (folga, feriado): eles deixam de aparecer como "dia sem fechamento" na tela Hoje, no
+loja não abriu (folga, feriado): eles deixam de aparecer como "dia sem fechamento" no Início, no
 Histórico e nos resumos. Sem essa migração o resto do sistema funciona normalmente.
 
 **I. Marmitas no relatório e suprimento:** rode `migration_v10_marmitas_suprimento.sql` (depois da v9).
@@ -74,7 +75,8 @@ tem a contagem de marmitas nem "Funcionários que comeram". **Precisa dessa migr
 
 Para criar o login da noite: crie o usuário em Authentication → Users → Add user (com "Auto Confirm User") e rode
 `insert into public.usuarios_autorizados (email, nome, papel) values ('email@exemplo.com', 'Nome', 'noite') on conflict (email) do update set papel = 'noite', ativo = true;`
-O app tem uma página **Ajuda** (menu de baixo do login da noite, e no menu da conta) com o passo a passo.
+O app tem uma página **Ajuda** com o passo a passo: no computador, no menu do lado; no celular, no menu de baixo do
+login da noite e no ☰ do dono.
 
 **M. Observação do Brendi:** rode `migration_v15_obs_brendi.sql` (depois da v14). A parte do Brendi no fechamento
 ganha um campo de **observação** (ex.: "comanda 1234 fechada no Brendi, mas paga no balcão"). É só informação:
@@ -84,8 +86,8 @@ na busca do Histórico. **Precisa dessa migração** para salvar fechamentos nes
 **N. Quem fechou o caixa:** rode `migration_v16_quem_fechou.sql` (depois da v15) **antes** de publicar esta versão: sem
 ela o app novo não abre os relatórios nem salva. (A versão que está no ar continua funcionando com ela rodada.) O
 fechamento e o relatório passam a pedir **quem está fazendo**: um toque no nome. O nome aparece no histórico, na busca, no recibo e no PDF. A migração
-já deixa marcados Brenner, Neto, Diogo e Luciano; para mudar, **Cadastros → Funcionários → botão Caixa**. Os fechamentos
-antigos ficam sem nome. O resumo do mês (tela e PDF, só do dono) mostra quanto sobrou e faltou com cada pessoa.
+já deixa marcados Brenner, Neto, Diogo e Luciano; para mudar, em **Cadastros → Funcionários** toque no nome e ligue ou
+desligue **Fecha o caixa**. Os fechamentos antigos ficam sem nome. O resumo do mês (tela e PDF, só do dono) mostra quanto sobrou e faltou com cada pessoa.
 
 **O. Prints no fechamento:** rode `migration_v17_prints_fechamento.sql` (depois da v16) **antes** de publicar esta versão: sem
 ela o app novo não salva o fechamento. (A versão que está no ar continua funcionando com ela rodada.) Os dois prints do dia,
@@ -120,18 +122,26 @@ registra a verificação na tabela `sistema_verificacoes`. Ela não devolve nenh
 A mesma pessoa faz os dois ao mesmo tempo, indo e voltando, e entrega antes de ir embora (a loja vai das 17h às 00h, às vezes até
 1h). Por isso é uma tela só (`src/pages/Noite.tsx`), com três abas que têm endereço próprio: `/novo`, `/relatorios/novo` e
 `/enviar`. Os dois formulários ficam montados juntos: trocar de aba não salva nem perde nada.
+- **No computador** (tela de 1024 px ou mais, `src/lib/useLargo.ts`), o fechamento e o relatório ficam lado a lado, cada um rolando
+  sozinho, e o rodapé com o resultado fica sempre à vista. Enviar continua numa tela só dela.
 - **Enviar** mostra o resumo da noite, o que falta (com um botão que leva até o lugar) e um botão só, **Salvar e enviar**: salva o
   fechamento, depois o relatório (que copia dele a abertura, o fechamento do dinheiro e o nome) e manda o PDF.
 - **Só salvar** (em Outras opções) grava o que foi preenchido, sem enviar. O relatório ainda vazio fica de fora: gravado em branco,
   pareceria que já foi feito.
 - O que falta e o que pede confirmação está em `src/lib/noite.ts` (com testes). A marca de "noite enviada" fica no aparelho e na
   tabela `rascunhos` (`src/lib/envioNoite.ts`), com as versões enviadas: se algo mudar depois, a tela pede para enviar de novo.
+- **Contar o estoque** (`/estoque`, `ContagemEstoque.tsx`) abre por cima da noite, em tela cheia: feita para contar as bebidas com
+  o celular na mão, com teclado próprio e contas de fardo (3 × 12 + 5). Cada número já vai para o PC. "Não tem" conta zero, que é
+  diferente de não contado (`contado: true` no item; relatórios antigos com 0 valem como não contados). No computador, a contagem
+  também tem os campos dentro do relatório (`EstoqueForm.tsx`).
+- **Prints:** no celular, tirar foto ou escolher da galeria; no computador, escolher o arquivo ou copiar a tela e apertar Ctrl + V
+  (vai para o primeiro que estiver sem foto).
 - Correção de outros dias e dias antigos da manhã continuam nas telas separadas (`NovoFechamento.tsx` e `RelatorioForm.tsx`), com
   os mesmos campos (`CamposFechamento` e `CamposRelatorio`).
 
 ## Acerto do mês (vales + consumo)
-Aba **Vales → Acerto do mês**: para cada funcionário, **vales + consumo na loja = total a descontar
-do salário**. O consumo vem da seção "Consumo de funcionários" do relatório do dia, onde o
+Menu **Acerto do mês** (no celular, a segunda aba de **Vales**): para cada funcionário, **vales + consumo na
+loja = total a descontar do salário**. O consumo vem da seção "Consumo de funcionários" do relatório do dia, onde o
 funcionário é escolhido numa lista (não digitado).
 - Consumo antigo com nome que não bate com o cadastro aparece em destaque, com um seletor
   para corrigir; o acerto só fecha quando tudo estiver ligado a alguém.
@@ -140,22 +150,34 @@ funcionário é escolhido numa lista (não digitado).
   recusa. Reabrir exige motivo e fica no histórico.
 - PDF com resumo + uma folha por funcionário com declaração e assinatura; planilha (CSV).
 
-## Tela Hoje
-É a tela inicial: mostra se o fechamento e o relatório de hoje já foram feitos e enviados, o que ficou
-pendente (ontem sem fechamento/relatório, acerto do mês anterior aberto, cópia de segurança), o
-mês até agora comparado com os mesmos dias do mês anterior e os vales do mês.
+## Início
+É a tela que abre primeiro. No alto fica a noite de hoje, com os três passos (fechamento, relatório e
+enviar), o que já foi feito e o botão do próximo passo, mais o atalho para contar o estoque. Depois vem o que
+ficou pendente (noite por terminar, dias sem fechamento, acerto do mês anterior aberto) e as últimas noites.
+O dono também vê o mês até agora comparado com os mesmos dias do mês anterior, os últimos 7 dias num
+gráfico, os vales do mês e o lembrete da cópia de segurança.
+
+## Telas e menus
+- **No computador** o menu fica do lado, com tudo; **no celular**, o do dia a dia fica embaixo e o resto no ☰ do
+  alto. Os lugares e os nomes estão em `src/lib/navegacao.ts` (um nome só para cada tela).
+- As peças que se repetem (cabeçalho, bloco, número em destaque, aviso, abas, tela vazia, carregando) ficam em
+  `src/components/ui.tsx`, e as cores e os botões em `src/index.css`. Tela nova: comece por elas.
+- **Buscar dados de uma tela:** `useDados` (`src/lib/useDados.ts`) cuida do carregando, do erro com "Tentar de novo", de
+  atualizar sozinha e de mostrar na hora uma tela já vista. O que fica guardado para isso vive só enquanto o app está
+  aberto e é esquecido a cada mudança no banco e ao sair (`src/lib/memoria.ts`).
+- **Gráficos** em `src/components/graficos/`: sempre com o valor escrito, um toque (ou as setas do teclado) mostra o dia.
 
 ## App no celular
-O sistema é instalável (PWA): no Android aparece "Instalar app" (tela Hoje e menu); no iPhone,
-Compartilhar → Adicionar à Tela de Início. Abre em tela cheia, com atalhos (fechar caixa,
-relatório, enviar, vale). O service worker guarda só os arquivos do app — nunca dados do Supabase.
+O sistema é instalável (PWA): no Android aparece "Instalar" (no Início e no menu ☰); no iPhone,
+Compartilhar → Adicionar à Tela de Início. Abre em tela cheia, com atalhos (fechar caixa, contar
+o estoque, relatório, enviar, vale). O service worker guarda só os arquivos do app — nunca dados do Supabase.
 
 ## Cópias de segurança
 - **Automáticas:** a cada verificação da Vercel (3 em 3 dias) o banco guarda uma cópia completa
   (sem os prints) na tabela `copias_seguranca`; ficam as 10 mais recentes (~30 dias). Ninguém
   consegue apagá-las pelo app.
-- **No aparelho:** menu (ícone de pessoa) → *Cadastros, cópias e conta* → **Baixar cópia completa
-  agora** (arquivo `.json`). Guarde no Google Drive ou no e-mail uma vez por mês: é o que protege
+- **No aparelho:** menu **Cadastros** (no celular, dentro do ☰) → *Cópia de segurança* → **Baixar cópia
+  completa agora** (arquivo `.json`). Guarde no Google Drive ou no e-mail uma vez por mês: é o que protege
   contra perder a conta do Supabase. A mesma tela baixa qualquer cópia automática.
 - Para restaurar dados de uma cópia, peça ajuda (os dados vão de volta pelo SQL Editor).
 
@@ -195,16 +217,18 @@ pagamento, pratos, dia a dia e PDF (botão Enviar no celular).
 
 ## 4. Usar
 - `npm run dev` e abra http://localhost:5173
-- **Fechamento**: o caixa do dia (Caixa LC com abertura e suprimento, Brendi, conferência e os dois prints); o resultado aparece ao vivo no rodapé e o
-  sistema avisa antes de salvar se algo parecer errado (Total LC Sistema zerado, data de outro dia,
-  diferença grande sem observação). Valores aceitam vírgula ("12,50").
-- **Histórico**: dias com fechamento/relatório, atalhos de período e dias sem fechamento.
-- **Mensal**: totais do mês, dias sem fechamento, pratos mais vendidos e PDF.
-- **Relatórios**: relatório escrito do dia (um por data): marmitas por prato, estragos, consumo, sangrias e
-  vales e estoque. Abertura, suprimento, fechamento do dinheiro e os prints vêm sozinhos do fechamento do dia.
-- **Vales**: adiantamentos por funcionário (veja abaixo).
-- **Menu (ícone de pessoa)**: Cadastros (funcionários e pratos: renomear/desativar), trocar senha,
-  tema e Sair.
+- **Início**: a noite de hoje e o próximo passo, o que ficou pendente e como vai o mês.
+- **Fechar o caixa**: a noite inteira (fechamento, relatório e enviar). No fechamento: Caixa LC com abertura e suprimento,
+  Brendi, conferência, total de vendas e os dois prints; o resultado aparece ao vivo e o sistema avisa antes de salvar se
+  algo parecer errado (Total LC Sistema zerado, data de outro dia, diferença grande sem observação). Valores aceitam
+  vírgula ("12,50"). No relatório: consumo, cortesias, sangrias e vales e estoque; abertura, suprimento, fechamento do
+  dinheiro e os prints vêm sozinhos do fechamento.
+- **Histórico**: as noites, com atalhos de período, busca (nome, motivo, valor) e dias sem fechamento. No celular, a aba
+  **Relatórios** fica aqui dentro.
+- **Resumos** (dono): a semana e o mês em números e gráficos, comparados com o período anterior, e o PDF.
+- **Vales** e **Acerto do mês** (dono): adiantamentos por funcionário e quanto descontar de cada um (veja abaixo).
+- **Cadastros** (dono): funcionários, produtos do estoque, cópia de segurança e trocar a senha.
+- **Ajuda**, tema claro ou escuro e **Sair**: no fim do menu.
 
 ## Testes
 Rodam sozinhos no GitHub a cada pull request e a cada mudança no `main`
@@ -250,14 +274,19 @@ Para apagar um vale de verdade (só em caso extremo, pelo SQL Editor):
   outro aparelho fez: o app junta as duas versões (mesclagem de três vias em `src/lib/mesclagem.ts`)
   e grava só se ninguém gravou no meio (versão = `updated_at`); se alguém gravou, junta de novo e
   tenta outra vez (`src/lib/sincronia.ts`). Sem internet, tudo fica guardado no aparelho e vai depois.
-- As telas de consulta (Hoje, Relatórios, Vales, Histórico, resumos) se atualizam sozinhas ao voltar
+  Erro passageiro do servidor nunca vira "não tem nada na nuvem": o que está na tela fica, e o que faltou
+  enviar vai assim que ela responder. A mesma coisa mudada nos dois ao mesmo tempo: fica a do aparelho
+  que mandou por último e ele avisa para conferir.
+- **Abrir sem internet:** quem já entrou neste aparelho abre direto, mesmo com a sessão vencida (ela é
+  renovada quando a internet volta), e a noite aparece preenchida, mesmo já salva (cópia de 3 dias no aparelho).
+- As telas de consulta (Início, Histórico, Relatórios, Vales, resumos) se atualizam sozinhas ao voltar
   para elas.
-- Fechamentos e vales podem ser editados (lápis / botão "Editar").
+- Fechamentos e vales salvos podem ser corrigidos: botão **Editar** no fechamento, lápis no vale.
 - Datas usam o fuso local (não UTC), então à noite o "hoje" continua certo.
 - **Noite depois da meia-noite:** até as 5h, o fechamento e o relatório da noite abrem com a data do dia em que a
   noite começou. Para mudar esse horário: `HORA_FIM_DA_NOITE` em `src/lib/turno.ts`. A manhã segue o calendário.
 - Cálculos do caixa: `src/lib/calculations.ts` (fonte de verdade).
-- Produtos do estoque quente: `src/lib/produtos.ts`.
+- Produtos do estoque quente: em Cadastros; `src/lib/produtos.ts` é só a lista de reserva (banco sem a migração v8 ou sem internet).
 
 ## Impressora térmica (recibo de 80 mm)
 Os botões **Impressão** e **Recibo do caixa** (aba Enviar) e **PDF (impressão)** (fechamento salvo) baixam um recibo de 80 mm,

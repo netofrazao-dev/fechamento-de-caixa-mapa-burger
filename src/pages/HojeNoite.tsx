@@ -1,141 +1,59 @@
-import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertCircle, ChevronRight, CircleHelp, Moon } from 'lucide-react'
-import { listarFechamentos } from '../lib/fechamentoService'
-import { listarRelatorios } from '../lib/relatorioService'
-import { formatarMoeda, STATUS_COLOR, STATUS_LABEL, totalVendasDoDia } from '../lib/calculations'
-import { listarRascunhosAbertos, rascunhosDoAparelho, type RascunhoAberto } from '../lib/rascunhosAbertos'
-import { useAtualizacaoAutomatica, veioDaAtualizacao } from '../lib/useAtualizarAoVoltar'
-import { diaAnterior, diaDaSemana, formatarDataBr, formatarDiaMes, somarDias } from '../lib/datas'
-import { noitesPorTerminar } from '../lib/noite'
-import { diaDoTurno, noitePassouDaMeiaNoite, saudacao } from '../lib/turno'
-import CartoesNoite from '../components/CartoesNoite'
+import { ChevronRight, CircleHelp } from 'lucide-react'
 import { CaixaErro } from '../components/Avisos'
-import { IconeBloco } from '../components/ui'
-import type { Fechamento, RelatorioDiario } from '../types/fechamento'
+import CartaoNoite from '../components/CartaoNoite'
+import { Pendencias, Saudacao, UltimasNoites } from '../components/Inicio'
+import { IconeBloco, Pagina } from '../components/ui'
+import { diaAnterior, somarDias } from '../lib/datas'
+import { listarFechamentos } from '../lib/fechamentoService'
+import { noitesPorTerminar } from '../lib/noite'
+import { listarRelatorios } from '../lib/relatorioService'
+import { diaDoTurno } from '../lib/turno'
+import { useDados } from '../lib/useDados'
+import { useRascunhosAbertos } from '../lib/useRascunhosAbertos'
 
-/** Início do login da noite: o fechamento e o relatório da noite de hoje e as últimas noites. */
+/** Início do login da noite: a noite de hoje, o que ficou por terminar e as últimas noites. */
 export default function HojeNoite() {
   // Depois da meia-noite, a noite em andamento ainda é a do dia anterior.
   const hoje = diaDoTurno('noite')
-  const madrugada = noitePassouDaMeiaNoite()
   const ontem = diaAnterior(hoje)
-  const [dados, setDados] = useState<{ fechamentos: Fechamento[]; relatorios: RelatorioDiario[] } | null>(null)
-  const [falhou, setFalhou] = useState(false)
-  const [tentativa, setTentativa] = useState(0)
-  const [rascunhos, setRascunhos] = useState<RascunhoAberto[]>(() => rascunhosDoAparelho())
-  const versaoAuto = useAtualizacaoAutomatica(120_000)
-  const vistaAuto = useRef(versaoAuto)
+  const { rascunhos } = useRascunhosAbertos()
+  const { dados, erro, recarregar } = useDados(
+    `inicio-noite|${hoje}`,
+    async () => {
+      const periodo = { dataInicio: somarDias(hoje, -30), dataFim: hoje }
+      const [fechamentos, relatorios] = await Promise.all([listarFechamentos(periodo), listarRelatorios(periodo)])
+      return { fechamentos: fechamentos.filter((f) => f.turno === 'noite'), relatorios: relatorios.filter((r) => r.turno === 'noite') }
+    },
+    { erro: 'Não consegui carregar os dados agora.', intervaloMs: 120_000 },
+  )
 
-  useEffect(() => {
-    let ativo = true
-    const automatica = veioDaAtualizacao(vistaAuto, versaoAuto)
-    const inicio = somarDias(hoje, -30)
-    Promise.all([listarFechamentos({ dataInicio: inicio, dataFim: hoje }), listarRelatorios({ dataInicio: inicio, dataFim: hoje })])
-      .then(([fechamentos, relatorios]) => {
-        if (!ativo) return
-        setFalhou(false)
-        setDados({ fechamentos: fechamentos.filter((f) => f.turno === 'noite'), relatorios: relatorios.filter((r) => r.turno === 'noite') })
-      })
-      .catch(() => ativo && !automatica && setFalhou(true))
-    listarRascunhosAbertos().then((l) => ativo && setRascunhos(l))
-    return () => {
-      ativo = false
-    }
-  }, [hoje, tentativa, versaoAuto])
-
-  const fechamentoHoje = dados?.fechamentos.find((f) => f.data === hoje)
-  const relatorioHoje = dados?.relatorios.find((r) => r.data === hoje)
+  const antes = (dados?.fechamentos ?? []).filter((f) => f.data < hoje)
   // Ontem sem nada só é cobrado quando o turno da noite já está sendo usado (teve alguma noite antes).
-  const usaNoite = Boolean(dados && dados.fechamentos.some((f) => f.data < hoje))
-  const pendencias = dados ? noitesPorTerminar({ ontem, ...dados, rascunhos }).filter((p) => usaNoite || !p.semNada) : []
-  const ultimas = (dados?.fechamentos ?? []).filter((f) => f.data < hoje).slice(0, 7)
+  const pendencias = dados ? noitesPorTerminar({ ontem, ...dados, rascunhos }).filter((p) => antes.length > 0 || !p.semNada) : []
 
   return (
-    <div className="max-w-2xl mx-auto p-4 space-y-3 pb-24">
-      <header>
-        <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">{saudacao()}!</h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          {madrugada ? `Noite de ${diaDaSemana(hoje)}` : diaDaSemana(hoje).charAt(0).toUpperCase() + diaDaSemana(hoje).slice(1)}, {formatarDataBr(hoje)}
-        </p>
-      </header>
-
-      {falhou && (
-        <CaixaErro
-          onTentarDeNovo={() => {
-            setFalhou(false)
-            setTentativa((t) => t + 1)
-          }}
-        >
-          Não consegui carregar os dados agora (sem internet?). Os botões abaixo continuam funcionando.
-        </CaixaErro>
-      )}
-
-      <h2 className="titulo-bloco px-1 pt-1 flex items-center gap-1.5">
-        <Moon size={13} aria-hidden /> {madrugada ? `Noite de ${formatarDiaMes(hoje)}` : 'Hoje à noite'}
-      </h2>
-      <CartoesNoite
+    <Pagina>
+      <Saudacao />
+      {erro && <CaixaErro onTentarDeNovo={recarregar}>{erro} Os botões abaixo continuam funcionando.</CaixaErro>}
+      <CartaoNoite
         dia={hoje}
-        fechamento={fechamentoHoje}
-        relatorio={relatorioHoje}
+        fechamento={dados?.fechamentos.find((f) => f.data === hoje)}
+        relatorio={dados?.relatorios.find((r) => r.data === hoje)}
         rascunhos={rascunhos}
-        carregando={!dados}
-        falhou={falhou}
+        carregando={!dados && !erro}
+        falhou={Boolean(erro)}
       />
-
-      {pendencias.length > 0 && (
-        <section className="rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/70 p-4 space-y-2">
-          <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-900 dark:text-amber-200">
-            <AlertCircle size={15} /> Precisa de atenção
-          </p>
-          <ul className="space-y-2">
-            {pendencias.map((p) => (
-              <li key={p.texto} className="flex items-center justify-between gap-3 text-sm text-amber-900 dark:text-amber-200">
-                <span>{p.texto}</span>
-                <Link to={p.link} className="shrink-0 rounded-lg bg-white/80 dark:bg-gray-900/60 px-2.5 py-1 text-xs font-semibold">
-                  {p.acao}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <Link to="/ajuda" className="cartao p-4 flex items-center gap-3">
+      <Pendencias itens={pendencias} />
+      {dados && <UltimasNoites fechamentos={antes.slice(0, 7)} relatorios={dados.relatorios} />}
+      <Link to="/ajuda" className="cartao linha-toque flex items-center gap-3 p-4">
         <IconeBloco icone={CircleHelp} />
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Como usar o sistema</p>
-          <p className="text-xs text-gray-500 dark:text-gray-400">Passo a passo do fechamento e do relatório da noite.</p>
-        </div>
-        <ChevronRight size={18} className="text-gray-500 dark:text-gray-400 shrink-0" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-gray-900 dark:text-gray-100">Como usar o sistema</span>
+          <span className="block text-xs text-gray-600 dark:text-gray-300">Passo a passo do fechamento e do relatório da noite.</span>
+        </span>
+        <ChevronRight size={18} className="shrink-0 text-gray-400" aria-hidden />
       </Link>
-
-      {ultimas.length > 0 && (
-        <>
-          <h2 className="titulo-bloco px-1 pt-3">Últimas noites</h2>
-          <section className="cartao divide-y divide-gray-100 dark:divide-gray-800">
-            {ultimas.map((f) => {
-              const vendas = totalVendasDoDia(f)
-              return (
-                <Link key={f.id} to={`/fechamento/${f.id}`} className="flex items-center justify-between gap-3 px-4 py-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                      {formatarDataBr(f.data)} <span className="font-normal text-gray-500 dark:text-gray-400">{diaDaSemana(f.data)}</span>
-                    </p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 tabular-nums">
-                      {vendas !== null ? `Vendas ${formatarMoeda(vendas)}` : `Caixa ${formatarMoeda(f.resultado.totalCaixa)}`}
-                      {f.responsavel && ` · ${f.responsavel}`}
-                    </p>
-                  </div>
-                  <span className={`shrink-0 text-[10px] font-semibold rounded-full border px-2 py-0.5 ${STATUS_COLOR[f.resultado.status]}`}>
-                    {STATUS_LABEL[f.resultado.status]}
-                  </span>
-                </Link>
-              )
-            })}
-          </section>
-        </>
-      )}
-    </div>
+    </Pagina>
   )
 }

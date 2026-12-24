@@ -15,7 +15,7 @@ import BlocoLugar from './BlocoLugar'
 import BlocoPrints from './BlocoPrints'
 import EscolhaResponsavel from './EscolhaResponsavel'
 import MiniaturasPrints from './MiniaturasPrints'
-import { CabecalhoBloco } from './ui'
+import { Aviso, CabecalhoBloco } from './ui'
 
 export type AcaoNoite = 'enviar' | 'salvar'
 
@@ -49,6 +49,8 @@ interface Props {
   aviso: string | null
   /** O dono também abre o relatório salvo (onde dá para excluir). */
   dono: boolean
+  /** Produtos que entram na contagem do estoque (null = ainda buscando). */
+  produtosEstoque: string[] | null
   onIr: (aba: AbaNoite, lugar: Lugar) => void
   onNome: (nome: string) => void
   onSalvar: () => void
@@ -63,74 +65,78 @@ export default function EnviarNoite(p: Props) {
   const antigos = printsAntigos(r.c)
 
   return (
-    <>
-      <Situacao {...p} />
+    <div className="space-y-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0">
+      <div className="space-y-3 lg:space-y-4">
+        <Situacao {...p} />
 
-      {!vazia && p.perguntarNome && (
-        <BlocoLugar lugar="quem-enviar">
-          <section className="cartao p-4">
-            <EscolhaResponsavel
-              titulo="Quem está fechando o caixa?"
-              value={f.c.responsavel}
-              onChange={p.onNome}
-              erro={p.perguntando && !nome ? 'Toque no nome de quem está fechando o caixa.' : null}
-            />
-          </section>
-        </BlocoLugar>
-      )}
-
-      <ResumoFechamento f={f} semCaixa={semCaixa} buscando={p.buscando} faltaSistema={p.faltaSistema} onMudar={() => p.onIr('fechamento', 'lc')} />
-      <ResumoRelatorio r={r} quemFechou={nome} onIr={(lugar) => p.onIr('relatorio', lugar)} />
-
-      {!vazia && (
-        <>
-          <BlocoLugar lugar="prints-enviar">
-            <BlocoPrints
-              titulo="Prints"
-              subtitulo="São os mesmos do fechamento. Vão junto no PDF."
-              imagem1={f.c.imagem1}
-              imagem2={f.c.imagem2}
-              onChange={f.mudar}
-            >
-              {antigos.length > 0 && <MiniaturasPrints prints={antigos} />}
-            </BlocoPrints>
+        {!vazia && p.perguntarNome && (
+          <BlocoLugar lugar="quem-enviar">
+            <section className="cartao p-4">
+              <EscolhaResponsavel
+                titulo="Quem está fechando o caixa?"
+                value={f.c.responsavel}
+                onChange={p.onNome}
+                erro={p.perguntando && !nome ? 'Toque no nome de quem está fechando o caixa.' : null}
+              />
+            </section>
           </BlocoLugar>
+        )}
 
-          <section className="cartao p-4 space-y-3" aria-label="Outras opções">
-            <h2 className="titulo-bloco">Outras opções</h2>
-            <div className="grid grid-cols-2 gap-2">
-              {p.faltaSalvar && (
-                <Opcao icone={<Save size={17} />} titulo="Só salvar" texto="Sem enviar agora" disabled={ocupado} onClick={p.onSalvar} />
-              )}
-              <Opcao icone={<Printer size={17} />} titulo="Impressão" texto="Noite toda, em 80 mm" disabled={ocupado} onClick={p.onImprimir} />
-              {!semCaixa && (
-                <Opcao icone={<Receipt size={17} />} titulo="Recibo do caixa" texto="Só o fechamento, em 80 mm" disabled={ocupado} onClick={p.onRecibo} />
-              )}
-            </div>
-            {(f.sinc.estado.banco || (p.dono && r.sinc.estado.banco)) && (
-              <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-gray-600 dark:text-gray-300">
-                {f.sinc.estado.banco && (
-                  <Link to={`/fechamento/${f.sinc.estado.banco.id}`} className="underline">
-                    Ver o fechamento salvo
-                  </Link>
-                )}
-                {p.dono && r.sinc.estado.banco && (
-                  <Link to={`/relatorios/${r.sinc.estado.banco.id}`} className="underline">
-                    Ver o relatório salvo
-                  </Link>
-                )}
-              </p>
-            )}
-          </section>
-        </>
-      )}
+        <ResumoFechamento f={f} semCaixa={semCaixa} buscando={p.buscando} faltaSistema={p.faltaSistema} onMudar={() => p.onIr('fechamento', 'lc')} />
+      </div>
+      <div className="space-y-3 lg:space-y-4">
+        <ResumoRelatorio r={r} quemFechou={nome} produtosEstoque={p.produtosEstoque} onIr={(lugar) => p.onIr('relatorio', lugar)} />
 
-      {situacao === 'enviado' && envio && (
-        <Link to="/hoje" className="block rounded-xl py-3 text-center text-sm font-semibold text-gray-700 dark:text-gray-200 underline">
-          Voltar ao início
-        </Link>
-      )}
-    </>
+        {!vazia && (
+          <>
+            <BlocoLugar lugar="prints-enviar">
+              <BlocoPrints
+                titulo="Prints"
+                subtitulo="São os mesmos do fechamento. Vão junto no PDF."
+                imagem1={f.c.imagem1}
+                imagem2={f.c.imagem2}
+                onChange={f.mudar}
+              >
+                {antigos.length > 0 && <MiniaturasPrints prints={antigos} />}
+              </BlocoPrints>
+            </BlocoLugar>
+
+            <section className="cartao p-4 space-y-3" aria-label="Outras opções">
+              <h2 className="titulo-bloco">Outras opções</h2>
+              <div className="grid grid-cols-2 gap-2">
+                {p.faltaSalvar && (
+                  <Opcao icone={<Save size={17} />} titulo="Só salvar" texto="Sem enviar agora" disabled={ocupado} onClick={p.onSalvar} />
+                )}
+                <Opcao icone={<Printer size={17} />} titulo="Impressão" texto="Noite toda, em 80 mm" disabled={ocupado} onClick={p.onImprimir} />
+                {!semCaixa && (
+                  <Opcao icone={<Receipt size={17} />} titulo="Recibo do caixa" texto="Só o fechamento, em 80 mm" disabled={ocupado} onClick={p.onRecibo} />
+                )}
+              </div>
+              {(f.sinc.estado.banco || (p.dono && r.sinc.estado.banco)) && (
+                <p className="flex flex-wrap gap-x-5 gap-y-2 text-[13px] font-semibold text-gray-700 dark:text-gray-200">
+                  {f.sinc.estado.banco && (
+                    <Link to={`/fechamento/${f.sinc.estado.banco.id}`} className="underline underline-offset-2">
+                      Ver o fechamento salvo
+                    </Link>
+                  )}
+                  {p.dono && r.sinc.estado.banco && (
+                    <Link to={`/relatorios/${r.sinc.estado.banco.id}`} className="underline underline-offset-2">
+                      Ver o relatório salvo
+                    </Link>
+                  )}
+                </p>
+              )}
+            </section>
+          </>
+        )}
+
+        {situacao === 'enviado' && envio && (
+          <Link to="/hoje" className="botao-secundario flex min-h-12 items-center justify-center text-sm">
+            Voltar ao início
+          </Link>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -140,11 +146,7 @@ function Situacao(p: Props) {
   const mensagens = (
     <>
       {erro && <CaixaErro>{erro}</CaixaErro>}
-      {aviso && (
-        <div role="status" className="flex items-start gap-2 rounded-xl bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-900/70 px-4 py-3 text-sm text-green-800 dark:text-green-300">
-          <CheckCircle2 size={16} className="shrink-0 mt-0.5" /> <span>{aviso}</span>
-        </div>
-      )}
+      {aviso && <Aviso tom="sucesso">{aviso}</Aviso>}
     </>
   )
 
@@ -253,7 +255,7 @@ function Itens({ itens, onIr }: Pick<Props, 'itens' | 'onIr'>) {
           <button
             type="button"
             onClick={() => onIr(i.aba, i.lugar)}
-            className="shrink-0 rounded-lg bg-gray-100 px-3 py-2 text-xs font-semibold text-gray-800 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
+            className="botao-secundario min-h-10 shrink-0 px-3.5 text-[13px]"
           >
             {i.acao}
           </button>
@@ -269,7 +271,7 @@ function BotaoMudar({ texto, onClick }: { texto: string; onClick: () => void }) 
       type="button"
       onClick={onClick}
       aria-label={`${texto} o fechamento`}
-      className="shrink-0 rounded-lg bg-gray-100 px-3 py-2 text-xs font-semibold text-gray-800 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
+      className="botao-secundario min-h-10 shrink-0 px-3.5 text-[13px]"
     >
       {texto}
     </button>
@@ -295,7 +297,7 @@ function ResumoFechamento({ f, semCaixa, buscando, faltaSistema, onMudar }: Pick
         acao={<BotaoMudar texto={semCaixa ? 'Preencher' : 'Mudar'} onClick={onMudar} />}
       />
       {semCaixa ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400">{buscando ? 'Buscando...' : 'Nada preenchido ainda.'}</p>
+        <p className="text-sm text-gray-600 dark:text-gray-300">{buscando ? 'Buscando...' : 'Nada preenchido ainda.'}</p>
       ) : (
         <>
           {faltaSistema ? (
@@ -331,8 +333,9 @@ function ResumoFechamento({ f, semCaixa, buscando, faltaSistema, onMudar }: Pick
   )
 }
 
-function ResumoRelatorio({ r, quemFechou, onIr }: { r: FormRelatorio; quemFechou: string; onIr: (lugar: Lugar) => void }) {
+function ResumoRelatorio({ r, quemFechou, produtosEstoque, onIr }: { r: FormRelatorio; quemFechou: string; produtosEstoque: string[] | null; onIr: (lugar: Lugar) => void }) {
   const { c } = r
+  const estoque = resumoEstoque(c.estoqueQuente, produtosEstoque)
   const outro = c.responsavel.trim() && c.responsavel.trim() !== quemFechou ? c.responsavel.trim() : ''
   const partes: { lugar: Lugar; titulo: string; resumo: string; vazio: boolean; alerta?: boolean }[] = [
     { lugar: 'consumo', titulo: 'Consumo de funcionários', resumo: resumoConsumo(c.consumoLojaMensal, 'Nenhum'), vazio: c.consumoLojaMensal.length === 0 },
@@ -345,7 +348,7 @@ function ResumoRelatorio({ r, quemFechou, onIr }: { r: FormRelatorio; quemFechou
       vazio: c.sangrias.length === 0 && !r.vales?.length,
       alerta: sangriaSemMotivo(c.sangrias),
     },
-    { lugar: 'estoque', titulo: 'Estoque quente', resumo: resumoEstoque(c.estoqueQuente), vazio: !c.estoqueQuente.itens.some((i) => i.quantidade > 0) },
+    { lugar: 'estoque', titulo: 'Estoque quente', resumo: estoque, vazio: estoque === 'Nada contado' },
   ]
   return (
     <section className="cartao p-4 space-y-2" aria-label="Resumo do relatório">
@@ -353,15 +356,15 @@ function ResumoRelatorio({ r, quemFechou, onIr }: { r: FormRelatorio; quemFechou
       <ul className="divide-y divide-gray-200 dark:divide-gray-800">
         {partes.map((x) => (
           <li key={x.lugar}>
-            <button type="button" onClick={() => onIr(x.lugar)} className="flex w-full items-center gap-2 py-2.5 text-left">
+            <button type="button" onClick={() => onIr(x.lugar)} className="linha-toque -mx-2 flex w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 py-2.5 text-left">
               <span className="min-w-0 flex-1">
-                <span className="block text-sm text-gray-700 dark:text-gray-200">{x.titulo}</span>
+                <span className="block text-sm font-medium text-gray-900 dark:text-gray-100">{x.titulo}</span>
                 <span
-                  className={`block text-xs ${
+                  className={`block text-[13px] ${
                     x.alerta
                       ? 'font-semibold text-red-700 dark:text-red-400'
                       : x.vazio
-                        ? 'text-gray-500 dark:text-gray-400'
+                        ? 'text-gray-600 dark:text-gray-300'
                         : 'font-semibold text-gray-900 dark:text-gray-100'
                   }`}
                 >
@@ -383,14 +386,14 @@ function Opcao({ icone, titulo, texto, disabled, onClick }: { icone: ReactNode; 
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="flex items-center gap-2.5 rounded-xl bg-gray-100 px-3 py-2.5 text-left text-gray-800 hover:bg-gray-200 disabled:opacity-50 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
+      className="botao-secundario flex min-h-14 items-center gap-2.5 px-3 py-2 text-left"
     >
       <span className="shrink-0 text-gray-600 dark:text-gray-300" aria-hidden>
         {icone}
       </span>
       <span className="min-w-0">
         <span className="block text-sm font-semibold">{titulo}</span>
-        <span className="block text-[11px] leading-tight text-gray-500 dark:text-gray-400">{texto}</span>
+        <span className="block text-xs leading-tight font-normal text-gray-600 dark:text-gray-300">{texto}</span>
       </span>
     </button>
   )

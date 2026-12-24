@@ -4,6 +4,7 @@
  */
 import type { Fechamento, StatusFechamento } from '../types/fechamento'
 import { formatarMoeda, totalVendasDoDia } from './calculations'
+import { plural } from './texto'
 import { normalizarNome, somarValores } from './vales'
 
 export interface ItemPagamento {
@@ -132,6 +133,13 @@ export function statusPorDiferenca(diferenca: number): StatusFechamento {
   return diferenca > 0 ? 'sobrou' : 'faltou'
 }
 
+/** Cor do texto de uma sobra ou falta. */
+export const COR_DIFERENCA: Record<StatusFechamento, string> = {
+  fechou: 'text-green-700 dark:text-green-400',
+  sobrou: 'text-blue-700 dark:text-blue-400',
+  faltou: 'text-red-700 dark:text-red-400',
+}
+
 /** Título e frase explicando o resultado do caixa. */
 export function situacaoDoCaixa(diferencaFinal: number, ajusteAplicado = 0): {
   status: StatusFechamento
@@ -189,7 +197,7 @@ export function resumoDoMes(params: {
 
   const frases = [
     // Sem somar o total do caixa do período: o dinheiro contado tem o troco de abertura dentro (não é "vendas").
-    `${dias.length} dia(s) com fechamento: o caixa fechou certinho em ${fechou}, sobrou em ${sobrou} e faltou em ${faltou}.`,
+    `${plural(dias.length, 'dia')} com fechamento: o caixa fechou certinho em ${fechou}, sobrou em ${sobrou} e faltou em ${faltou}.`,
     statusPorDiferenca(diferenca) === 'fechou'
       ? `Somando ${periodo}, as diferenças se compensaram: saldo zero.`
       : `Somando ${periodo}, ${diferenca > 0 ? 'sobraram' : 'faltaram'} ${formatarMoeda(Math.abs(diferenca))} no total.`,
@@ -203,6 +211,6 @@ export function resumoDoMes(params: {
   if (totalMarmitas > 0) {
     frases.push(`Marmitas vendidas: ${totalMarmitas} (média de ${Math.round(totalMarmitas / dias.length)} por dia).`)
   }
-  if (diasSemFechamento > 0) frases.push(`Atenção: ${diasSemFechamento} dia(s) sem fechamento registrado.`)
+  if (diasSemFechamento > 0) frases.push(`Atenção: ${plural(diasSemFechamento, 'dia')} sem fechamento registrado.`)
   return frases
 }

@@ -28,7 +28,7 @@ export default function MiniaturasPrints({
                 aria-label={`${grande ? 'Diminuir' : 'Ver grande'}: ${p.nome}`}
                 className="block w-full"
               >
-                <img src={p.dataUrl} alt={p.nome} className={grande ? 'w-full h-auto' : 'w-full aspect-square object-cover'} />
+                <img src={p.dataUrl} alt={p.nome} className={grande ? 'w-full h-auto' : 'aspect-square w-full object-cover object-top'} />
               </button>
               {onRemover && podeRemover?.(p.nome) && (
                 <button

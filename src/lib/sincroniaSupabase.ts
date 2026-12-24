@@ -1,8 +1,6 @@
 import { supabase } from './supabase'
 import { PREFIXO_FOTO } from './mesclagem'
-import { ehFalhaDeRede, type ArmazemLocal, type ArmazemRemoto, type EnvelopeRascunho } from './sincronia'
-
-export { ehFalhaDeRede }
+import type { ArmazemLocal, ArmazemRemoto, EnvelopeRascunho } from './sincronia'
 
 /**
  * Onde a sincronia guarda as coisas de verdade: a tabela `rascunhos` do
@@ -16,7 +14,6 @@ const TEMPO_LIMITE_MS = 15_000
 
 interface RespostaSupabase {
   error: { code?: string; message?: string } | null
-  status?: number
 }
 
 /** Sinal que cancela a requisição se a internet travar (para não prender o salvar). */
@@ -24,14 +21,21 @@ export function tempoLimite(ms = TEMPO_LIMITE_MS): AbortSignal | undefined {
   return typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(ms) : undefined
 }
 
+/** Não passa sozinho: banco sem a tabela de rascunhos, ou login sem permissão nela. */
+const SEM_RASCUNHOS = ['42P01', 'PGRST205', '42501']
+
 /**
- * Resultado de uma operação na nuvem: undefined = sem internet;
- * outro erro (tabela faltando, permissão) = segue sem rascunho compartilhado.
+ * 'sem-rascunhos' = segue sem o rascunho compartilhado. Qualquer outro erro (internet, servidor
+ * ocupado, sessão vencida) é 'agora-nao': nunca vira "não tem nada na nuvem", senão o que veio do
+ * outro aparelho sumiria da tela até a próxima conferência.
  */
-function falhou(r: RespostaSupabase): 'rede' | 'outro' | null {
+export function motivoDaFalha(r: RespostaSupabase): 'agora-nao' | 'sem-rascunhos' | null {
   if (!r.error) return null
-  return ehFalhaDeRede({ status: r.status, message: r.error.message }) ? 'rede' : 'outro'
+  return SEM_RASCUNHOS.includes(r.error.code ?? '') ? 'sem-rascunhos' : 'agora-nao'
 }
+
+/** O aparelho sabe que está sem internet: nem tenta (a renovação do login ficaria insistindo por muitos segundos). */
+const semRede = () => typeof navigator !== 'undefined' && navigator.onLine === false
 
 function linhaFoto(assinatura: string): string {
   return PREFIXO_LINHA_FOTO + assinatura.slice(PREFIXO_FOTO.length)
@@ -44,10 +48,11 @@ function comSinal<T extends { abortSignal: (s: AbortSignal) => T }>(q: T): T {
 
 export const remotoSupabase: ArmazemRemoto = {
   async ler(chave) {
+    if (semRede()) return undefined
     try {
       const r = await comSinal(supabase.from('rascunhos').select('dados').eq('chave', chave)).maybeSingle()
-      const f = falhou(r)
-      if (f) return f === 'rede' ? undefined : null
+      const f = motivoDaFalha(r)
+      if (f) return f === 'agora-nao' ? undefined : null
       const dados = (r.data as { dados: EnvelopeRascunho } | null)?.dados
       return dados && dados.v === 2 ? dados : null
     } catch {
@@ -56,12 +61,13 @@ export const remotoSupabase: ArmazemRemoto = {
   },
 
   async versao(chave) {
+    if (semRede()) return undefined
     try {
       const r = await comSinal(supabase.from('rascunhos').select('versao:dados->>versao').eq('chave', chave))
         .retry(false)
         .maybeSingle()
-      const f = falhou(r)
-      if (f) return f === 'rede' ? undefined : null
+      const f = motivoDaFalha(r)
+      if (f) return f === 'agora-nao' ? undefined : null
       return (r.data as { versao: string | null } | null)?.versao ?? null
     } catch {
       return undefined
@@ -69,13 +75,14 @@ export const remotoSupabase: ArmazemRemoto = {
   },
 
   async gravar(chave, env, esperado) {
+    if (semRede()) return undefined
     try {
       if (esperado === null) {
         const r = await comSinal(supabase.from('rascunhos').insert({ chave, dados: env, salvo_em: env.salvoEm }))
         if (!r.error) return true
         if (r.error.code === '23505') return false // alguém criou antes
         // Sem a tabela de rascunhos: segue só com o banco (não trava a tela).
-        return falhou(r) === 'rede' ? undefined : 'indisponivel'
+        return motivoDaFalha(r) === 'agora-nao' ? undefined : 'indisponivel'
       }
       const r = await comSinal(
         supabase
@@ -85,8 +92,8 @@ export const remotoSupabase: ArmazemRemoto = {
           .eq('dados->>versao', esperado)
           .select('chave'),
       )
-      const f = falhou(r)
-      if (f) return f === 'rede' ? undefined : 'indisponivel'
+      const f = motivoDaFalha(r)
+      if (f) return f === 'agora-nao' ? undefined : 'indisponivel'
       return ((r.data as unknown[] | null)?.length ?? 0) > 0
     } catch {
       return undefined
@@ -98,8 +105,8 @@ export const remotoSupabase: ArmazemRemoto = {
       let q = supabase.from('rascunhos').delete().eq('chave', chave)
       if (esperado !== null) q = q.eq('dados->>versao', esperado)
       const r = await comSinal(q.select('chave'))
-      const f = falhou(r)
-      if (f) return f === 'rede' ? undefined : true
+      const f = motivoDaFalha(r)
+      if (f) return f === 'agora-nao' ? undefined : true
       return esperado === null || ((r.data as unknown[] | null)?.length ?? 0) > 0
     } catch {
       return undefined
@@ -109,8 +116,8 @@ export const remotoSupabase: ArmazemRemoto = {
   async lerFoto(assinatura) {
     try {
       const r = await comSinal(supabase.from('rascunhos').select('dados').eq('chave', linhaFoto(assinatura))).maybeSingle()
-      const f = falhou(r)
-      if (f) return f === 'rede' ? undefined : null
+      const f = motivoDaFalha(r)
+      if (f) return f === 'agora-nao' ? undefined : null
       const imagem = (r.data as { dados: { imagem?: string } } | null)?.dados?.imagem
       return typeof imagem === 'string' && imagem.startsWith('data:image/') ? imagem : null
     } catch {
@@ -163,6 +170,22 @@ export const localNavegador: ArmazemLocal = {
       // sem acesso ao armazenamento
     }
   },
+}
+
+/** Por quanto tempo fica no aparelho a cópia de um dia já salvo (serve para abrir sem internet). */
+const GUARDAR_COPIA_MS = 3 * 24 * 3600_000
+
+/** Apaga as cópias antigas de dias já salvos. O que ainda não foi salvo nunca é apagado. */
+export function limparCopiasAntigas(agora = Date.now()): void {
+  try {
+    for (const chave of Object.keys(localStorage)) {
+      if (!chave.startsWith('mapa-burger-rascunho-')) continue
+      const r = localNavegador.ler(chave) as { v?: number; pendente?: boolean; salvoEm?: string } | null
+      if (r?.v === 2 && r.pendente === false && agora - Date.parse(r.salvoEm ?? '') > GUARDAR_COPIA_MS) localStorage.removeItem(chave)
+    }
+  } catch {
+    // sem acesso ao armazenamento
+  }
 }
 
 /** Identificação deste aparelho/navegador (só para saber o que veio "do outro aparelho"). */

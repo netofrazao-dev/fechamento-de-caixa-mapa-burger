@@ -3,6 +3,7 @@ import { calcularResultado, totalMarmitas } from './calculations'
 import { conferirAvisos, conferirErros, type DiaHistorico } from './conferencia'
 import { diaDaSemana, formatarDiaMes, somarDias } from './datas'
 import type { Lugar } from './destino'
+import { montarLinhasEstoque, progressoEstoque } from './estoque'
 import { NOMES_PRINTS, type ConteudoFechamento, type ConteudoRelatorio } from './mesclagem'
 import { normalizarFechamento, normalizarRelatorio } from './normalizacao'
 import { fotoPronta } from './prints'
@@ -23,6 +24,10 @@ export const ROTAS_NOITE: Record<AbaNoite, string> = {
   relatorio: '/relatorios/novo',
   enviar: '/enviar',
 }
+
+/** Contagem das bebidas em tela cheia (feita para o celular): abre por cima da noite. */
+export const ROTA_ESTOQUE = '/estoque'
+export const linkDoEstoque = (dia: string) => `${ROTA_ESTOQUE}?data=${dia}`
 
 export function abaDaRota(pathname: string): AbaNoite {
   if (pathname.startsWith(ROTAS_NOITE.enviar)) return 'enviar'
@@ -147,6 +152,8 @@ export interface DadosDaNoite {
   hoje: string
   /** Noites anteriores, para perceber valor fora do normal. */
   recentes: DiaHistorico[]
+  /** Produtos que entram na contagem do estoque (null = ainda não sabe quais são). */
+  produtosEstoque?: string[] | null
 }
 
 /** true = o fechamento não entra ao salvar (não tem nada nele e nunca foi salvo). */
@@ -230,8 +237,27 @@ export function pendenciasDaNoite(d: DadosDaNoite): ItemNoite[] {
       lugar: 'consumo',
       acao: 'Preencher',
     })
+  } else if (d.produtosEstoque && r.data >= d.hoje) {
+    // Numa noite que já passou não dá mais para contar.
+    const { contados, faltam } = progressoEstoque(montarLinhasEstoque(r.estoqueQuente.itens, d.produtosEstoque))
+    if (faltam.length > 0) {
+      itens.push({
+        tipo: 'confira',
+        soNoEnvio: true,
+        texto: contados === 0 ? 'O estoque ainda não foi contado.' : `Falta contar no estoque: ${listarAlguns(faltam)}.`,
+        aba: 'relatorio',
+        lugar: 'estoque',
+        acao: 'Contar',
+      })
+    }
   }
   return itens
+}
+
+/** "Coca 1L, Sprite, Monster e mais 4". */
+function listarAlguns(nomes: string[], max = 3): string {
+  if (nomes.length <= max + 1) return nomes.join(', ')
+  return `${nomes.slice(0, max).join(', ')} e mais ${nomes.length - max}`
 }
 
 // ─── Noites que ficaram por terminar ──────────────────────────
@@ -281,6 +307,6 @@ export function noitesPorTerminar(p: {
     }
     if (salvo(p.relatorios)) return []
     if (comecou('relatorio')) return item(': o relatório foi preenchido, mas não foi salvo.', 'enviar', 'Terminar')
-    return dia === ontem ? item(' ficou sem relatório.', 'relatorio', 'Criar') : []
+    return dia === ontem ? item(' ficou sem relatório.', 'relatorio', 'Fazer o relatório') : []
   })
 }

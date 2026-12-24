@@ -42,6 +42,7 @@ const DIA = '2026-11-03'
     await page.getByLabel('E-mail').fill(email)
     await page.getByLabel('Senha', { exact: true }).fill(senha)
     await page.getByRole('button', { name: /Entrar/ }).click()
+    await page.getByRole('navigation', { name: 'Navegação principal' }).waitFor()
     return { page, texto, esperar, campo, preencher, abrir, shot, tela: telaDaNoite(page) }
   }
 
@@ -49,9 +50,9 @@ const DIA = '2026-11-03'
   const n = await aparelho('noite@teste.com', 'senha-noite-123')
   await n.esperar('HOJE À NOITE')
   const menu = await n.page.getByRole('navigation', { name: 'Navegação principal' }).innerText()
-  ok(['Início', 'Fechar', 'Relatórios', 'Histórico', 'Ajuda'].every((x) => menu.includes(x)) && !menu.includes('Vales') && !menu.includes('Resumos'),
-    'menu da noite: Início, Fechar, Relatórios, Histórico e Ajuda (sem Vales e Resumos)')
-  ok((await n.texto()).includes('Fazer o fechamento da noite'), 'início mostra o botão do fechamento da noite')
+  ok(['Início', 'Fechar', 'Histórico', 'Ajuda'].every((x) => menu.includes(x)) && !menu.includes('Vales') && !menu.includes('Resumos'),
+    'menu da noite: Início, Fechar, Histórico e Ajuda (sem Vales e Resumos)')
+  ok(await n.page.getByRole('link', { name: 'Fazer o fechamento da noite' }).waitFor().then(() => true, () => false), 'início mostra o botão do fechamento da noite')
   await n.shot('60-noite-inicio')
   for (const rota of ['/vales', '/mensal', '/cadastros', '/acerto']) {
     await n.page.goto(`${BASE}${rota}`)
@@ -67,7 +68,6 @@ const DIA = '2026-11-03'
   await n.page.getByRole('group', { name: 'Quem está fechando o caixa?' }).getByRole('button', { name: 'Brenner', exact: true }).click()
   await n.preencher(n.campo('Dinheiro no fechamento'), '300')
   await n.preencher(n.campo('PIX').first(), '200')
-  await n.page.getByRole('button', { name: /^2\. Brendi/ }).click()
   await n.preencher(n.campo('PIX').nth(1), '60')
   await n.preencher(n.campo('Dinheiro'), '40')
   await n.preencher(n.campo('Total LC Sistema'), '460')
@@ -127,19 +127,19 @@ const DIA = '2026-11-03'
   console.log('4. Ajuda')
   await n.page.getByRole('link', { name: 'Ajuda' }).last().click()
   await n.esperar('Toda noite, em 3 passos')
-  ok((await n.texto()).includes('Fechamento da noite, campo por campo'), 'página de ajuda com o passo a passo')
+  ok((await n.texto()).includes('Fechamento: o que vai em cada campo'), 'página de ajuda com o passo a passo')
   await n.shot('62-noite-ajuda')
 
   console.log('5. O dono vê a mesma noite')
   const d = await aparelho('dono@teste.com', 'senha-forte-123')
-  await d.esperar('vendas da noite')
+  await d.esperar('Vendas da noite')
   const tHoje = await d.texto()
-  ok(tHoje.includes('HOJE À NOITE') && tHoje.includes('Fechamento feito') && tHoje.includes('Relatório feito') && !/manhã/i.test(tHoje),
-    'início do dono: só a noite (fechamento e relatório feitos)')
+  ok(tHoje.includes('HOJE À NOITE') && /Fechamento\s+✓\s*Fechou\s+Vendas da noite R\$ 550,00 · por Brenner/.test(tHoje) && /Relatório\s+Feito por Brenner/.test(tHoje) && !/manhã/i.test(tHoje),
+    'início do dono: só a noite (fechamento e relatório feitos, por quem e como fechou)')
   await d.esperar('Noite completa: tudo salvo e enviado.')
-  ok(/Noite enviada\s+PDF baixado às 20:30 · por Brenner/.test(await d.texto()), 'e o dono vê, no aparelho dele, que a noite foi enviada, a hora e por quem')
+  ok(/Enviar\s+PDF baixado às 20:30 · por Brenner/.test(await d.texto()), 'e o dono vê, no aparelho dele, que a noite foi enviada, a hora e por quem')
   await d.shot('63-dono-inicio-com-noite')
-  await d.page.getByRole('link', { name: /Relatório feito/ }).click()
+  await d.page.getByRole('link', { name: /Relatório Feito por Brenner/ }).click()
   await d.page.getByRole('heading', { name: 'Relatório da noite de 03/11/2026' }).waitFor()
   await d.abrir('Sangrias')
   await d.page.getByLabel('Vales do dia').getByText('Neto').waitFor()
@@ -150,7 +150,7 @@ const DIA = '2026-11-03'
   await d.tela.esperarSituacao('Enviar', 'Enviado')
   ok((await d.tela.aqui()) === 'Fechamento' && (await d.campo('Dinheiro no fechamento').inputValue()) === '300,00', 'link antigo com "turno=noite" continua funcionando')
   await d.page.goto(`${BASE}/vales?mes=2026-11`)
-  await d.page.getByRole('button', { name: /Neto/ }).first().click()
+  await d.page.locator('summary').filter({ hasText: 'Neto' }).click()
   await d.esperar('R$ 20,00')
   ok(true, 'vales: o vale lançado à noite está na conta do Neto')
 

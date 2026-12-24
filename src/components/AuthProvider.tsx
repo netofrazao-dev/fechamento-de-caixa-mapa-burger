@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { supabase } from '../lib/supabase'
+import { esquecerSessao, sessaoGuardada, supabase } from '../lib/supabase'
 import { AuthContext, limparDadosLocais, traduzirErroLogin, type EstadoAuth, type Papel } from '../lib/auth'
+import { esquecerTudo } from '../lib/memoria'
 
 const CHAVE_PAPEL = 'mapa-burger-papel'
 
@@ -47,24 +48,35 @@ async function verificarPapel(usuarioId: string): Promise<Papel | null> {
 }
 
 export default function AuthProvider({ children }: { children: ReactNode }) {
-  const [sessao, setSessao] = useState<Session | null>(null)
-  const [carregando, setCarregando] = useState(true)
-  const [papel, setPapel] = useState<Papel | null | undefined>(undefined)
+  // Quem já entrou neste aparelho abre direto, mesmo sem internet ou com a sessão vencida
+  // (ela é renovada assim que a internet responde; até lá o banco não atende).
+  const [sessao, setSessao] = useState<Session | null>(sessaoGuardada)
+  const [carregando, setCarregando] = useState(() => !sessaoGuardada())
+  // O último papel conhecido vale na hora; a conferência com o banco vem logo depois.
+  const [papel, setPapel] = useState<Papel | null | undefined>(() => {
+    const id = sessaoGuardada()?.user.id
+    return (id && papelGuardado(id)) || undefined
+  })
 
   useEffect(() => {
     let ativo = true
     supabase.auth
       .getSession()
       .then(({ data }) => {
-        if (ativo) setSessao(data.session)
+        if (ativo) setSessao(data.session ?? sessaoGuardada())
       })
       .finally(() => {
         if (ativo) setCarregando(false)
       })
 
-    const { data: inscricao } = supabase.auth.onAuthStateChange((_evento, nova) => {
+    const { data: inscricao } = supabase.auth.onAuthStateChange((evento, nova) => {
       if (!ativo) return
-      setSessao(nova)
+      const saiu = evento === 'SIGNED_OUT'
+      if (saiu) {
+        setPapel(undefined)
+        esquecerTudo() // quem entrar depois não vê, nem por um instante, as telas de quem saiu
+      }
+      setSessao(nova ?? (saiu ? null : sessaoGuardada()))
       setCarregando(false)
     })
     return () => {
@@ -93,7 +105,11 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   const sair = useCallback(async () => {
     limparDadosLocais()
     setPapel(undefined)
-    await supabase.auth.signOut({ scope: 'local' })
+    const { error } = await supabase.auth.signOut({ scope: 'local' })
+    if (!error) return
+    // Sem internet para avisar o servidor: sai deste aparelho do mesmo jeito.
+    esquecerSessao()
+    setSessao(null)
   }, [])
 
   const trocarSenha = useCallback(async (novaSenha: string) => {

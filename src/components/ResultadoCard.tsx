@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Minus, Plus, Scale } from 'lucide-react'
+import { Minus, Plus, Scale, SlidersHorizontal } from 'lucide-react'
 import type { Ajuste, ResultadoCalculado } from '../types/fechamento'
 import { FALTA_SISTEMA, formatarMoeda, STATUS_COLOR, STATUS_LABEL } from '../lib/calculations'
 import CampoMoeda from './CampoMoeda'
@@ -17,6 +17,7 @@ interface Props {
   faltaSistema?: boolean
 }
 
+/** O contado contra o sistema: o que digitar, a comparação e o resultado. Observação e ajuste só quando precisa. */
 export default function ResultadoCard({
   resultado,
   totalLCSistema,
@@ -27,12 +28,18 @@ export default function ResultadoCard({
   onObservacoesChange,
   faltaSistema = false,
 }: Props) {
-  const [mostrarObs, setMostrarObs] = useState(false)
-  const obsObrigatoria = Boolean(ajuste.tipo && ajuste.valor > 0)
-  const temAjuste = obsObrigatoria
+  const [abriuObs, setAbriuObs] = useState(false)
+  const [abriuAjuste, setAbriuAjuste] = useState(false)
+  const temAjuste = Boolean(ajuste.tipo && ajuste.valor > 0)
+  /** Nada preenchido: zero com zero "fecharia", mas ainda não quer dizer nada. */
+  const vazio = resultado.totalCaixa === 0 && resultado.totalSistema === 0 && !temAjuste
+  const mostrarAjuste = abriuAjuste || ajuste.tipo !== null
+  const mostrarObs = abriuObs || Boolean(observacoes) || ajuste.tipo !== null
+  const faltaObs = temAjuste && !observacoes.trim()
+  const extra = 'inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-[13px] botao-secundario'
 
   return (
-    <section className="cartao p-4 space-y-4">
+    <section className="cartao space-y-4 p-4">
       <CabecalhoBloco icone={Scale} titulo="3. Conferência com o sistema" subtitulo="O que foi contado no caixa comparado com o que o sistema diz." />
 
       <CampoMoeda
@@ -46,57 +53,66 @@ export default function ResultadoCard({
       <div className="grid grid-cols-2 gap-2">
         <Comparativo titulo="Caixa" valor={resultado.totalCaixa} detalhe={`LC ${formatarMoeda(resultado.totalLC)} + Brendi ${formatarMoeda(resultado.totalBrendi)}`} />
         <Comparativo titulo="Sistema" valor={resultado.totalSistema} detalhe="LC Sistema + Brendi + dinheiro Brendi" />
-      </div>
-
-      <div className="space-y-2 border-t border-gray-100 dark:border-gray-800 pt-3">
-        <span className="text-[13px] font-semibold text-gray-700 dark:text-gray-200">Ajuste manual (opcional)</span>
-        <p className="text-[11px] text-gray-500 dark:text-gray-400 -mt-1">
-          Só para corrigir algo que você sabe explicar (ex.: troco convertido em PIX). Exige observação.
-        </p>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            aria-pressed={ajuste.tipo === 'adicionar'}
-            onClick={() => onAjusteChange({ ...ajuste, tipo: ajuste.tipo === 'adicionar' ? null : 'adicionar' })}
-            className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-medium transition-colors ${
-              ajuste.tipo === 'adicionar' ? 'bg-green-700 text-white shadow-sm' : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
-            }`}
-          >
-            <Plus size={14} /> Adicionar
-          </button>
-          <button
-            type="button"
-            aria-pressed={ajuste.tipo === 'remover'}
-            onClick={() => onAjusteChange({ ...ajuste, tipo: ajuste.tipo === 'remover' ? null : 'remover' })}
-            className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-medium transition-colors ${
-              ajuste.tipo === 'remover' ? 'bg-red-700 text-white shadow-sm' : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
-            }`}
-          >
-            <Minus size={14} /> Remover
-          </button>
+        <div className={`col-span-2 rounded-xl border-2 px-4 py-3 ${faltaSistema || vazio ? FALTA_SISTEMA.cor : STATUS_COLOR[resultado.status]}`} aria-live="polite">
+          {faltaSistema || vazio ? (
+            <p className="text-sm font-semibold">{vazio ? 'Aqui aparece se o caixa fechou, sobrou ou faltou.' : FALTA_SISTEMA.texto}</p>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-base font-extrabold tracking-wide">{STATUS_LABEL[resultado.status]}</span>
+                {resultado.status !== 'fechou' && (
+                  <span className="text-lg font-extrabold tabular-nums">{formatarMoeda(Math.abs(resultado.diferencaFinal))}</span>
+                )}
+              </div>
+              {temAjuste && <p className="mt-0.5 text-xs font-medium">Diferença antes do ajuste: {formatarMoeda(resultado.diferencaOriginal)}</p>}
+            </>
+          )}
         </div>
-        {ajuste.tipo && (
-          <CampoMoeda
-            label="Valor do ajuste"
-            value={ajuste.valor}
-            onChange={(v) => onAjusteChange({ ...ajuste, valor: v })}
-            somavel={false}
-          />
-        )}
       </div>
 
-      {(ajuste.tipo || observacoes || mostrarObs) && (
-        <label className="flex flex-col gap-1 border-t border-gray-100 dark:border-gray-800 pt-3">
+      {mostrarAjuste && (
+        <div role="group" aria-label="Ajuste manual" className="space-y-2.5 border-t border-gray-100 pt-3.5 dark:border-gray-800">
+          <div>
+            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Ajuste manual</p>
+            <p className="text-xs text-gray-600 dark:text-gray-300">Só para corrigir algo que você sabe explicar (ex.: troco convertido em PIX). Pede uma observação.</p>
+          </div>
+          <div className="flex gap-2">
+            {(
+              [
+                ['adicionar', 'Adicionar', Plus, 'bg-green-700 text-white shadow-sm'],
+                ['remover', 'Remover', Minus, 'bg-red-700 text-white shadow-sm'],
+              ] as const
+            ).map(([tipo, texto, Icone, cor]) => (
+              <button
+                key={tipo}
+                type="button"
+                aria-pressed={ajuste.tipo === tipo}
+                onClick={() => {
+                  setAbriuAjuste(true)
+                  onAjusteChange({ ...ajuste, tipo: ajuste.tipo === tipo ? null : tipo })
+                }}
+                className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold transition-colors ${
+                  ajuste.tipo === tipo ? cor : 'bg-gray-100 text-gray-800 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700'
+                }`}
+              >
+                <Icone size={15} aria-hidden /> {texto}
+              </button>
+            ))}
+          </div>
+          {ajuste.tipo && <CampoMoeda label="Valor do ajuste" value={ajuste.valor} onChange={(v) => onAjusteChange({ ...ajuste, valor: v })} somavel={false} />}
+        </div>
+      )}
+
+      {mostrarObs && (
+        <label className="flex flex-col gap-1 border-t border-gray-100 pt-3.5 dark:border-gray-800">
           <span className="text-[13px] font-medium text-gray-600 dark:text-gray-300">
-            Observações{obsObrigatoria && <span className="text-red-600 dark:text-red-400"> (obrigatória por causa do ajuste)</span>}
+            Observações{temAjuste && <span className="text-red-700 dark:text-red-400"> (obrigatória por causa do ajuste)</span>}
           </span>
           <textarea
-            autoFocus={mostrarObs && !observacoes}
+            autoFocus={abriuObs && !observacoes}
             maxLength={2000}
-            aria-invalid={obsObrigatoria && !observacoes.trim()}
-            className={`rounded-lg border bg-transparent px-3 py-2 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500 ${
-              obsObrigatoria && !observacoes.trim() ? 'border-red-400 dark:border-red-700' : 'border-gray-300 dark:border-gray-600'
-            }`}
+            aria-invalid={faltaObs}
+            className={`campo ${faltaObs ? 'border-red-500! dark:border-red-700!' : ''}`}
             rows={3}
             placeholder="Explique diferenças, ajustes ou algo fora do normal no dia."
             value={observacoes}
@@ -104,48 +120,31 @@ export default function ResultadoCard({
           />
         </label>
       )}
-      {!ajuste.tipo && !observacoes && !mostrarObs && (
-        <button
-          type="button"
-          onClick={() => setMostrarObs(true)}
-          className="text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100 hover:underline"
-        >
-          + Adicionar observação
-        </button>
-      )}
 
-      <div
-        className={`rounded-2xl border-2 px-4 py-3.5 ${faltaSistema ? FALTA_SISTEMA.cor : STATUS_COLOR[resultado.status]}`}
-        aria-live="polite"
-      >
-        {faltaSistema ? (
-          <p className="text-sm font-semibold">{FALTA_SISTEMA.texto}</p>
-        ) : (
-          <>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-base font-extrabold tracking-wide">{STATUS_LABEL[resultado.status]}</span>
-              {resultado.status !== 'fechou' && (
-                <span className="text-lg font-extrabold tabular-nums">{formatarMoeda(Math.abs(resultado.diferencaFinal))}</span>
-              )}
-            </div>
-            {temAjuste && (
-              <p className="text-xs font-medium opacity-90 mt-0.5">
-                Diferença antes do ajuste: {formatarMoeda(resultado.diferencaOriginal)}
-              </p>
-            )}
-          </>
-        )}
-      </div>
+      {(!mostrarObs || !mostrarAjuste) && (
+        <div className="flex flex-wrap gap-2">
+          {!mostrarObs && (
+            <button type="button" onClick={() => setAbriuObs(true)} className={extra}>
+              <Plus size={15} aria-hidden /> Observação
+            </button>
+          )}
+          {!mostrarAjuste && (
+            <button type="button" onClick={() => setAbriuAjuste(true)} className={extra}>
+              <SlidersHorizontal size={15} aria-hidden /> Ajuste manual
+            </button>
+          )}
+        </div>
+      )}
     </section>
   )
 }
 
 function Comparativo({ titulo, valor, detalhe }: { titulo: string; valor: number; detalhe: string }) {
   return (
-    <div className="rounded-xl bg-gray-50 dark:bg-gray-800/60 p-3 min-w-0">
-      <span className="block text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">{titulo}</span>
+    <div className="min-w-0 rounded-xl bg-gray-50 p-3 dark:bg-gray-800/60">
+      <span className="titulo-bloco block">{titulo}</span>
       <span className="block text-lg font-bold tabular-nums text-gray-900 dark:text-gray-50">{formatarMoeda(valor)}</span>
-      <span className="block text-[11px] leading-snug text-gray-500 dark:text-gray-400">{detalhe}</span>
+      <span className="block text-xs leading-snug text-gray-600 dark:text-gray-300">{detalhe}</span>
     </div>
   )
 }

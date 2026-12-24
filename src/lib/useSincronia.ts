@@ -8,7 +8,7 @@ import {
   type ResultadoSalvar,
   type TipoDocumento,
 } from './sincronia'
-import { idDoAparelho, localNavegador, remotoSupabase } from './sincroniaSupabase'
+import { idDoAparelho, limparCopiasAntigas, localNavegador, remotoSupabase } from './sincroniaSupabase'
 import { assinaturaFoto, canonico } from './mesclagem'
 
 /** Com gente mexendo (aqui ou no outro aparelho): confere a cada 4 s. */
@@ -22,6 +22,7 @@ const ESTADO_INICIAL: EstadoSincronia = {
   online: true,
   enviando: false,
   pendente: false,
+  aEnviar: false,
   banco: null,
   sincronizadoEm: null,
   restaurado: null,
@@ -61,6 +62,7 @@ export function useSincronia<C>(op: Opcoes<C>) {
   useEffect(() => {
     if (!op.chave) return
     const atual = ultimo.current
+    limparCopiasAntigas()
     const motor = new Sincronizador<C>({
       chave: op.chave,
       dataDocumento: op.dataDocumento,

@@ -60,3 +60,17 @@ export async function atualizarProdutoEstoque(id: string, campos: { nome?: strin
   if (error) throw error
   return paraProduto(data as ProdutoRow)
 }
+
+/** Grava a ordem da contagem: a da lista recebida (só mexe nos produtos que mudaram de lugar). */
+export async function ordenarProdutosEstoque(produtos: ProdutoEstoque[]): Promise<ProdutoEstoque[]> {
+  const naOrdem = produtos.map((p, i) => ({ ...p, ordem: i + 1 }))
+  await Promise.all(
+    naOrdem
+      .filter((p, i) => p.ordem !== produtos[i].ordem)
+      .map(async ({ id, ordem }) => {
+        const { error } = await supabase.from('produtos_estoque').update({ ordem }).eq('id', id)
+        if (error) throw error
+      }),
+  )
+  return naOrdem
+}

@@ -10,3 +10,13 @@ export function semAcento(texto: string): string {
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^\t\n\r -~]/g, '') // fica só o texto comum (ASCII imprimível + quebras de linha)
 }
+
+/** Quantidade com a palavra certa: "1 dia", "3 dias". `varios` só quando o plural não é com "s". */
+export function plural(n: number, um: string, varios = `${um}s`): string {
+  return `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`
+}
+
+/** "dezembro de 2026" → "Dezembro de 2026". */
+export function maiuscula(texto: string): string {
+  return texto.charAt(0).toUpperCase() + texto.slice(1)
+}

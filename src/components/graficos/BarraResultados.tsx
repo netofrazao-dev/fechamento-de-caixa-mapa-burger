@@ -1,37 +1,32 @@
-interface Props {
-  fechou: number
-  sobrou: number
-  faltou: number
-}
+import type { StatusFechamento } from '../../types/fechamento'
 
-const PARTES = [
-  { chave: 'fechou', rotulo: 'Fechou certinho', cor: 'bg-green-600 dark:bg-green-500', texto: 'text-green-700 dark:text-green-400', icone: '✓' },
-  { chave: 'sobrou', rotulo: 'Sobrou', cor: 'bg-blue-600 dark:bg-blue-500', texto: 'text-blue-700 dark:text-blue-400', icone: '+' },
-  { chave: 'faltou', rotulo: 'Faltou', cor: 'bg-red-600 dark:bg-red-500', texto: 'text-red-700 dark:text-red-400', icone: '−' },
-] as const
+const PARTES: [StatusFechamento, string, string, string, string][] = [
+  ['fechou', 'Fechou certinho', '✓', 'bg-green-600 dark:bg-green-500', 'text-green-700 dark:text-green-400'],
+  ['sobrou', 'Sobrou', '+', 'bg-blue-600 dark:bg-blue-500', 'text-blue-700 dark:text-blue-400'],
+  ['faltou', 'Faltou', '−', 'bg-red-600 dark:bg-red-500', 'text-red-700 dark:text-red-400'],
+]
 
-/** Barra única dividida: quantos dias fecharam, sobraram e faltaram (cor + ícone + texto). */
-export default function BarraResultados(props: Props) {
-  const total = props.fechou + props.sobrou + props.faltou
-  if (!total) return null
+/** Em quantas noites o caixa fechou, sobrou e faltou: uma barra dividida e os números embaixo. */
+export default function BarraResultados(props: Record<StatusFechamento, number>) {
+  if (!(props.fechou + props.sobrou + props.faltou)) return null
   return (
-    <figure aria-label={`Resultado dos dias: ${props.fechou} fecharam, ${props.sobrou} sobrou, ${props.faltou} faltou`} className="space-y-2">
-      <div className="flex h-3.5 gap-[2px] rounded-[4px] overflow-hidden">
-        {PARTES.map((p) =>
-          props[p.chave] > 0 ? <div key={p.chave} className={p.cor} style={{ flexGrow: props[p.chave], flexBasis: 0 }} /> : null,
-        )}
+    <figure aria-label="Em quantas noites o caixa fechou, sobrou e faltou" className="space-y-2.5">
+      <div aria-hidden className="flex h-3 gap-0.5 overflow-hidden rounded-[4px]">
+        {PARTES.map(([parte, , , cor]) => props[parte] > 0 && <div key={parte} className={cor} style={{ flex: props[parte] }} />)}
       </div>
-      <div className="grid grid-cols-3 gap-2 text-center">
-        {PARTES.map((p) => (
-          <div key={p.chave}>
-            <p className={`text-lg font-bold tabular-nums ${p.texto}`}>
-              <span aria-hidden className="mr-0.5 text-sm">{p.icone}</span>
-              {props[p.chave]}
-            </p>
-            <p className="text-[11px] text-gray-500 dark:text-gray-400">{p.rotulo}</p>
+      <dl className="grid grid-cols-3 gap-2 text-center">
+        {PARTES.map(([parte, nome, sinal, , cor]) => (
+          <div key={parte} className="flex flex-col-reverse">
+            <dt className="text-xs text-gray-600 dark:text-gray-300">{nome}</dt>
+            <dd className={`text-xl font-bold ${props[parte] > 0 ? cor : 'text-gray-400 dark:text-gray-500'}`}>
+              <span aria-hidden className="mr-1 text-sm">
+                {sinal}
+              </span>
+              {props[parte]}
+            </dd>
           </div>
         ))}
-      </div>
+      </dl>
     </figure>
   )
 }

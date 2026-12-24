@@ -148,7 +148,7 @@ export async function listarValesDoMes(mes: string): Promise<Vale[]> {
     )
     return linhas.map(rowToVale)
   } catch (e) {
-    throw traduzirErro(e, 'Erro ao carregar os vales.')
+    throw traduzirErro(e, 'Não consegui carregar os vales.')
   }
 }
 
@@ -168,7 +168,7 @@ export async function listarValesDoPeriodo(inicio: string, fim: string): Promise
     )
     return linhas.map(rowToVale)
   } catch (e) {
-    throw traduzirErro(e, 'Erro ao carregar os vales.')
+    throw traduzirErro(e, 'Não consegui carregar os vales.')
   }
 }
 
@@ -184,7 +184,7 @@ export async function listarValesDoDia(data: string, turno?: Turno): Promise<Val
     if (error) throw error
     return ((linhas ?? []) as unknown as ValeRow[]).map(rowToVale)
   } catch (e) {
-    throw traduzirErro(e, 'Erro ao carregar os vales do dia.')
+    throw traduzirErro(e, 'Não consegui carregar os vales do dia.')
   }
 }
 
@@ -194,7 +194,7 @@ export async function buscarValePorId(id: string): Promise<Vale> {
     if (error) throw error
     return rowToVale(data as unknown as ValeRow)
   } catch (e) {
-    throw traduzirErro(e, 'Erro ao carregar o vale.')
+    throw traduzirErro(e, 'Não consegui carregar o vale.')
   }
 }
 
@@ -209,7 +209,7 @@ export async function criarVale(input: ValeInput): Promise<Vale> {
     if (error) throw error
     return rowToVale(data as unknown as ValeRow)
   } catch (e) {
-    throw traduzirErro(e, 'Erro ao salvar o vale.')
+    throw traduzirErro(e, 'Não consegui salvar o vale.')
   }
 }
 
@@ -227,7 +227,7 @@ export async function atualizarVale(id: string, input: ValeInput): Promise<Vale>
     if (error) throw error
     return rowToVale(data as unknown as ValeRow)
   } catch (e) {
-    const erro = traduzirErro(e, 'Erro ao salvar o vale.')
+    const erro = traduzirErro(e, 'Não consegui salvar o vale.')
     if (erro.tipo === 'nao_encontrado') {
       throw new ErroVale('nao_encontrado', 'Este vale foi excluído ou não existe mais. Recarregue a lista.')
     }
@@ -250,7 +250,7 @@ export async function excluirVale(id: string, motivo: string): Promise<Vale> {
     if (error) throw error
     return rowToVale(data as unknown as ValeRow)
   } catch (e) {
-    const erro = traduzirErro(e, 'Erro ao excluir o vale.')
+    const erro = traduzirErro(e, 'Não consegui excluir o vale.')
     if (erro.tipo === 'nao_encontrado') {
       throw new ErroVale('nao_encontrado', 'Este vale já foi excluído. Recarregue a lista.')
     }
@@ -270,7 +270,7 @@ export async function restaurarVale(id: string): Promise<Vale> {
     if (error) throw error
     return rowToVale(data as unknown as ValeRow)
   } catch (e) {
-    const erro = traduzirErro(e, 'Erro ao restaurar o vale.')
+    const erro = traduzirErro(e, 'Não consegui restaurar o vale.')
     if (erro.tipo === 'nao_encontrado') {
       throw new ErroVale('nao_encontrado', 'Este vale já foi restaurado. Recarregue a lista.')
     }
@@ -319,7 +319,7 @@ export async function buscarFechamentoDoMes(mes: string): Promise<MesValesFechad
     if (error) throw error
     return data ? rowToMesFechado(data as MesFechadoRow) : null
   } catch (e) {
-    throw traduzirErro(e, 'Erro ao verificar se o mês está fechado.')
+    throw traduzirErro(e, 'Não consegui verificar se o mês está fechado.')
   }
 }
 
@@ -333,7 +333,7 @@ export async function fecharMesVales(mes: string, observacao: string): Promise<M
     if (error) throw error
     return rowToMesFechado(data as MesFechadoRow)
   } catch (e) {
-    throw traduzirErro(e, 'Erro ao fechar o mês.')
+    throw traduzirErro(e, 'Não consegui fechar o mês.')
   }
 }
 
@@ -344,7 +344,7 @@ export async function reabrirMesVales(mes: string, motivo: string): Promise<void
     const { error } = await supabase.rpc('reabrir_mes_vales', { p_mes: `${mes}-01`, p_motivo: motivo.trim() })
     if (error) throw error
   } catch (e) {
-    throw traduzirErro(e, 'Erro ao reabrir o mês.')
+    throw traduzirErro(e, 'Não consegui reabrir o mês.')
   }
 }
 
@@ -384,7 +384,7 @@ export async function listarHistoricoDoMes(mes: string, limite = 200): Promise<H
       detalhe: r.detalhe,
     }))
   } catch (e) {
-    throw traduzirErro(e, 'Erro ao carregar o histórico.')
+    throw traduzirErro(e, 'Não consegui carregar o histórico.')
   }
 }
 

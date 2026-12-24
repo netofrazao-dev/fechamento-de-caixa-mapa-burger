@@ -150,7 +150,7 @@ export async function atualizarRelatorio(
 export async function excluirRelatorio(id: string): Promise<void> {
   const { data, error } = await supabase.from('relatorios').delete().eq('id', id).select('id')
   if (error) throw error
-  if (!data || data.length === 0) throw new Error('Não foi possível excluir (já foi excluído ou sem permissão).')
+  if (!data || data.length === 0) throw new Error('Não consegui excluir (já foi excluído ou sem permissão).')
 }
 
 // ─── Sincronia entre aparelhos ────────────────────────────────

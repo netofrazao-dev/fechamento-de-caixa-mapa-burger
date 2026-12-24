@@ -7,7 +7,7 @@ export default function BlocoLugar({ lugar, children }: { lugar: Lugar; children
   return (
     <div
       id={idDoLugar(lugar)}
-      className={`scroll-mt-28 rounded-2xl transition-shadow duration-500 ${aqui ? 'ring-2 ring-marca-500 ring-offset-2 ring-offset-[#e3e6eb] dark:ring-offset-gray-950' : ''}`}
+      className={`scroll-mt-28 rounded-2xl transition-shadow duration-500 lg:scroll-mt-3 ${aqui ? 'ring-2 ring-marca-500 ring-offset-2 ring-offset-[#e3e6eb] dark:ring-offset-gray-950' : ''}`}
     >
       {children}
     </div>

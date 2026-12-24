@@ -11,7 +11,7 @@ import {
   RELATORIO_VAZIO,
   type ConteudoRelatorio,
 } from './mesclagem'
-import { DOC_FECHAMENTO } from './documentos'
+import { DOC_FECHAMENTO, DOC_RELATORIO } from './documentos'
 
 const rel = (mudar: Partial<ConteudoRelatorio> = {}): ConteudoRelatorio => ({ ...RELATORIO_VAZIO('2026-11-07'), ...mudar })
 const s = (valor: number, motivo: string, tipo: 'compra' | 'pagamento' | 'pix' = 'compra') => ({ valor, motivo, tipo })
@@ -64,6 +64,17 @@ describe('mesclagem entre aparelhos', () => {
     expect(conflitos).toEqual([])
   })
 
+  it('estoque: "não tem" (zero contado) no celular chega no PC, e apagar a contagem também', () => {
+    const base = rel({ estoqueQuente: { itens: [{ produto: 'Coca KS', quantidade: 10 }] } })
+    const deles = rel({ estoqueQuente: { itens: [{ produto: 'Coca KS', quantidade: 10 }, { produto: 'Monster Azul', quantidade: 0, contado: true }] } })
+    const chegou = mesclarRelatorio(base, base, deles)
+    expect(chegou.resultado.estoqueQuente.itens).toEqual(deles.estoqueQuente.itens)
+    expect(chegou.deFora).toEqual(['Estoque'])
+    const apagado = mesclarRelatorio(deles, deles, base)
+    expect(apagado.resultado.estoqueQuente.itens).toContainEqual({ produto: 'Monster Azul', quantidade: 0 })
+    expect(DOC_RELATORIO.normalizar(apagado.resultado).estoqueQuente.itens).toEqual([{ produto: 'Coca KS', quantidade: 10 }])
+  })
+
   it('estoque produto por produto; foto comparada pela assinatura (referência da nuvem vale como a mesma foto)', () => {
     const base = rel({ estoqueQuente: { itens: [{ produto: 'Coca KS', quantidade: 10 }] }, imagem1: assinaturaFoto(foto(1)) })
     const meu = rel({
@@ -88,7 +99,7 @@ describe('mesclagem entre aparelhos', () => {
     const { resultado, conflitos } = mesclarRelatorio(base, meu, deles)
     expect(resultado.estoqueQuente.itens[0].quantidade).toBe(9)
     expect(resultado.imagem1).toBe(foto(1))
-    expect(conflitos).toEqual(['Estoque', 'Print 1'])
+    expect(conflitos).toEqual(['Estoque (Coca KS)', 'Print 1'])
   })
 
   it('consumo corrigido no Acerto (id do funcionário) não é desfeito por quem não mexeu nele', () => {

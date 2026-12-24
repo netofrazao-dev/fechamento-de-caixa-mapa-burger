@@ -1,6 +1,6 @@
 /**
  * Transforma erros do Supabase/rede em mensagens claras em português.
- * Use `mensagemErro(e, 'Erro ao salvar o fechamento.')` nas telas.
+ * Use `mensagemErro(e, 'Não consegui salvar o fechamento.')` nas telas.
  */
 
 /** Erro cuja mensagem já está pronta (em português) pra mostrar na tela. */
@@ -22,6 +22,11 @@ interface ErroBanco {
 const MIGRACAO =
   'O banco de dados ainda não foi atualizado para esta versão do sistema. ' +
   'Rode os arquivos de migração da pasta supabase/ no SQL Editor (veja o README).'
+
+/** A mesma mensagem para quem só estava abrindo uma tela (não havia nada para salvar). */
+export function mensagemErroAoBuscar(e: unknown, padrao: string): string {
+  return mensagemErro(e, padrao).replace('Nada foi salvo — confira a conexão', 'Confira a conexão')
+}
 
 export function mensagemErro(e: unknown, padrao = 'Algo deu errado. Tente de novo.'): string {
   if (!e) return padrao

@@ -1,22 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { CheckCircle2, Image as ImageIcon, Info, Printer } from 'lucide-react'
+import { Image as ImageIcon, Printer } from 'lucide-react'
 import CamposRelatorio from '../components/CamposRelatorio'
 import DadosDoFechamento from '../components/DadosDoFechamento'
 import EscolhaResponsavel from '../components/EscolhaResponsavel'
+import { CampoDia, RodapeFormulario } from '../components/FormularioAvulso'
 import MiniaturasPrints from '../components/MiniaturasPrints'
-import NotaMadrugada from '../components/NotaMadrugada'
 import Secao from '../components/Secao'
 import { BotaoExcluir, CaixaErro } from '../components/Avisos'
-import { AvisosSincronia, LinhaSincronia } from '../components/StatusSincronia'
-import { SeloManha } from '../components/ui'
+import { AvisosSincronia } from '../components/StatusSincronia'
+import { Aviso, CabecalhoPagina, Carregando, Pagina } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { comMarmitasDoRelatorio, formatarMoeda, totalMarmitas } from '../lib/calculations'
-import { diaDaSemana, formatarDataBr } from '../lib/datas'
+import { formatarDataBr } from '../lib/datas'
 import { chaveRelatorioDoDia, DOC_RELATORIO } from '../lib/documentos'
 import { ErroAmigavel, mensagemErro } from '../lib/erros'
 import { buscarPrintsDoFechamento, listarFechamentos } from '../lib/fechamentoService'
 import { ehReferenciaFoto, textoJuntou } from '../lib/mesclagem'
+import { ROTAS } from '../lib/navegacao'
 import { comValoresDoFechamento, linkDaNoite, relatorioDoConteudo } from '../lib/noite'
 import { carregarPdf, DICA_PAPEL_80MM } from '../lib/pdfSobDemanda'
 import { listaDePrints, NOMES_ANTIGOS, printsAntigos, type PrintSalvo } from '../lib/prints'
@@ -24,16 +25,16 @@ import { buscarIdRelatorioPorData, excluirRelatorio } from '../lib/relatorioServ
 import { sangriaSemMotivo } from '../lib/resumosRelatorio'
 import { levarParaOutroDia } from '../lib/sincronia'
 import { localNavegador } from '../lib/sincroniaSupabase'
+import { plural } from '../lib/texto'
 import { diaDoTurno, DO_TURNO, hojeDaLoja, parametroTurno, turnoDoFormulario } from '../lib/turno'
 import { useAtualizarAoVoltar, useEsquecerAvisoDaNavegacao } from '../lib/useAtualizarAoVoltar'
 import { useFormRelatorio } from '../lib/useFormRelatorio'
 import { usePrintsDoFechamento } from '../lib/usePrintsDoFechamento'
+import { useProdutosEstoque } from '../lib/useProdutosEstoque'
 import { dataValida } from '../lib/vales'
 import type { Fechamento } from '../types/fechamento'
 
-/** O botão laranja é sempre o próximo passo: Salvar e, com tudo salvo, PDF WhatsApp. */
-const COR_PRINCIPAL = 'bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 text-white'
-const COR_SECUNDARIA = 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'
+const AOS_RELATORIOS = { para: ROTAS.relatorios, texto: 'Voltar aos relatórios' }
 
 /**
  * Relatório salvo (de qualquer dia) e dias antigos da manhã.
@@ -58,6 +59,7 @@ export default function RelatorioForm() {
   const { c, mudar, turno, registro, dataDocumento, sinc, jaSalvo, pronto, erroCarregar } = form
   const { data, marmitas, sangrias, responsavel, imagem1, imagem2, aberturaCaixa, fechamentoCaixa, quantidadeVendida } = c
   const noite = turno === 'noite'
+  const produtos = useProdutosEstoque()
   const idRegistro = id ?? sinc.estado.banco?.id ?? null
 
   // Mexeu no nome aqui: não volta sozinho para o de quem fechou o caixa enquanto escreve outro.
@@ -67,7 +69,8 @@ export default function RelatorioForm() {
   const [salvando, setSalvando] = useState(false)
   const [processando, setProcessando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
-  const [info, setInfo] = useState<string | null>(null)
+  /** `salvo`: diz que está salvo, então some assim que alguma coisa mudar. */
+  const [info, setInfo] = useState<{ texto: string; salvo: boolean } | null>(null)
   const salvandoRef = useRef(false)
   const alertasRef = useRef<HTMLDivElement>(null)
   const responsavelRef = useRef<HTMLDivElement>(null)
@@ -180,7 +183,7 @@ export default function RelatorioForm() {
       const r = await sinc.salvar((x) => comValoresDoFechamento(x, fDia))
       return { id: r.registro.id, aviso: textoJuntou(r.juntou, r.conflitos) }
     } catch (e) {
-      setErro(mensagemErro(e, 'Erro ao salvar o relatório.'))
+      setErro(mensagemErro(e, 'Não consegui salvar o relatório.'))
       mostrarAlertas()
       return null
     } finally {
@@ -196,7 +199,7 @@ export default function RelatorioForm() {
       navigate(`/relatorios/${r.id}`, { replace: true, state: { salvo: true, aviso: r.aviso } })
       return
     }
-    setInfo(`Relatório salvo.${r.aviso ? ` ${r.aviso}` : ''}`)
+    setInfo({ texto: `Relatório salvo.${r.aviso ? ` ${r.aviso}` : ''}`, salvo: true })
     mostrarAlertas()
   }
 
@@ -231,9 +234,9 @@ export default function RelatorioForm() {
       const fechamentos = comMarmitasDoRelatorio(doDia, [atual])
       pdf.imprimirDiaCompleto({ relatorio, fechamentos, vales })
       // Com papel "Carta"/A4 a impressora térmica solta uma folha inteira de papel em branco.
-      setInfo(DICA_PAPEL_80MM)
+      setInfo({ texto: DICA_PAPEL_80MM, salvo: false })
     } catch (e) {
-      setErro(mensagemErro(e, 'Erro ao gerar a impressão.'))
+      setErro(mensagemErro(e, 'Não consegui gerar a impressão.'))
       mostrarAlertas()
     } finally {
       setProcessando(false)
@@ -248,7 +251,7 @@ export default function RelatorioForm() {
       if (!jaSalvo || sinc.estado.pendente) {
         const r = await gravar()
         if (!r) return
-        setInfo(`Relatório salvo.${r.aviso ? ` ${r.aviso}` : ''}`)
+        setInfo({ texto: `Relatório salvo.${r.aviso ? ` ${r.aviso}` : ''}`, salvo: true })
       }
       const { atual, relatorio } = await relatorioAtual()
       // Foto tirada no outro aparelho que ainda está chegando: não gera o PDF sem ela.
@@ -267,9 +270,9 @@ export default function RelatorioForm() {
         imagens: [...prints, ...printsAntigos(atual)],
         compartilhar: true,
       })
-      if (resultado === 'baixado') setInfo('PDF baixado. Agora é só anexar no WhatsApp.')
+      if (resultado === 'baixado') setInfo({ texto: 'PDF baixado. Agora é só anexar no WhatsApp.', salvo: true })
     } catch (e) {
-      setErro(mensagemErro(e, 'Erro ao gerar o PDF.'))
+      setErro(mensagemErro(e, 'Não consegui gerar o PDF.'))
       mostrarAlertas()
     } finally {
       setProcessando(false)
@@ -285,104 +288,61 @@ export default function RelatorioForm() {
     window.location.reload()
   }, [sinc])
 
-  if (!pronto) {
-    return <div className="max-w-2xl mx-auto p-4 text-sm text-gray-400 dark:text-gray-500">Carregando...</div>
-  }
-  if (erroCarregar) {
+  const titulo = editando || jaSalvo ? `Relatório ${DO_TURNO[turno]} de ${formatarDataBr(data)}` : `Novo relatório ${DO_TURNO[turno]}`
+  if (!pronto || erroCarregar) {
     return (
-      <div className="max-w-2xl mx-auto p-4 space-y-3">
-        <Link to="/relatorios" className="inline-flex items-center gap-1 rounded-full bg-white dark:bg-gray-900 px-3 py-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-800">
-          ← Voltar aos relatórios
-        </Link>
-        <CaixaErro>{erroCarregar}</CaixaErro>
-      </div>
+      <Pagina>
+        <CabecalhoPagina titulo={erroCarregar ? 'Relatório' : titulo} voltar={AOS_RELATORIOS} />
+        {erroCarregar ? <CaixaErro>{erroCarregar}</CaixaErro> : <Carregando linhas={5} />}
+      </Pagina>
     )
   }
 
   // A noite de hoje, para quem está no caixa, é sempre na tela da noite (com o fechamento e o envio juntos).
   if (editando && papel === 'noite' && registro?.data === hojeDaLoja()) return <Navigate to={linkDaNoite('relatorio', registro.data)} replace />
 
+  // O botão laranja é sempre o próximo passo: Salvar e, com tudo salvo, PDF WhatsApp.
+  const tudoSalvo = jaSalvo && !sinc.estado.pendente
   // Veio de outra tela: relatório recém-criado ou alterações do fechamento feitas a partir daqui.
   const avisoDaNavegacao = estadoNavegacao?.salvo
-    ? `Relatório salvo.${estadoNavegacao.aviso ? ` ${estadoNavegacao.aviso}` : ''}`
+    ? tudoSalvo && `Relatório salvo.${estadoNavegacao.aviso ? ` ${estadoNavegacao.aviso}` : ''}`
     : estadoNavegacao?.fechamento
-  const tudoSalvo = jaSalvo && !sinc.estado.pendente
-  const linkPrints = fDia ? `/fechamento/${fDia.id}/editar` : ''
   // Editar o fechamento a partir daqui volta para cá.
   const estadoVoltar = { voltarPara: `${location.pathname}${location.search}` }
-  const semana = diaDaSemana(data)
-  const resumoPrints =
-    totalPrints > 0
-      ? `${totalPrints} print${totalPrints > 1 ? 's' : ''}`
-      : !fechamentoAtual || (fDia && !printsDia.prints && !printsDia.erro)
-        ? 'Buscando...'
-        : 'Nenhum print'
+  const fazerFechamento = `/novo?data=${data}${parametroTurno(turno)}`
+  const buscandoPrints = !fechamentoAtual || (fDia && !printsDia.prints && !printsDia.erro)
+  const resumoPrints = totalPrints > 0 ? plural(totalPrints, 'print') : buscandoPrints ? 'Buscando...' : 'Nenhum print'
 
   return (
-    <div className="max-w-2xl mx-auto p-4 space-y-3 pb-44">
-      <Link to="/relatorios" className="inline-flex items-center gap-1 rounded-full bg-white dark:bg-gray-900 px-3 py-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-800">
-        ← Voltar aos relatórios
-      </Link>
-      <header>
-        <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">
-          {editando || jaSalvo
-            ? `Relatório ${DO_TURNO[turno]} de ${formatarDataBr(data)}`
-            : `Novo relatório ${DO_TURNO[turno]}`}
-        </h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          Preencha só o que aconteceu. O que ficar vazio não sai no PDF.
-        </p>
-      </header>
+    <Pagina rodape>
+      <CabecalhoPagina titulo={titulo} subtitulo="Preencha só o que aconteceu. O que ficar vazio não sai no PDF." voltar={AOS_RELATORIOS} />
 
-      {avisoDaNavegacao && !info && (
-        <div role="status" className="flex items-start gap-2 rounded-xl bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-900/70 px-4 py-3 text-sm text-green-800 dark:text-green-300">
-          <CheckCircle2 size={16} className="shrink-0 mt-0.5" /> {avisoDaNavegacao}
-        </div>
-      )}
+      {avisoDaNavegacao && !info && <Aviso tom="sucesso">{avisoDaNavegacao}</Aviso>}
 
-      <AvisosSincronia estado={sinc.estado} nome="relatório" onFecharChegou={sinc.limparAviso} onDescartar={descartarAlteracoes} />
+      <AvisosSincronia estado={sinc.estado} nome="relatório" onDescartar={descartarAlteracoes} />
 
-      <section className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-3">
-        {turno === 'manha' && <SeloManha />}
-        <label className="flex flex-col gap-1">
-          <span className="text-[13px] font-medium text-gray-600 dark:text-gray-300">Data</span>
-          <div className="flex items-center gap-3">
-            <input
-              type="date"
-              required
-              max={diaDoTurno(turno)}
-              className="rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent px-3 py-2 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500"
-              value={data}
-              onChange={(e) => (editando ? mudar({ data: e.target.value }) : void trocarDia(e.target.value))}
-            />
-            {semana && <span className="text-sm text-gray-400 dark:text-gray-500">{semana}</span>}
-          </div>
-        </label>
-        <NotaMadrugada turno={turno} data={data} />
+      <section aria-label="Dia e responsável" className="cartao space-y-3 p-4">
+        <CampoDia rotulo="Data" turno={turno} data={data} onChange={(dia) => (editando ? mudar({ data: dia }) : void trocarDia(dia))} />
         {!editando && jaSalvo && idRegistro && (
-          <p className="flex gap-2 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/70 px-3.5 py-2.5 text-sm text-sky-900 dark:text-sky-200">
-            <Info size={16} className="shrink-0 mt-0.5" />
-            <span>
-              Este dia já tem relatório {DO_TURNO[turno]} salvo (antes ou no outro aparelho): você está continuando ele. O
-              que mudar aqui é juntado quando salvar.
-            </span>
-          </p>
+          <Aviso tom="info">
+            Este dia já tem relatório {DO_TURNO[turno]} salvo (antes ou no outro aparelho): você está continuando ele. O que mudar aqui é juntado quando salvar.
+          </Aviso>
         )}
         {outroId && (
-          <p role="alert" className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/70 px-3.5 py-2.5 text-sm text-amber-900 dark:text-amber-200">
+          <Aviso tom="atencao">
             Já existe um relatório {DO_TURNO[turno]} de {formatarDataBr(data)}.{' '}
             <Link to={`/relatorios/${outroId}`} className="font-semibold underline">
               Abrir o relatório
             </Link>{' '}
             ou troque a data acima.
-          </p>
+          </Aviso>
         )}
         <div ref={responsavelRef} className="scroll-mt-24">
           {fDia?.responsavel && quemFez === fDia.responsavel && !trocarNome ? (
             // Quase sempre é a mesma pessoa que fechou o caixa: não pergunta de novo.
             <p className="text-sm text-gray-700 dark:text-gray-200">
               Feito por <strong>{quemFez}</strong>, que fechou o caixa.{' '}
-              <button type="button" onClick={() => setTrocarNome(true)} className="font-semibold underline">
+              <button type="button" onClick={() => setTrocarNome(true)} className="font-semibold underline underline-offset-2">
                 Foi outra pessoa
               </button>
             </p>
@@ -397,11 +357,12 @@ export default function RelatorioForm() {
                 setFaltaNome(false)
               }}
               erro={faltaNome ? 'Toque no nome de quem está fazendo o relatório e salve de novo.' : null}
+              aberto={trocarNome}
             />
           )}
         </div>
         <DadosDoFechamento
-          titulo={`Do fechamento ${DO_TURNO[turno]}`}
+          titulo={`Vem do fechamento ${DO_TURNO[turno]}, sem digitar de novo`}
           valores={
             fDia && {
               abertura: fDia.lc.dinheiroAbertura,
@@ -412,11 +373,11 @@ export default function RelatorioForm() {
           }
         >
           {!fechamentoAtual ? (
-            <p className="text-sm text-gray-400 dark:text-gray-500">Buscando o fechamento do dia...</p>
+            <p className="text-sm text-gray-600 dark:text-gray-300">Buscando o fechamento do dia...</p>
           ) : fDia ? (
-            <p className="text-[11px] text-gray-500 dark:text-gray-400">
-              Vem do fechamento do caixa deste dia, sem precisar digitar de novo. Para mudar,{' '}
-              <Link to={`/fechamento/${fDia.id}`} className="font-semibold underline">
+            <p className="text-xs text-gray-600 dark:text-gray-300">
+              Para mudar,{' '}
+              <Link to={`/fechamento/${fDia.id}`} className="font-semibold underline underline-offset-2">
                 abra o fechamento
               </Link>
               .
@@ -430,13 +391,13 @@ export default function RelatorioForm() {
                 A abertura, o suprimento e o fechamento do dinheiro vêm de lá automaticamente.
               </p>
               {!fechamentoAtual.erro && (
-                <Link to={`/novo?data=${data}${parametroTurno(turno)}`} className="inline-block text-sm font-semibold text-gray-900 dark:text-gray-100 underline">
+                <Link to={fazerFechamento} className="inline-block text-sm font-semibold text-gray-900 underline underline-offset-2 dark:text-gray-100">
                   Fazer o fechamento {DO_TURNO[turno]}
                 </Link>
               )}
               {/* Relatórios antigos tinham esses valores digitados aqui (antes de virem do fechamento). */}
               {(aberturaCaixa > 0 || fechamentoCaixa > 0 || (quantidadeVendida > 0 && marmitas.length === 0)) && (
-                <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                <p className="text-xs text-gray-600 dark:text-gray-300">
                   Anotado antes neste relatório: abertura {formatarMoeda(aberturaCaixa)} · fechamento {formatarMoeda(fechamentoCaixa)}
                   {marmitas.length === 0 && ` · ${quantidadeVendida} marmitas`}.
                 </p>
@@ -456,13 +417,9 @@ export default function RelatorioForm() {
         erroVales={form.erroVales}
         onValesMudou={form.onValesMudou}
         marmitasNoFechamento={marmitasNoFechamento}
+        produtos={produtos}
         prints={
-          <Secao
-            titulo="Prints (PDF WhatsApp)"
-            icone={ImageIcon}
-            resumo={resumoPrints}
-            ajuda="Os prints são colocados no fechamento do caixa e aparecem aqui sozinhos. Entram como páginas extras só no PDF para WhatsApp."
-          >
+          <Secao titulo="Prints" icone={ImageIcon} resumo={resumoPrints} ajuda="São colocados no fechamento do caixa e vão junto no PDF do WhatsApp.">
             {totalPrints > 0 && (
               <MiniaturasPrints
                 prints={[...printsDoDia, ...antigos]}
@@ -470,14 +427,10 @@ export default function RelatorioForm() {
                 onRemover={(nome) => (nome === NOMES_ANTIGOS.imagem1 ? mudar({ imagem1: null }) : mudar({ imagem2: null }))}
               />
             )}
-            {printsDia.erro && <p className="text-sm text-amber-700 dark:text-amber-400">Não consegui carregar os prints agora (sem internet?).</p>}
+            {printsDia.erro && <Aviso tom="atencao">Não consegui carregar os prints agora (sem internet?).</Aviso>}
             <p className="text-sm text-gray-600 dark:text-gray-300">
               {fDia ? 'Para colocar ou trocar um print, ' : `Ainda não há fechamento ${DO_TURNO[turno]} neste dia. Os prints são colocados lá: `}
-              <Link
-                to={fDia ? linkPrints : `/novo?data=${data}${parametroTurno(turno)}`}
-                state={fDia ? estadoVoltar : undefined}
-                className="font-semibold underline"
-              >
+              <Link to={fDia ? `/fechamento/${fDia.id}/editar` : fazerFechamento} state={fDia ? estadoVoltar : undefined} className="font-semibold underline underline-offset-2">
                 {fDia ? 'edite o fechamento' : `fazer o fechamento ${DO_TURNO[turno]}`}
               </Link>
               .
@@ -486,12 +439,8 @@ export default function RelatorioForm() {
         }
       />
 
-      <div ref={alertasRef} className="space-y-3 scroll-mb-44">
-        {info && (
-          <div role="status" className="flex items-start gap-2 rounded-xl bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-900/70 px-4 py-3 text-sm text-green-800 dark:text-green-300">
-            <CheckCircle2 size={16} className="shrink-0 mt-0.5" /> {info}
-          </div>
-        )}
+      <div ref={alertasRef} className="scroll-mb-44 space-y-3 empty:hidden">
+        {info && (tudoSalvo || !info.salvo) && <Aviso tom="sucesso">{info.texto}</Aviso>}
         {erro && (
           <CaixaErro>
             {erro}{' '}
@@ -506,7 +455,7 @@ export default function RelatorioForm() {
 
       {/* Excluir é só do dono (o banco também não deixa o login da noite excluir). */}
       {idRegistro && papel !== 'noite' && (
-        <div className="pt-2 flex">
+        <div className="flex pt-2">
           <BotaoExcluir
             rotulo="Excluir relatório"
             descricao={`Excluir o relatório de ${formatarDataBr(data)}?${antigos.length > 0 ? ' Os prints que estão nele também são apagados.' : ''}`}
@@ -514,28 +463,25 @@ export default function RelatorioForm() {
               try {
                 await excluirRelatorio(idRegistro)
               } catch (e) {
-                throw new Error(mensagemErro(e, 'Não foi possível excluir.'))
+                throw new Error(mensagemErro(e, 'Não consegui excluir.'))
               }
               sinc.esquecer()
-              navigate('/relatorios', { replace: true })
+              navigate(ROTAS.relatorios, { replace: true })
             }}
           />
         </div>
       )}
 
-      <div className="fixed bottom-[calc(3.5rem+env(safe-area-inset-bottom))] left-0 right-0 z-10 bg-white/95 dark:bg-gray-900/95 backdrop-blur border-t border-gray-100 dark:border-gray-800 p-3">
-        <div className="max-w-2xl mx-auto px-1 pb-1.5 min-h-[1rem]">
-          <LinhaSincronia estado={sinc.estado} />
-        </div>
-        <div className="max-w-2xl mx-auto flex gap-2">
+      <RodapeFormulario sinc={sinc}>
+        <div className="flex gap-2">
           <button
             type="button"
             onClick={imprimir}
             disabled={processando}
             title="PDF para impressora térmica (80mm)"
-            className="shrink-0 flex flex-col items-center justify-center gap-0.5 rounded-xl bg-gray-100 dark:bg-gray-800 px-3 text-[10px] font-medium text-gray-700 dark:text-gray-300 disabled:opacity-50"
+            className="botao-secundario flex min-h-12 shrink-0 items-center justify-center gap-2 px-3.5 text-[13px]"
           >
-            <Printer size={16} />
+            <Printer size={17} aria-hidden />
             Impressão
           </button>
           <button
@@ -543,7 +489,7 @@ export default function RelatorioForm() {
             onClick={baixarPdfWhatsApp}
             disabled={processando}
             title="PDF completo para enviar no WhatsApp"
-            className={`flex-1 rounded-xl py-3 text-sm font-semibold disabled:opacity-50 ${noite && tudoSalvo ? COR_PRINCIPAL : COR_SECUNDARIA}`}
+            className={`${noite && tudoSalvo ? 'botao-primario' : 'botao-secundario'} min-h-12 flex-1 text-sm`}
           >
             {processando ? 'Gerando...' : 'PDF WhatsApp'}
           </button>
@@ -551,12 +497,12 @@ export default function RelatorioForm() {
             type="button"
             disabled={salvando}
             onClick={salvar}
-            className={`flex-1 rounded-xl py-3 text-sm font-semibold disabled:opacity-50 ${noite && tudoSalvo ? COR_SECUNDARIA : COR_PRINCIPAL}`}
+            className={`${noite && tudoSalvo ? 'botao-secundario' : 'botao-primario'} min-h-12 flex-1 text-sm`}
           >
             {salvando ? 'Salvando...' : 'Salvar'}
           </button>
         </div>
-      </div>
-    </div>
+      </RodapeFormulario>
+    </Pagina>
   )
 }

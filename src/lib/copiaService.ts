@@ -2,6 +2,7 @@ import { supabase } from './supabase'
 import { baixarArquivo } from './arquivos'
 import { COLUNAS_FECHAMENTO } from './fechamentoService'
 import { COLUNAS_LISTA } from './relatorioService'
+import { plural } from './texto'
 
 export interface CopiaAutomatica {
   id: number
@@ -121,11 +122,11 @@ export async function baixarCopiaAutomatica(copia: CopiaAutomatica): Promise<voi
 /** "12 fechamentos · 30 vales · 25 relatórios" */
 export function resumoQuantidades(q: Record<string, number>): string {
   const partes: [string, string][] = [
-    ['fechamentos', 'fechamento(s)'],
-    ['relatorios', 'relatório(s)'],
-    ['vales', 'vale(s)'],
+    ['fechamentos', 'fechamento'],
+    ['relatorios', 'relatório'],
+    ['vales', 'vale'],
   ]
-  return partes.map(([k, r]) => `${q[k] ?? 0} ${r}`).join(' · ')
+  return partes.map(([k, nome]) => plural(q[k] ?? 0, nome)).join(' · ')
 }
 
 /** true se a última cópia baixada neste aparelho tem mais de 30 dias (ou nunca baixou). */

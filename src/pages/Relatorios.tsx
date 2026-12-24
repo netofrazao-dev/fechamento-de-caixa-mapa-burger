@@ -1,210 +1,163 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { FileText, PencilLine, Plus } from 'lucide-react'
-import { listarRelatorios } from '../lib/relatorioService'
-import { mensagemErro } from '../lib/erros'
-import { mesValido, nomeMes, rotuloMes, somarValores } from '../lib/vales'
-import { formatarMoeda } from '../lib/calculations'
-import { diaDaSemana, formatarDataBr, limitesDoMes } from '../lib/datas'
+import { ChevronRight, FileText, PencilLine } from 'lucide-react'
 import { CaixaErro } from '../components/Avisos'
-import type { RelatorioDiario, Vale } from '../types/fechamento'
-import { listarValesDoMes } from '../lib/valeService'
-import { resumoSangrias } from '../lib/sangrias'
+import { Folhinha } from '../components/LinhaNoite'
+import { Abas, CabecalhoPagina, Carregando, Pagina, SeletorMes, SeloManha, Vazio } from '../components/ui'
+import { formatarMoeda } from '../lib/calculations'
+import { formatarDataBr, limitesDoMes } from '../lib/datas'
 import { formatarHoraRascunho } from '../lib/draft'
-import { useAtualizacaoAutomatica, veioDaAtualizacao } from '../lib/useAtualizarAoVoltar'
-import {
-  descartarRascunho,
-  listarRascunhosAbertos,
-  rascunhosDoAparelho,
-  type RascunhoAberto,
-} from '../lib/rascunhosAbertos'
-import { SeletorMes, SeloManha } from '../components/ui'
+import { ABAS_HISTORICO } from '../lib/navegacao'
+import { descartarRascunho, type RascunhoAberto } from '../lib/rascunhosAbertos'
+import { listarRelatorios } from '../lib/relatorioService'
+import { resumoSangrias } from '../lib/sangrias'
+import { plural } from '../lib/texto'
 import { DO_TURNO, mesDaLoja } from '../lib/turno'
+import { useDados } from '../lib/useDados'
+import { useRascunhosAbertos } from '../lib/useRascunhosAbertos'
+import { listarValesDoMes } from '../lib/valeService'
+import { mesValido, nomeMes, somarMeses, somarValores } from '../lib/vales'
+import type { RelatorioDiario, Vale } from '../types/fechamento'
 
+/** Vales e relatórios são por dia e turno (o vale da noite é sangria do relatório da noite). */
+const noite = (x: { data: string; turno?: string }) => `${x.data}|${x.turno === 'noite' ? 'noite' : 'manha'}`
+
+/** Os relatórios de um mês, com o que saiu do caixa em cada noite. */
 export default function Relatorios() {
   const [params, setParams] = useSearchParams()
   const mesUrl = params.get('mes')
   const mes = mesUrl && mesValido(mesUrl) ? mesUrl : mesDaLoja()
+  const mesAntes = somarMeses(mes, -1)
+  const { rascunhos, tirar } = useRascunhosAbertos()
+  const { dados, erro, carregando, recarregar } = useDados(
+    `relatorios|${mes}`,
+    async (automatica) => {
+      const { inicio, fim } = limitesDoMes(mes)
+      const vales = listarValesDoMes(mes)
+      const [lista, valesDoMes] = await Promise.all([
+        listarRelatorios({ dataInicio: inicio, dataFim: fim }),
+        // Os vales aparecem no resumo de cada dia; se falhar, a lista continua.
+        automatica ? vales : vales.catch(() => [] as Vale[]),
+      ])
+      return { lista, vales: valesDoMes.filter((v) => !v.excluidoEm) }
+    },
+    { erro: 'Não consegui carregar os relatórios.', intervaloMs: 120_000 },
+  )
 
-  const [dados, setDados] = useState<{ mes: string; lista: RelatorioDiario[]; vales: Vale[] } | null>(null)
-  const [erro, setErro] = useState<{ mes: string; mensagem: string } | null>(null)
-  // Muda quando a pessoa toca em "Tentar de novo" (busca outra vez).
-  const [tentativa, setTentativa] = useState(0)
-  // Relatórios começados e ainda não salvos (deste aparelho e de outros).
-  const [rascunhos, setRascunhos] = useState<RascunhoAberto[]>(() => rascunhosDoAparelho())
-  const [descartando, setDescartando] = useState<string | null>(null)
-  // Atualiza sozinha ao voltar para a tela (o que foi feito no outro aparelho aparece).
-  const versaoAuto = useAtualizacaoAutomatica(120_000)
-  const vistaAuto = useRef(versaoAuto)
-
-  useEffect(() => {
-    const { inicio, fim } = limitesDoMes(mes)
-    let ativo = true
-    // Atualização automática que falhar não mexe na tela.
-    const automatica = veioDaAtualizacao(vistaAuto, versaoAuto)
-    Promise.all([
-      listarRelatorios({ dataInicio: inicio, dataFim: fim }),
-      // Vales do mês (para mostrar os de cada dia); se falhar, a lista continua.
-      automatica ? listarValesDoMes(mes) : listarValesDoMes(mes).catch(() => [] as Vale[]),
-    ])
-      .then(([lista, vales]) => ativo && setDados({ mes, lista, vales }))
-      .catch((e) => ativo && !automatica && setErro({ mes, mensagem: mensagemErro(e, 'Erro ao carregar os relatórios.') }))
-    return () => {
-      ativo = false
-    }
-  }, [mes, tentativa, versaoAuto])
-
-  useEffect(() => {
-    let ativo = true
-    listarRascunhosAbertos().then((l) => ativo && setRascunhos(l))
-    return () => {
-      ativo = false
-    }
-  }, [tentativa, versaoAuto])
-
-  const relatorios = dados?.mes === mes ? dados.lista : null
-  // Vales por dia e turno (o vale da noite é sangria do relatório da noite).
-  const chaveDia = (data: string, turno?: string) => `${data}|${turno === 'noite' ? 'noite' : 'manha'}`
-  const valesPorDia = useMemo(() => {
-    const m = new Map<string, Vale[]>()
-    for (const v of dados?.mes === mes ? dados.vales : []) {
-      const k = `${v.data}|${v.turno === 'noite' ? 'noite' : 'manha'}`
-      if (!v.excluidoEm) m.set(k, [...(m.get(k) ?? []), v])
-    }
-    return m
-  }, [dados, mes])
-  const datasSalvas = new Set((relatorios ?? []).map((r) => chaveDia(r.data, r.turno)))
-  // Relatórios novos em andamento (some quando o dia e turno já tem relatório salvo).
-  const emAndamento = rascunhos.filter((r) => r.tipo === 'relatorio' && !r.edicao && !datasSalvas.has(chaveDia(r.data, r.turno)))
-  const comAlteracoes = new Set(rascunhos.filter((r) => r.tipo === 'relatorio' && r.edicao).map((r) => r.registroId))
-
-  async function descartar(r: RascunhoAberto) {
-    await descartarRascunho(r.chave)
-    setDescartando(null)
-    setRascunhos((l) => l.filter((x) => x.chave !== r.chave))
-  }
-  const erroAtual = erro?.mes === mes ? erro.mensagem : null
-  const nome = nomeMes(mes)
-
-  function trocarMes(novo: string) {
-    if (mesValido(novo)) setParams({ mes: novo }, { replace: true })
-  }
+  const salvos = new Set((dados?.lista ?? []).map(noite))
+  // Relatórios novos em andamento (somem quando o dia e turno já tem relatório salvo).
+  const comecados = rascunhos.filter((r) => r.tipo === 'relatorio' && !r.edicao && !salvos.has(noite(r)))
+  const mudados = new Set(rascunhos.filter((r) => r.tipo === 'relatorio' && r.edicao).map((r) => r.registroId))
 
   return (
-    <div className="max-w-2xl mx-auto p-4 space-y-3 pb-24">
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">Relatórios da noite</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">Um por noite: consumo, sangrias, estoque e mais.</p>
-        </div>
-        <Link
-          to="/relatorios/novo"
-          className="flex items-center gap-1.5 rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 px-3.5 py-2 text-sm font-semibold text-white"
-        >
-          <Plus size={16} /> Novo
-        </Link>
-      </header>
+    <Pagina>
+      <CabecalhoPagina titulo="Relatórios" subtitulo="Consumo, sangrias, vales e estoque de cada noite." />
+      <Abas soCelular rotulo="Noites ou relatórios" abas={ABAS_HISTORICO} atual="/relatorios" />
+      <SeletorMes mes={mes} nome={nomeMes(mes)} onTrocar={(novo) => mesValido(novo) && setParams({ mes: novo }, { replace: true })} />
 
-      <SeletorMes mes={mes} nome={nome} onTrocar={trocarMes} />
-
-      {emAndamento.map((r) => (
-        <section
-          key={r.chave}
-          className="rounded-2xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 space-y-2"
-          aria-label={`Relatório ${DO_TURNO[r.turno ?? 'manha']} de ${formatarDataBr(r.data)} em andamento`}
-        >
-          <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-900 dark:text-amber-200">
-            <PencilLine size={15} /> Relatório {DO_TURNO[r.turno ?? 'manha']} de {formatarDataBr(r.data)} em andamento
-          </p>
-          <p className="text-xs text-amber-800 dark:text-amber-300">
-            Começado e ainda não salvo (rascunho salvo {formatarHoraRascunho(r.salvoEm)}).
-          </p>
-          <div className="flex gap-2">
-            <Link to={r.link} className="rounded-lg bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 px-3.5 py-2 text-sm font-semibold text-white">
-              Continuar
-            </Link>
-            {descartando === r.chave ? (
-              <button
-                type="button"
-                onClick={() => descartar(r)}
-                className="rounded-lg bg-red-600 px-3.5 py-2 text-sm font-semibold text-white"
-              >
-                Sim, descartar
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setDescartando(r.chave)}
-                className="rounded-lg bg-white/80 dark:bg-gray-900/60 px-3.5 py-2 text-sm font-semibold text-amber-900 dark:text-amber-200"
-              >
-                Descartar
-              </button>
-            )}
-          </div>
-        </section>
+      {comecados.map((r) => (
+        <Comecado key={r.chave} rascunho={r} onDescartado={() => tirar(r.chave)} />
       ))}
 
-      {erroAtual && (
-        <CaixaErro
-          onTentarDeNovo={() => {
-            setErro(null)
-            setTentativa((t) => t + 1)
-          }}
+      {erro && <CaixaErro onTentarDeNovo={recarregar}>{erro}</CaixaErro>}
+      {carregando && <Carregando linhas={6} />}
+      {dados?.lista.length === 0 && (
+        <Vazio
+          icone={FileText}
+          titulo={`Nenhum relatório em ${nomeMes(mes)}`}
+          acao={
+            <button type="button" onClick={() => setParams({ mes: mesAntes }, { replace: true })} className="botao-secundario px-5 py-3 text-sm">
+              Ver {nomeMes(mesAntes).split(' de ')[0]}
+            </button>
+          }
         >
-          {erroAtual}
-        </CaixaErro>
+          O relatório é feito junto com o fechamento, na tela “Fechar o caixa”.
+        </Vazio>
       )}
-      {!relatorios && !erroAtual && <p className="text-sm text-gray-400 dark:text-gray-500">Carregando...</p>}
-      {relatorios?.length === 0 && (
-        <div className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-8 text-center space-y-2">
-          <FileText className="mx-auto text-gray-300 dark:text-gray-600" size={28} />
-          <p className="text-sm text-gray-400 dark:text-gray-500">Nenhum relatório em {rotuloMes(mes)}.</p>
-        </div>
+      {dados && dados.lista.length > 0 && (
+        <ul className="cartao divide-y divide-gray-100 overflow-hidden dark:divide-gray-800">
+          {dados.lista.map((r) => (
+            <li key={r.id}>
+              <Linha relatorio={r} vales={dados.vales.filter((v) => noite(v) === noite(r))} mudado={mudados.has(r.id)} />
+            </li>
+          ))}
+        </ul>
       )}
+    </Pagina>
+  )
+}
 
-      <div className="space-y-2">
-        {relatorios?.map((r) => {
-          const consumo = somarValores(
-            [...r.consumoLojaMensal, ...r.consumoLojaMotoboys, ...r.cortesiaClientes].map((c) => c.valor),
-          )
-          const sg = resumoSangrias(r.sangrias, valesPorDia.get(chaveDia(r.data, r.turno)) ?? [])
-          const retiradas = [
-            sg.totalCompras + sg.totalPagamentos > 0 ? `sangrias ${formatarMoeda(somarValores([sg.totalCompras, sg.totalPagamentos]))}` : '',
-            sg.totalVales > 0 ? `vales ${formatarMoeda(sg.totalVales)}` : '',
-            sg.totalPix > 0 ? `PIX ${formatarMoeda(sg.totalPix)}` : '',
-          ].filter(Boolean)
-          return (
-            <Link
-              key={r.id}
-              to={`/relatorios/${r.id}`}
-              className="block rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 hover:shadow transition"
-            >
-              <p className="font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-1.5 flex-wrap">
-                {formatarDataBr(r.data)} <span className="text-xs font-normal text-gray-400">{diaDaSemana(r.data)}</span>
-                {r.turno === 'manha' && <SeloManha />}
-              </p>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                {[
-                  r.responsavel ? `feito por ${r.responsavel}` : '',
-                  r.turno === 'noite' ? '' : `${r.quantidadeVendida} vendidas`,
-                  r.turno === 'noite' ? '' : `${r.funcionariosQueComeram.length} funcionário(s) comeram`,
-                  consumo > 0 ? `consumo/cortesia ${formatarMoeda(consumo)}` : '',
-                ]
-                  .filter(Boolean)
-                  .join(' · ') || 'Sem consumo nem cortesia'}
-              </p>
-              {retiradas.length > 0 && (
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Retiradas: {retiradas.join(' · ')}</p>
-              )}
-              {comAlteracoes.has(r.id) && (
-                <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950/60 px-2 py-0.5 text-[11px] font-medium text-amber-900 dark:text-amber-200">
-                  <PencilLine size={12} /> Alterações não salvas
-                </p>
-              )}
-            </Link>
-          )
-        })}
+function Linha({ relatorio: r, vales, mudado }: { relatorio: RelatorioDiario; vales: Vale[]; mudado: boolean }) {
+  const consumo = somarValores([...r.consumoLojaMensal, ...r.consumoLojaMotoboys, ...r.cortesiaClientes].map((c) => c.valor))
+  const saiu = resumoSangrias(r.sangrias, vales)
+  const valores: [string, number][] = [
+    ['sangrias', somarValores([saiu.totalCompras, saiu.totalPagamentos])],
+    ['vales', saiu.totalVales],
+    ['PIX', saiu.totalPix],
+    ['consumo', consumo],
+  ]
+  // Só os dias antigos da manhã tinham marmitas e quem comeu.
+  const comeram = r.funcionariosQueComeram.length
+  const daManha = r.turno === 'manha' ? [plural(r.quantidadeVendida, 'marmita'), comeram > 0 ? plural(comeram, 'funcionário comeu', 'funcionários comeram') : ''].filter(Boolean) : []
+  const texto = [...daManha, ...valores.filter(([, v]) => v > 0).map(([nome, v]) => `${nome} ${formatarMoeda(v)}`)].join(' · ')
+  return (
+    <Link to={`/relatorios/${r.id}`} className="linha-toque flex items-center gap-3 px-4 py-2.5">
+      <Folhinha data={r.data} />
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-100">
+          {r.responsavel || 'Relatório'}
+          {r.turno === 'manha' && <SeloManha />}
+        </span>
+        <span className="block text-xs text-gray-600 first-letter:uppercase dark:text-gray-300">{texto || 'Sem consumo nem retiradas'}</span>
+        {mudado && (
+          <span className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-amber-800 dark:text-amber-300">
+            <PencilLine size={12} aria-hidden /> Alterações não salvas
+          </span>
+        )}
+      </span>
+      <ChevronRight size={17} className="shrink-0 text-gray-400" aria-hidden />
+    </Link>
+  )
+}
+
+/** Relatório preenchido e ainda não salvo: continuar ou jogar fora. */
+function Comecado({ rascunho: r, onDescartado }: { rascunho: RascunhoAberto; onDescartado: () => void }) {
+  const [perguntando, setPerguntando] = useState(false)
+  const nome = `Relatório ${DO_TURNO[r.turno ?? 'manha']} de ${formatarDataBr(r.data)}`
+  return (
+    <section
+      aria-label={`${nome} em andamento`}
+      className="space-y-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+    >
+      <div>
+        <h2 className="flex items-center gap-1.5 text-sm font-bold">
+          <PencilLine size={16} className="shrink-0" aria-hidden /> {nome} em andamento
+        </h2>
+        <p className="mt-0.5 text-xs">
+          {perguntando ? 'Descartar apaga o que foi preenchido, aqui e no outro aparelho.' : `Preenchido e ainda não salvo (guardado ${formatarHoraRascunho(r.salvoEm)}).`}
+        </p>
       </div>
-    </div>
+      <div className="flex gap-2">
+        {perguntando ? (
+          <>
+            <button type="button" onClick={() => void descartarRascunho(r.chave).then(onDescartado)} className="botao-perigo min-h-10 px-4 text-sm">
+              Sim, descartar
+            </button>
+            <button type="button" onClick={() => setPerguntando(false)} className="botao-secundario min-h-10 px-4 text-sm">
+              Não
+            </button>
+          </>
+        ) : (
+          <>
+            <Link to={r.link} className="botao-primario inline-flex min-h-10 items-center px-4 text-sm">
+              Continuar
+            </Link>
+            <button type="button" onClick={() => setPerguntando(true)} className="botao-secundario min-h-10 px-4 text-sm">
+              Descartar
+            </button>
+          </>
+        )}
+      </div>
+    </section>
   )
 }

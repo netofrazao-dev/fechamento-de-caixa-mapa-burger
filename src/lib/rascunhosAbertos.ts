@@ -1,9 +1,10 @@
 import { supabase } from './supabase'
 import { lerRascunho, limparRascunho } from './draft'
+import { assinaturaFoto, mesmoConteudo } from './mesclagem'
 import { dataValida } from './vales'
 import { calcularResultado } from './calculations'
 import { parametroTurno } from './turno'
-import type { Ajuste, DadosBrendi, DadosLC } from '../types/fechamento'
+import type { Ajuste, DadosBrendi, DadosLC, EstoqueItem } from '../types/fechamento'
 
 /**
  * Rascunhos de fechamento e relatório que ainda não foram salvos — deste
@@ -142,6 +143,17 @@ export function rascunhosDoAparelho(): RascunhoAberto[] {
   return lista
 }
 
+/** O que foi preenchido aqui e ainda não chegou à nuvem (internet falhando): sair do sistema apagaria. */
+export function rascunhosSoDesteAparelho(): RascunhoAberto[] {
+  return rascunhosDoAparelho().filter((r) => {
+    const local = lerRascunho<unknown>(r.chave) as unknown as { v?: number; conteudo?: Record<string, unknown>; base?: unknown } | null
+    if (local?.v !== 2 || !local.conteudo) return true
+    // Na nuvem, no lugar da foto vai só a assinatura dela.
+    const campos = Object.entries(local.conteudo).map(([k, v]) => [k, typeof v === 'string' && v.startsWith('data:') ? assinaturaFoto(v) : v])
+    return !mesmoConteudo(Object.fromEntries(campos), local.base)
+  })
+}
+
 /** Rascunhos guardados na nuvem (de qualquer aparelho). Sem internet ou sem a tabela: lista vazia. */
 export async function rascunhosDaNuvem(): Promise<RascunhoAberto[]> {
   try {
@@ -204,4 +216,13 @@ export function caixaDoRascunho(dados: Record<string, unknown>): number {
     totalLCSistema: num(dados.totalLCSistema),
     ajuste: { tipo: null, valor: 0 } as Ajuste,
   }).totalCaixa
+}
+
+/** O que já foi contado do estoque num rascunho de relatório (para mostrar "8 de 15 contados"). */
+export function estoqueDoRascunho(dados: Record<string, unknown>): EstoqueItem[] {
+  const itens = (dados.estoqueQuente as { itens?: unknown } | null | undefined)?.itens
+  if (!Array.isArray(itens)) return []
+  return (itens as Partial<EstoqueItem>[]).flatMap((i) =>
+    typeof i?.produto === 'string' ? [{ produto: i.produto, quantidade: num(i.quantidade), ...(i.contado ? { contado: true as const } : {}) }] : [],
+  )
 }

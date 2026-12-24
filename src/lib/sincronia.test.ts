@@ -388,6 +388,133 @@ describe('sincronia entre PC e celular', () => {
     expect(nuvem.linhas.get(CHAVE)?.conteudo).toMatchObject({ estragou: ['2 pães'] })
   })
 
+  it('a mesma coisa mudada nos dois: fica a deste aparelho e avisa, mesmo sem nada mudar na tela', async () => {
+    const nuvem = new NuvemFalsa()
+    const banco = new BancoFalso()
+    const contar = (quantidade: number) => () => ({ estoqueQuente: { itens: [{ produto: 'Coca KS', quantidade }] } })
+    const pc = aparelho('pc', nuvem, banco)
+    const cel = aparelho('celular', nuvem, banco)
+    await pc.motor.iniciar()
+    await cel.motor.iniciar()
+    pc.editar(contar(24))
+    await pc.motor.enviarAgora()
+    await cel.motor.puxar()
+    pc.editar(contar(20))
+    cel.editar(contar(30))
+    await pc.motor.enviarAgora()
+    await cel.motor.enviarAgora()
+    expect(cel.tela.conteudo.estoqueQuente.itens[0].quantidade).toBe(30)
+    expect(cel.motor.estadoAtual.chegou?.conflitos).toEqual(['Estoque (Coca KS)'])
+    await pc.motor.puxar()
+    expect(pc.tela.conteudo.estoqueQuente.itens[0].quantidade).toBe(30)
+    expect(pc.motor.estadoAtual.chegou).toMatchObject({ campos: ['Estoque'], conflitos: [] })
+    // O aviso continua até a pessoa fechar, mesmo chegando outra coisa depois.
+    pc.editar(() => ({ estragou: ['pão'] }))
+    await pc.motor.enviarAgora()
+    await cel.motor.puxar()
+    expect(cel.motor.estadoAtual.chegou?.conflitos).toEqual(['Estoque (Coca KS)'])
+    cel.motor.limparAviso()
+    expect(cel.motor.estadoAtual.chegou).toBeNull()
+  })
+
+  it('dia já salvo abre preenchido sem internet, e o que for mudado se junta quando ela volta', async () => {
+    const nuvem = new NuvemFalsa()
+    const banco = new BancoFalso()
+    const local = new LocalFalso()
+    const cel = aparelho('celular', nuvem, banco, local)
+    await cel.motor.iniciar()
+    cel.editar(() => ({ estoqueQuente: { itens: [{ produto: 'Coca KS', quantidade: 24 }] }, imagem1: foto(1) }))
+    await cel.motor.salvar()
+    cel.motor.encerrar()
+    expect(local.ler(CHAVE)).toMatchObject({ pendente: false, conteudo: { imagem1: assinaturaFoto(foto(1)) } })
+
+    nuvem.offline = true
+    const cel2 = aparelho('celular', nuvem, banco, local)
+    await cel2.motor.iniciar()
+    expect(cel2.motor.estadoAtual).toMatchObject({ pronto: true, online: false, pendente: false, restaurado: null, banco: { id: 'r1' } })
+    expect(cel2.tela.conteudo.estoqueQuente.itens).toEqual([{ produto: 'Coca KS', quantidade: 24 }])
+    cel2.editar((c) => ({ estoqueQuente: { itens: [...c.estoqueQuente.itens, { produto: 'Sprite', quantidade: 6 }] } }))
+    // Enquanto isso, o PC mudou e salvou outra coisa.
+    const pc = aparelho('pc', new NuvemFalsa(), banco)
+    await pc.motor.iniciar()
+    pc.editar(() => ({ estragou: ['pão'] }))
+    await pc.motor.salvar()
+
+    nuvem.offline = false
+    await cel2.motor.salvar()
+    expect(banco.registros.get('r1')!.conteudo).toMatchObject({
+      estragou: ['pão'],
+      imagem1: foto(1),
+      estoqueQuente: { itens: [{ produto: 'Coca KS', quantidade: 24 }, { produto: 'Sprite', quantidade: 6 }] },
+    })
+  })
+
+  it('dia salvo que foi excluído em outro aparelho: abre vazio, sem o susto de "foi excluído"', async () => {
+    const nuvem = new NuvemFalsa()
+    const banco = new BancoFalso()
+    const local = new LocalFalso()
+    const cel = aparelho('celular', nuvem, banco, local)
+    await cel.motor.iniciar()
+    cel.editar(() => ({ estragou: ['pão'] }))
+    await cel.motor.salvar()
+    cel.motor.encerrar()
+    banco.registros.clear()
+    const cel2 = aparelho('celular', nuvem, banco, local)
+    await cel2.motor.iniciar()
+    expect(cel2.tela.conteudo).toEqual(RELATORIO_VAZIO(DIA))
+    expect(cel2.motor.estadoAtual).toMatchObject({ excluido: false, banco: null, pendente: false })
+    expect(local.ler(CHAVE)).toBeNull()
+  })
+
+  it('internet que cai e volta: o que ficou esperando vai logo na primeira conferência que responder', async () => {
+    const nuvem = new NuvemFalsa()
+    const banco = new BancoFalso()
+    const cel = aparelho('celular', nuvem, banco)
+    await cel.motor.iniciar()
+    nuvem.offline = true
+    cel.editar(() => ({ estoqueQuente: { itens: [{ produto: 'Coca KS', quantidade: 24 }] } }))
+    expect(cel.motor.estadoAtual.aEnviar).toBe(true)
+    await cel.motor.enviarAgora()
+    expect(cel.motor.estadoAtual).toMatchObject({ online: false, aEnviar: true })
+
+    nuvem.offline = false
+    await cel.motor.puxar()
+    await vi.advanceTimersByTimeAsync(1) // sem esperar os 10 segundos da nova tentativa
+    expect(nuvem.linhas.get(CHAVE)?.conteudo).toMatchObject({ estoqueQuente: { itens: [{ produto: 'Coca KS', quantidade: 24 }] } })
+    expect(cel.motor.estadoAtual).toMatchObject({ online: true, aEnviar: false, pendente: true })
+  })
+
+  it('os dois acrescentam uma linha na mesma lista ao mesmo tempo: não ficam trocando a ordem sem parar', async () => {
+    const nuvem = new NuvemFalsa()
+    const banco = new BancoFalso()
+    const pc = aparelho('pc', nuvem, banco)
+    const cel = aparelho('celular', nuvem, banco)
+    await pc.motor.iniciar()
+    await cel.motor.iniciar()
+    pc.editar(() => ({ sangrias: [sangria(10, 'gelo')] }))
+    cel.editar(() => ({ sangrias: [sangria(20, 'pão')] }))
+    await pc.motor.enviarAgora()
+    await cel.motor.enviarAgora()
+    await pc.motor.puxar()
+    // Cada um continua com a sua linha no lugar em que estava sendo escrita.
+    expect(pc.tela.conteudo.sangrias.map((s) => s.motivo)).toEqual(['gelo', 'pão'])
+    expect(cel.tela.conteudo.sangrias.map((s) => s.motivo)).toEqual(['pão', 'gelo'])
+
+    const gravadas = nuvem.gravacoes
+    for (let i = 0; i < 5; i++) {
+      await vi.advanceTimersByTimeAsync(4000)
+      await pc.motor.puxar()
+      await cel.motor.puxar()
+    }
+    expect(nuvem.gravacoes).toBe(gravadas)
+
+    // Um salva: no outro também não falta salvar nada.
+    await pc.motor.salvar()
+    await cel.motor.puxar()
+    expect(cel.motor.estadoAtual).toMatchObject({ pendente: false, aEnviar: false })
+    expect([...banco.registros.values()][0].conteudo.sangrias).toHaveLength(2)
+  })
+
   it('banco sem a tabela de rascunhos: o que foi digitado não some e salvar junta com o que o outro salvou', async () => {
     const nuvem = new NuvemFalsa()
     nuvem.semTabela = true
