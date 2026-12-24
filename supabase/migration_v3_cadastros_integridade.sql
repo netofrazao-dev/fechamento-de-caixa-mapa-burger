@@ -136,9 +136,14 @@ alter table public.relatorios add constraint relatorios_imagens_tamanho check (
   coalesce(length(imagem1), 0) <= 4000000 and coalesce(length(imagem2), 0) <= 4000000
 ) not valid;
 
+-- Com o turno da noite (v14) são dois relatórios no mesmo dia, e a v14 tem a trava dela
+-- (um por dia e turno): esta impediria de salvar o segundo.
 do $$
 begin
-  if not exists (select 1 from public.relatorios group by data having count(*) > 1) then
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'public' and table_name = 'relatorios' and column_name = 'turno') then
+    drop index if exists public.relatorios_data_uk;
+  elsif not exists (select 1 from public.relatorios group by data having count(*) > 1) then
     create unique index if not exists relatorios_data_uk on public.relatorios (data);
   else
     raise notice 'Há mais de um relatório na mesma data; trava de um relatório por dia não ativada.';
@@ -213,8 +218,14 @@ $$;
 
 -- Leitura liberada como as outras tabelas; a v4 restringe a usuários autorizados.
 alter table public.auditoria enable row level security;
-drop policy if exists "auditoria_leitura" on public.auditoria;
-create policy "auditoria_leitura" on public.auditoria for select using (true);
+-- Se a v4 já foi rodada, NÃO abre de novo.
+do $$
+begin
+  drop policy if exists "auditoria_leitura" on public.auditoria;
+  if to_regprocedure('public.usuario_autorizado()') is null then
+    create policy "auditoria_leitura" on public.auditoria for select using (true);
+  end if;
+end $$;
 
 notify pgrst, 'reload schema';
 

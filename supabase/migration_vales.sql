@@ -17,5 +17,11 @@ create index if not exists idx_vales_funcionario on public.vales (funcionario);
 
 alter table public.vales enable row level security;
 
-drop policy if exists "vales_all_access" on public.vales;
-create policy "vales_all_access" on public.vales for all using (true) with check (true);
+-- Se a segurança (migração v4) já foi rodada, NÃO abre a tabela de novo.
+do $$
+begin
+  drop policy if exists "vales_all_access" on public.vales;
+  if to_regprocedure('public.usuario_autorizado()') is null then
+    create policy "vales_all_access" on public.vales for all using (true) with check (true);
+  end if;
+end $$;

@@ -42,13 +42,14 @@ begin
   drop table if exists public.estragos_cozinha;
   drop function if exists public.estrago_antes_gravar();
   drop function if exists public.usuario_cozinha();
-  drop function if exists public.papel_usuario();
 
-  -- Com o turno da noite (v14) a coluna "papel" voltou a ser usada: não mexe nela.
+  -- Com o turno da noite (v14) a coluna "papel" e a função papel_usuario() voltaram a ser
+  -- usadas: não mexe nelas (sem a função, o login da noite não consegue entrar).
   if to_regprocedure('public.usuario_noite()') is not null then
     perform pg_notify('pgrst', 'reload schema');
     return;
   end if;
+  drop function if exists public.papel_usuario();
 
   -- Quem estava cadastrado como "cozinha" sai da lista (senão ganharia acesso total sem o papel).
   if exists (select 1 from information_schema.columns

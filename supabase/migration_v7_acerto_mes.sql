@@ -317,7 +317,11 @@ begin
   grant execute on function public.reabrir_acerto_mes(date, text) to authenticated;
 
   -- As cópias de segurança (v6) passam a incluir os acertos.
-  if to_regprocedure('public.gerar_copia_seguranca(text)') is not null then
+  -- Se já incluem os produtos do estoque (v8 em diante), ficam como estão: a versão daqui é menor.
+  if to_regprocedure('public.gerar_copia_seguranca(text)') is not null and not exists (
+    select 1 from pg_proc
+    where oid = to_regprocedure('public.gerar_copia_seguranca(text)') and prosrc like '%produtos_estoque%'
+  ) then
     execute $f$
       create or replace function public.gerar_copia_seguranca(p_origem text default 'automatica')
       returns jsonb

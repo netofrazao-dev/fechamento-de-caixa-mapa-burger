@@ -80,7 +80,11 @@ begin
   grant select, insert, update on public.produtos_estoque to authenticated;
 
   -- As cópias de segurança (v6) passam a incluir os produtos do estoque.
-  if to_regprocedure('public.gerar_copia_seguranca(text)') is not null then
+  -- Se já incluem os dias de loja fechada (v9), ficam como estão: a versão daqui é menor.
+  if to_regprocedure('public.gerar_copia_seguranca(text)') is not null and not exists (
+    select 1 from pg_proc
+    where oid = to_regprocedure('public.gerar_copia_seguranca(text)') and prosrc like '%dias_loja_fechada%'
+  ) then
     execute $f$
       create or replace function public.gerar_copia_seguranca(p_origem text default 'automatica')
       returns jsonb

@@ -25,44 +25,54 @@ create table if not exists public.sistema_verificacoes (
 alter table public.sistema_verificacoes enable row level security;
 revoke all on public.sistema_verificacoes from anon, authenticated;
 
-create or replace function public.manter_ativo()
-returns jsonb
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  t text;
-  v_faltando text[] := '{}';
-  v_resultado jsonb;
+-- Se as cópias automáticas (v6) já existem, a função fica como está: a versão daqui
+-- não gera cópia, e rodar este arquivo outra vez desligava as cópias automáticas.
+do $migracao$
 begin
-  -- Confere se cada tabela do sistema existe e responde a uma leitura.
-  foreach t in array array['fechamentos', 'sangrias', 'relatorios', 'funcionarios', 'pratos', 'vales', 'rascunhos'] loop
-    if to_regclass('public.' || t) is null then
-      v_faltando := v_faltando || t;
-    else
-      execute format('select 1 from public.%I limit 1', t);
-    end if;
-  end loop;
+  if to_regclass('public.copias_seguranca') is null then
+    execute $f$
+      create or replace function public.manter_ativo()
+      returns jsonb
+      language plpgsql
+      security definer
+      set search_path = public
+      as $b$
+      declare
+        t text;
+        v_faltando text[] := '{}';
+        v_resultado jsonb;
+      begin
+        -- Confere se cada tabela do sistema existe e responde a uma leitura.
+        foreach t in array array['fechamentos', 'sangrias', 'relatorios', 'funcionarios', 'pratos', 'vales', 'rascunhos'] loop
+          if to_regclass('public.' || t) is null then
+            v_faltando := v_faltando || t;
+          else
+            execute format('select 1 from public.%I limit 1', t);
+          end if;
+        end loop;
 
-  v_resultado := jsonb_build_object(
-    'ok', cardinality(v_faltando) = 0,
-    'verificado_em', now(),
-    'tabelas_faltando', to_jsonb(v_faltando)
-  );
+        v_resultado := jsonb_build_object(
+          'ok', cardinality(v_faltando) = 0,
+          'verificado_em', now(),
+          'tabelas_faltando', to_jsonb(v_faltando)
+        );
 
-  -- Grava a verificação (uma escrita de verdade no banco).
-  insert into public.sistema_verificacoes (id, ultima_em, vezes, ultimo_resultado)
-  values (1, now(), 1, v_resultado)
-  on conflict (id) do update
-    set ultima_em = now(),
-        vezes = public.sistema_verificacoes.vezes + 1,
-        ultimo_resultado = excluded.ultimo_resultado;
+        -- Grava a verificação (uma escrita de verdade no banco).
+        insert into public.sistema_verificacoes (id, ultima_em, vezes, ultimo_resultado)
+        values (1, now(), 1, v_resultado)
+        on conflict (id) do update
+          set ultima_em = now(),
+              vezes = public.sistema_verificacoes.vezes + 1,
+              ultimo_resultado = excluded.ultimo_resultado;
 
-  -- Responde só "ok" e a hora: nenhum dado do sistema sai daqui.
-  return v_resultado;
-end;
-$$;
+        -- Responde só "ok" e a hora: nenhum dado do sistema sai daqui.
+        return v_resultado;
+      end;
+      $b$
+    $f$;
+  end if;
+end
+$migracao$;
 
 -- A Vercel chama com a chave pública (anon), sem login.
 revoke execute on function public.manter_ativo() from public;

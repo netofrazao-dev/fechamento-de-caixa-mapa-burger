@@ -37,6 +37,11 @@ begin
   create index if not exists idx_copias_seguranca_data on public.copias_seguranca (criada_em desc);
 
   -- Gera uma cópia completa (só o próprio banco chama).
+  -- Se a cópia já inclui os acertos (v7 em diante), fica como está: a versão daqui é menor.
+  if not exists (
+    select 1 from pg_proc
+    where oid = to_regprocedure('public.gerar_copia_seguranca(text)') and prosrc like '%acertos_mes%'
+  ) then
   execute $f$
     create or replace function public.gerar_copia_seguranca(p_origem text default 'automatica')
     returns jsonb
@@ -82,6 +87,7 @@ begin
     end;
     $b$
   $f$;
+  end if;
 
   -- A verificação automática (v5) passa a gerar a cópia, no máximo uma a cada 2 dias.
   execute $f$

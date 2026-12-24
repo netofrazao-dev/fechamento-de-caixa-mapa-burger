@@ -131,9 +131,10 @@ create table if not exists public.funcionarios (
   created_at timestamptz not null default now()
 );
 
+-- Lista inicial: só com a tabela vazia (senão voltaria com o nome antigo quem foi renomeado).
 insert into public.funcionarios (nome)
-values ('Neto'), ('Pâmela'), ('Oneide'), ('Diogo'), ('Luciano')
-on conflict (nome) do nothing;
+select n.nome from (values ('Neto'), ('Pâmela'), ('Oneide'), ('Diogo'), ('Luciano')) as n(nome)
+where not exists (select 1 from public.funcionarios);
 
 create table if not exists public.pratos (
   id uuid primary key default gen_random_uuid(),
@@ -141,9 +142,10 @@ create table if not exists public.pratos (
   created_at timestamptz not null default now()
 );
 
+-- Lista inicial: só com a tabela vazia (senão voltaria com o nome antigo quem foi renomeado).
 insert into public.pratos (nome)
-values ('Estrogonofe'), ('Frango Grelhado'), ('Bife Acebolado')
-on conflict (nome) do nothing;
+select n.nome from (values ('Estrogonofe'), ('Frango Grelhado'), ('Bife Acebolado')) as n(nome)
+where not exists (select 1 from public.pratos);
 
 -- ------------------------------------------------------------
 -- Vales (adiantamento de salário) — separado do caixa
@@ -171,8 +173,7 @@ create table if not exists public.rascunhos (
 
 -- ------------------------------------------------------------
 -- Row Level Security
--- Sistema interno sem login por enquanto: a chave anon tem acesso
--- total. Quando houver autenticação, trocar por regras com auth.uid().
+-- Banco novo: fica aberto até a migração v4 (segurança) ser rodada.
 -- ------------------------------------------------------------
 alter table public.fechamentos enable row level security;
 alter table public.sangrias enable row level security;
@@ -182,23 +183,16 @@ alter table public.pratos enable row level security;
 alter table public.vales enable row level security;
 alter table public.rascunhos enable row level security;
 
-drop policy if exists "fechamentos_all_access" on public.fechamentos;
-create policy "fechamentos_all_access" on public.fechamentos for all using (true) with check (true);
-
-drop policy if exists "sangrias_all_access" on public.sangrias;
-create policy "sangrias_all_access" on public.sangrias for all using (true) with check (true);
-
-drop policy if exists "relatorios_all_access" on public.relatorios;
-create policy "relatorios_all_access" on public.relatorios for all using (true) with check (true);
-
-drop policy if exists "funcionarios_all_access" on public.funcionarios;
-create policy "funcionarios_all_access" on public.funcionarios for all using (true) with check (true);
-
-drop policy if exists "pratos_all_access" on public.pratos;
-create policy "pratos_all_access" on public.pratos for all using (true) with check (true);
-
-drop policy if exists "vales_all_access" on public.vales;
-create policy "vales_all_access" on public.vales for all using (true) with check (true);
-
-drop policy if exists "rascunhos_all_access" on public.rascunhos;
-create policy "rascunhos_all_access" on public.rascunhos for all using (true) with check (true);
+-- Se a v4 já foi rodada, NÃO abre as tabelas de novo: rodar este arquivo outra vez
+-- criava regras que deixavam qualquer login (até o da noite) ver e mudar tudo.
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['fechamentos', 'sangrias', 'relatorios', 'funcionarios', 'pratos', 'vales', 'rascunhos'] loop
+    execute format('drop policy if exists %I on public.%I', t || '_all_access', t);
+    if to_regprocedure('public.usuario_autorizado()') is null then
+      execute format('create policy %I on public.%I for all using (true) with check (true)', t || '_all_access', t);
+    end if;
+  end loop;
+end $$;
