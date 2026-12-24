@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Lightbulb, ListChecks, Moon, ScrollText, Store, Wrench } from 'lucide-react'
+import { Lightbulb, ListChecks, Moon, ScrollText, Send, Store, Wrench } from 'lucide-react'
 import Secao from '../components/Secao'
 import { useAuth } from '../lib/auth'
 import { HORA_FIM_DA_NOITE } from '../lib/turno'
@@ -62,27 +62,31 @@ export default function Ajuda() {
 
       <Secao titulo="Toda noite, em 3 passos" icone={ListChecks} defaultAberto preenchido>
         <ol className="space-y-4">
-          <Passo n={1} titulo="Faça o fechamento do caixa">
+          <Passo n={1} titulo="Fechamento">
             <p>
-              Toque em <strong>Fechar</strong>, toque no <strong>seu nome</strong>, preencha os valores do LC e do Brendi, coloque
-              os <strong>dois prints</strong> e toque em <strong>Salvar e ir para o relatório</strong>.
-              O recibo é baixado na hora e o relatório abre sozinho.
+              Toque em <strong>Fechar</strong>, toque no <strong>seu nome</strong>, preencha os valores do LC e do Brendi e coloque
+              os <strong>dois prints</strong>.
             </p>
           </Passo>
-          <Passo n={2} titulo="Faça o relatório da noite">
+          <Passo n={2} titulo="Relatório">
             <p>
-              Lance só o que aconteceu: consumo, cortesias, sangrias, vales e estoque. Seu nome já vem do fechamento. Toque em <strong>Salvar</strong>.
+              Lance só o que aconteceu: consumo, cortesias, sangrias, vales e estoque. Seu nome e o dinheiro do caixa já vêm do
+              fechamento.
             </p>
           </Passo>
-          <Passo n={3} titulo="Mande o PDF">
+          <Passo n={3} titulo="Enviar">
             <p>
-              O botão <strong>PDF WhatsApp</strong> fica laranja: toque nele e sai um PDF com o fechamento e o relatório, pronto
-              para enviar. No topo da tela aparece se ainda falta alguma coisa.
+              Mostra o resumo da noite e o que ainda falta. Confira e toque em <strong>Salvar e enviar</strong>: salva os dois e
+              já abre o WhatsApp com o PDF (no computador, o PDF é baixado para você anexar).
             </p>
           </Passo>
         </ol>
         <Dica>
-          Os três são feitos em seguida, antes de ir embora. Parou no meio? O <strong>Início</strong> mostra em laranja o que falta.
+          Dá para preencher o fechamento e o relatório <strong>ao mesmo tempo</strong>: troque de aba no topo da tela quantas vezes
+          quiser. Nada se perde e não precisa salvar para trocar.
+        </Dica>
+        <Dica>
+          Parou no meio? O <strong>Início</strong> mostra em laranja o que falta.
         </Dica>
         <Dica>
           Tudo o que você digita fica guardado sozinho (rascunho), mesmo sem internet. Dá para começar no celular e terminar no
@@ -144,13 +148,9 @@ export default function Ajuda() {
           <p className="titulo-bloco">5. Prints</p>
           <ul className="space-y-1.5 list-disc pl-5">
             <Campo nome="Print monitor LC">a foto ou o print da tela do LC com os totais.</Campo>
-            <Campo nome="Print resumo Brendi">a foto ou o print do resumo do Brendi. Os dois vão sozinhos para o relatório e saem no PDF do WhatsApp.</Campo>
+            <Campo nome="Print resumo Brendi">a foto ou o print do resumo do Brendi. Os dois saem no PDF do WhatsApp.</Campo>
           </ul>
         </div>
-        <Dica>
-          Se aparecer <strong>Confira antes de salvar</strong>, leia os avisos: corrija o que estiver errado ou toque em{' '}
-          <strong>Está certo, salvar</strong>.
-        </Dica>
       </Secao>
 
       <Secao titulo="Relatório da noite" icone={ScrollText}>
@@ -172,23 +172,37 @@ export default function Ajuda() {
             caixa).
           </Campo>
           <Campo nome="Estoque quente">a contagem das bebidas.</Campo>
-          <Campo nome="Prints">vêm sozinhos do fechamento. Para colocar ou trocar, edite o fechamento.</Campo>
         </ul>
-        <p className="text-sm text-gray-700 dark:text-gray-300">
-          Embaixo ficam os botões: <strong>Salvar</strong>, <strong>PDF WhatsApp</strong> (para enviar; salva antes, se você
-          esqueceu) e{' '}
-          <strong>Impressão</strong> (recibo da impressora de 80 mm).
-        </p>
+      </Secao>
+
+      <Secao titulo="Enviar: conferir, salvar e mandar" icone={Send}>
+        <ul className="space-y-2 list-disc pl-5 text-sm text-gray-700 dark:text-gray-300">
+          <li>
+            No topo aparece <strong>o que falta</strong>. O que está em vermelho não deixa salvar; o resto é para conferir. O botão
+            ao lado leva direto até o lugar.
+          </li>
+          <li>
+            Está tudo certo mesmo assim (uma noite sem nada no relatório, por exemplo)? Toque em <strong>Está certo, enviar</strong>.
+          </li>
+          <li>
+            Mudou alguma coisa depois de enviar? A aba avisa: é só <strong>enviar de novo</strong>.
+          </li>
+          <li>
+            Em <strong>Outras opções</strong> ficam: <strong>Só salvar</strong> (sem enviar agora), <strong>Impressão</strong> (a
+            noite toda) e <strong>Recibo do caixa</strong> (só o fechamento), os dois para a impressora de 80 mm.
+          </li>
+        </ul>
       </Secao>
 
       <Secao titulo="Dúvidas e problemas comuns" icone={Wrench}>
         <ul className="space-y-2 list-disc pl-5 text-sm text-gray-700 dark:text-gray-300">
           <li>
-            <strong>Caiu a internet?</strong> Continue preenchendo: fica guardado no aparelho. Salve quando a conexão voltar.
+            <strong>Caiu a internet?</strong> Continue preenchendo: fica guardado no aparelho. Envie quando a conexão voltar.
           </li>
           <li>
-            <strong>Errei depois de salvar.</strong> Abra pelo <strong>Histórico</strong> (fechamento → Editar) ou por{' '}
-            <strong>Relatórios</strong>, corrija e salve de novo.
+            <strong>Errei depois de enviar.</strong> Ainda na mesma noite: toque em <strong>Fechar</strong>, corrija e envie de
+            novo. Outro dia: abra pelo <strong>Histórico</strong> (fechamento → Editar) ou por <strong>Relatórios</strong>, corrija
+            e salve.
           </li>
           <li>
             <strong>Vírgula ou ponto?</strong> Tanto faz: "1446,50", "1.446,50" e "1446.50" valem R$ 1.446,50.

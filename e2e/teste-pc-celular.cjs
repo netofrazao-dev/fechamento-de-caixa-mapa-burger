@@ -5,6 +5,7 @@
 const { execSync } = require('child_process')
 const { chromium } = require('playwright')
 const { criarDb2, handle2 } = require('./simulacao.cjs')
+const { telaDaNoite } = require('./noite.cjs')
 const SHOTS = process.argv[2], BASE = process.env.BASE_URL || 'http://localhost:4173'
 let falhas = 0
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) falhas++ }
@@ -128,11 +129,9 @@ const DIA = '2026-11-03'
   console.log('5. Turno da noite: o login da noite no PC e no celular ao mesmo tempo')
   const npc = await aparelho('PC noite', { width: 1280, height: 900 }, 'noite@teste.com', 'senha-noite-123')
   const ncel = await aparelho('celular noite', { width: 390, height: 844 }, 'noite@teste.com', 'senha-noite-123')
-  await npc.page.goto(`${BASE}/relatorios/novo`)
-  await npc.page.getByRole('heading', { name: 'Novo relatório da noite' }).waitFor()
-  await ncel.page.goto(`${BASE}/relatorios/novo`)
-  await ncel.page.getByRole('heading', { name: 'Novo relatório da noite' }).waitFor()
-  await npc.page.getByRole('group', { name: 'Quem está fazendo o relatório?' }).getByRole('button', { name: 'Brenner', exact: true }).click()
+  const telas = [npc, ncel].map((a) => telaDaNoite(a.page))
+  await Promise.all([npc, ncel].map((a, i) => a.page.goto(`${BASE}/relatorios/novo`).then(() => telas[i].parte('Relatório').waitFor())))
+  await npc.page.getByRole('group', { name: 'Quem está fechando o caixa?' }).getByRole('button', { name: 'Brenner', exact: true }).click()
   await npc.abrir('Consumo dos motoboys')
   await npc.page.getByRole('button', { name: /Adicionar/ }).first().click()
   await npc.page.getByLabel('Motoboy da linha 1').fill('Carlos')
@@ -145,9 +144,9 @@ const DIA = '2026-11-03'
   ok(true, 'noite: estoque do celular chega no PC (rascunho da noite separado do da manhã)')
   ok(rascunho(`${CHAVE}-noite`)?.conteudo?.estoqueQuente?.itens?.some((i) => i.produto === 'Coca KS' && i.quantidade === 9) &&
     !rascunho(CHAVE)?.conteudo?.estoqueQuente?.itens?.some((i) => i.quantidade === 9), 'o rascunho da noite não mistura com o da manhã')
-  await npc.page.getByRole('button', { name: 'Salvar', exact: true }).click()
-  await npc.esperar('Relatório salvo.')
+  await telas[0].soSalvar('Relatório salvo.')
   const noite = db.relatorios.find((r) => r.data === DIA && r.turno === 'noite')
+  ok(db.fechamentos.every((f) => f.turno !== 'noite'), 'só o relatório foi preenchido: não cria um fechamento vazio')
   ok(noite && noite.responsavel === 'Brenner' && noite.consumo_loja_motoboys.some((c) => c.pessoa === 'Carlos') && noite.estoque_quente.itens.some((i) => i.produto === 'Coca KS' && i.quantidade === 9), 'noite salva com o que foi feito nos dois aparelhos')
   ok(db.relatorios.find((r) => r.data === DIA && r.turno === 'manha').estoque_quente.itens.some((i) => i.produto === 'Coca KS' && i.quantidade === 15),
     'o relatório da manhã continua igual (a noite não mexeu nele)')

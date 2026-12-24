@@ -6,7 +6,7 @@ import { semAcento } from './texto'
 import { descricaoVale, infoTipoSangria, resumoSangrias, tipoDaSangria, type RetiradasPeriodo, type ValeDaSangria } from './sangrias'
 import { centralizar, COLUNAS_RECIBO, linhaComValor, quebrarTexto, separadorTexto } from './reciboTexto'
 import { LOGO_MAPA_BURGER_JPEG } from './brand'
-import { compartilharOuBaixar, type ResultadoEntrega } from './arquivos'
+import { compartilharOuBaixar, tituloDoArquivo, type ResultadoEntrega } from './arquivos'
 import { formasDePagamento, notaDinheiroGaveta, resumoDoMes, situacaoDoCaixa, vendasDoPeriodo, type ItemPagamento, type ResumoPessoa } from './relatorioResumo'
 
 function formatarData(iso: string): string {
@@ -763,7 +763,7 @@ function diaSemanaNumero(iso: string): number {
 }
 
 async function entregarPdf(doc: jsPDF, nome: string, compartilhar?: boolean): Promise<ResultadoEntrega> {
-  if (compartilhar) return compartilharOuBaixar(doc.output('blob'), nome, nome.replace(/\.pdf$/, '').replace(/_/g, ' '))
+  if (compartilhar) return compartilharOuBaixar(doc.output('blob'), nome, tituloDoArquivo(nome))
   doc.save(nome)
   return 'baixado'
 }
@@ -1110,21 +1110,34 @@ function mesmasSangrias(a: Sangria[], b: Sangria[]): boolean {
   return chave(a) === chave(b)
 }
 
-/**
- * PDF do dia para os patrões (e WhatsApp): página 1 com o resumo em
- * linguagem simples; depois os detalhes para conferência e, por fim,
- * os prints anexados (cada um numa página).
- */
-export async function gerarPdfWhatsApp(params: {
+interface ParamsWhatsApp {
   relatorio: RelatorioDiario
   fechamentos: Fechamento[]
   /** Vales do dia (são sangrias: saíram do caixa). */
   vales?: ValeDaSangria[]
   /** Prints (uma página para cada um, com o nome em cima). */
   imagens?: { nome: string; dataUrl: string }[]
-  compartilhar?: boolean
-}): Promise<ResultadoEntrega> {
-  const { relatorio: rel, fechamentos, vales = [], imagens = [], compartilhar } = params
+}
+
+/** Gera o PDF do dia e já abre o "Compartilhar" (ou baixa). */
+export async function gerarPdfWhatsApp({ compartilhar, ...params }: ParamsWhatsApp & { compartilhar?: boolean }): Promise<ResultadoEntrega> {
+  const { doc, nome } = await montarPdfWhatsApp(params)
+  return entregarPdf(doc, nome, compartilhar)
+}
+
+/** O arquivo do PDF do dia, para enviar quando a pessoa tocar. */
+export async function arquivoPdfWhatsApp(params: ParamsWhatsApp): Promise<{ blob: Blob; nome: string }> {
+  const { doc, nome } = await montarPdfWhatsApp(params)
+  return { blob: doc.output('blob'), nome }
+}
+
+/**
+ * PDF do dia para os patrões (e WhatsApp): página 1 com o resumo em
+ * linguagem simples; depois os detalhes para conferência e, por fim,
+ * os prints anexados (cada um numa página).
+ */
+async function montarPdfWhatsApp(params: ParamsWhatsApp): Promise<{ doc: jsPDF; nome: string }> {
+  const { relatorio: rel, fechamentos, vales = [], imagens = [] } = params
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   const margem = 16
   const larguraUtil = 210 - margem * 2
@@ -1556,7 +1569,7 @@ export async function gerarPdfWhatsApp(params: {
 
   rodapePaginas(doc, margem, `Mapa Burger — ${nomeRelatorio} ${formatarData(rel.data)}`)
   const [a, m, d] = rel.data.split('-')
-  return entregarPdf(doc, `Mapa-Burger_relatorio-${noite ? 'da-noite' : 'do-dia'}_${d}-${m}-${a}.pdf`, compartilhar)
+  return { doc, nome: `Mapa-Burger_relatorio-${noite ? 'da-noite' : 'do-dia'}_${d}-${m}-${a}.pdf` }
 }
 
 // ============================================================

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Minus, Plus, Scale } from 'lucide-react'
 import type { Ajuste, ResultadoCalculado } from '../types/fechamento'
-import { formatarMoeda, STATUS_COLOR, STATUS_LABEL } from '../lib/calculations'
+import { FALTA_SISTEMA, formatarMoeda, STATUS_COLOR, STATUS_LABEL } from '../lib/calculations'
 import CampoMoeda from './CampoMoeda'
 import { CabecalhoBloco } from './ui'
 
@@ -13,6 +13,8 @@ interface Props {
   onAjusteChange: (a: Ajuste) => void
   observacoes: string
   onObservacoesChange: (v: string) => void
+  /** O total do sistema ainda não foi preenchido: diz o que falta, em vez de "sobrou" o caixa inteiro. */
+  faltaSistema?: boolean
 }
 
 export default function ResultadoCard({
@@ -23,6 +25,7 @@ export default function ResultadoCard({
   onAjusteChange,
   observacoes,
   onObservacoesChange,
+  faltaSistema = false,
 }: Props) {
   const [mostrarObs, setMostrarObs] = useState(false)
   const obsObrigatoria = Boolean(ajuste.tipo && ajuste.valor > 0)
@@ -112,19 +115,25 @@ export default function ResultadoCard({
       )}
 
       <div
-        className={`rounded-2xl border-2 px-4 py-3.5 ${STATUS_COLOR[resultado.status]}`}
+        className={`rounded-2xl border-2 px-4 py-3.5 ${faltaSistema ? FALTA_SISTEMA.cor : STATUS_COLOR[resultado.status]}`}
         aria-live="polite"
       >
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-base font-extrabold tracking-wide">{STATUS_LABEL[resultado.status]}</span>
-          {resultado.status !== 'fechou' && (
-            <span className="text-lg font-extrabold tabular-nums">{formatarMoeda(Math.abs(resultado.diferencaFinal))}</span>
-          )}
-        </div>
-        {temAjuste && (
-          <p className="text-xs font-medium opacity-90 mt-0.5">
-            Diferença antes do ajuste: {formatarMoeda(resultado.diferencaOriginal)}
-          </p>
+        {faltaSistema ? (
+          <p className="text-sm font-semibold">{FALTA_SISTEMA.texto}</p>
+        ) : (
+          <>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-base font-extrabold tracking-wide">{STATUS_LABEL[resultado.status]}</span>
+              {resultado.status !== 'fechou' && (
+                <span className="text-lg font-extrabold tabular-nums">{formatarMoeda(Math.abs(resultado.diferencaFinal))}</span>
+              )}
+            </div>
+            {temAjuste && (
+              <p className="text-xs font-medium opacity-90 mt-0.5">
+                Diferença antes do ajuste: {formatarMoeda(resultado.diferencaOriginal)}
+              </p>
+            )}
+          </>
         )}
       </div>
     </section>

@@ -503,3 +503,11 @@ export function mesclarFechamento(
   }
   return { resultado, deFora: a.deFora, conflitos: a.conflitos }
 }
+
+/** "Juntei com o que veio do outro aparelho: Estoque." (mensagem depois de salvar) */
+export function textoJuntou(juntou: string[], conflitos: string[]): string {
+  const partes: string[] = []
+  if (juntou.length > 0) partes.push(`Juntei com o que veio do outro aparelho: ${juntou.join(', ')}.`)
+  if (conflitos.length > 0) partes.push(`Mudado nos dois aparelhos (ficou o deste): ${conflitos.join(', ')}.`)
+  return partes.join(' ')
+}

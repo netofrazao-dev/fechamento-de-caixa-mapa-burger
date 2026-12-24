@@ -1,19 +1,21 @@
-// Entrega da noite: a mesma pessoa faz o fechamento, o relatório e manda o PDF, em seguida, antes de ir
-// embora (às vezes já passou da meia-noite). As partes são independentes (cada uma com o seu banco) e rodam juntas.
+// Entrega da noite: a mesma pessoa preenche o fechamento e o relatório ao mesmo tempo, indo e voltando
+// entre as abas, e no fim confere, salva e envia o PDF com um botão só, antes de ir embora (às vezes já
+// passou da meia-noite). As partes são independentes (cada uma com o seu banco) e rodam juntas.
 const { execSync } = require('child_process')
 const { chromium } = require('playwright')
 const { criarDb2, handle2, uid } = require('./simulacao.cjs')
+const { telaDaNoite } = require('./noite.cjs')
 const SHOTS = process.argv[2], BASE = process.env.BASE_URL || 'http://localhost:4173'
 let falhas = 0
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) falhas++ }
-const NOITE = '2026-11-03'
+const NOITE = '2026-11-03', ANTIGA = '2026-10-20'
 const LC = 'Print monitor LC', BRENDI = 'Print resumo Brendi'
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
+const PNG = { name: 'print.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64') }
 
-const fech = (extra = {}) => ({ id: uid(), created_at: `${NOITE}T23:00:00Z`, data: NOITE, turno: 'noite', dinheiro_abertura: 150, dinheiro_fechamento: 300, pix_lc: 0, debito_lc: 0, credito_lc: 0, consumo_loja: 0, a_prazo: 0, ticket: 0,
+const fech = (extra = {}) => ({ id: uid(), created_at: `${NOITE}T23:00:00Z`, updated_at: `${NOITE}T23:00:00Z`, data: NOITE, turno: 'noite', dinheiro_abertura: 150, dinheiro_fechamento: 300, pix_lc: 0, debito_lc: 0, credito_lc: 0, consumo_loja: 0, a_prazo: 0, ticket: 0,
   pix_brendi: 0, debito_brendi: 0, credito_brendi: 0, credito_online_brendi: 0, dinheiro_brendi: 0, total_lc: 300, total_brendi: 0, total_caixa: 300, total_lc_sistema: 300, total_sistema: 300, total_vendas_lc: 300,
   diferenca_original: 0, ajuste_tipo: null, ajuste_valor: 0, ajuste_aplicado: 0, diferenca_final: 0, status: 'fechou', observacoes: null, marmitas: [], responsavel: 'Brenner', imagem1: null, imagem2: null, ...extra })
-const relat = (extra = {}) => ({ id: uid(), data: NOITE, turno: 'noite', created_at: '', updated_at: '', abertura_caixa: 0, fechamento_caixa: 0, quantidade_vendida: 0, estragou: [], funcionarios_que_comeram: [],
+const relat = (extra = {}) => ({ id: uid(), data: NOITE, turno: 'noite', created_at: `${NOITE}T23:00:00Z`, updated_at: `${NOITE}T23:00:00Z`, abertura_caixa: 150, fechamento_caixa: 300, quantidade_vendida: 0, estragou: [], funcionarios_que_comeram: [],
   consumo_loja_mensal: [], consumo_loja_motoboys: [], cortesia_clientes: [], sangrias: [], estoque_quente: { itens: [] }, imagem1: null, imagem2: null, responsavel: 'Brenner', ...extra })
 
 ;(async () => {
@@ -21,15 +23,15 @@ const relat = (extra = {}) => ({ id: uid(), data: NOITE, turno: 'noite', created
   const erros = []
 
   // 04/11 00:40 em Belém: a loja já fechou, mas a noite ainda é a de 03/11.
-  async function celular(db, { filtro, preparar } = {}) {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'pt-BR', timezoneId: 'America/Belem', acceptDownloads: true })
+  async function aparelho(db, { filtro, preparar, viewport = { width: 390, height: 844 } } = {}) {
+    const context = await browser.newContext({ viewport, deviceScaleFactor: 2, locale: 'pt-BR', timezoneId: 'America/Belem', acceptDownloads: true })
     await context.clock.setFixedTime(new Date('2026-11-04T03:40:00Z'))
     if (preparar) await context.addInitScript(preparar)
     await context.route('http://supabase.test/**', async (route) => {
       const req = route.request(); const url = new URL(req.url())
       const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }
       if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
-      if (filtro?.(req, url)) return route.fulfill({ status: 500, contentType: 'application/json', headers: cors, body: JSON.stringify({ message: 'fora do ar' }) })
+      if (await filtro?.(req, url)) return route.fulfill({ status: 500, contentType: 'application/json', headers: cors, body: JSON.stringify({ message: 'fora do ar' }) })
       let body = null; try { body = req.postData() ? JSON.parse(req.postData()) : null } catch { body = null }
       db.sessaoEmail = 'noite@teste.com'
       const r = handle2(db, req.method(), url.pathname, [...url.searchParams.entries()], body, (req.headers()['accept'] || '').includes('vnd.pgrst.object'))
@@ -39,22 +41,26 @@ const relat = (extra = {}) => ({ id: uid(), data: NOITE, turno: 'noite', created
     page.on('pageerror', (e) => erros.push(e.message))
     let baixados = 0
     page.on('download', () => baixados++)
+    const tela = telaDaNoite(page)
     const a = {
-      page,
+      page, tela,
       baixados: () => baixados,
-      texto: async () => (await page.locator('body').innerText()).replace(/\u00a0/g, ' '),
+      texto: async (loc = page.locator('body')) => (await loc.innerText()).replace(/\u00a0/g, ' '),
       esperar: (t, timeout = 20000) => page.waitForFunction((x) => document.body.innerText.replace(/\u00a0/g, ' ').includes(x), t, { timeout }),
       campo: (nome) => page.getByRole('textbox', { name: nome, exact: true }),
       preencher: async (loc, v) => { await loc.fill(v); await loc.press('Tab') },
-      botao: (nome) => page.getByRole('button', { name: nome, exact: true }),
-      entrega: page.getByRole('region', { name: 'Entrega da noite' }),
-      passo: () => page.getByRole('region', { name: 'Entrega da noite' }).locator('[aria-current="step"]').allInnerTexts().then((l) => l.map((t) => t.replace(/\d|\n/g, '').trim()).join()),
-      laranja: async (nome) => /\bbg-marca-700\b/.test(await page.getByRole('button', { name: nome, exact: true }).getAttribute('class')),
-      noTopo: () => page.waitForFunction(() => window.scrollY === 0, null, { timeout: 5000 }).then(() => true, () => false),
+      quem: (nome) => page.getByRole('group', { name: 'Quem está fechando o caixa?' }).getByRole('button', { name: nome, exact: true }),
+      laranja: async (nome) => /\bbg-marca-700\b/.test(await tela.botao(nome).getAttribute('class')),
+      noTopo: () => page.waitForFunction(() => window.scrollY < 200, null, { timeout: 5000 }).then(() => true, () => false),
       shot: (nome, tudo = false) => page.screenshot({ path: `${SHOTS}/${nome}.png`, fullPage: tudo }),
-      pdf: async (arquivo) => {
-        const [d] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.getByRole('button', { name: 'PDF WhatsApp', exact: true }).click()])
-        await d.saveAs(`${SHOTS}/${arquivo}`)
+      situacoes: async () => Promise.all(['Fechamento', 'Relatório', 'Enviar'].map(tela.situacao)).then((l) => l.join(' | ')),
+      estoque: async (produto, n) => {
+        const b = page.getByRole('button', { name: /^Estoque quente/ })
+        if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click()
+        await a.preencher(page.getByLabel(`Quantidade de ${produto}`), String(n))
+      },
+      pdf: async (download, arquivo) => {
+        await download.saveAs(`${SHOTS}/${arquivo}`)
         return execSync(`pdftotext -layout ${SHOTS}/${arquivo} -`).toString().replace(/\u00a0/g, ' ')
       },
     }
@@ -64,136 +70,262 @@ const relat = (extra = {}) => ({ id: uid(), data: NOITE, turno: 'noite', created
     await page.getByRole('navigation', { name: 'Navegação principal' }).waitFor()
     return a
   }
+  const estoqueDe = (r, produto) => r?.estoque_quente.itens.find((i) => i.produto === produto)?.quantidade
 
-  async function caminhoInteiro() {
+  async function osDoisAoMesmoTempo() {
     const l = []; const v = (c, m) => l.push([c, m])
     const db = criarDb2()
-    const n = await celular(db)
-    await n.esperar('Para entregar antes de ir embora: o fechamento e, em seguida, o relatório.')
+    const n = await aparelho(db)
+    await n.esperar('Para entregar antes de ir embora: fechamento e relatório, na ordem que quiser, e o envio do PDF.')
     v((await n.texto()).includes('NOITE DE 03/11'), 'início, às 00h40: diz o que entregar antes de ir embora (noite de 03/11)')
     await n.shot('95-inicio-falta-tudo')
     await n.page.getByRole('link', { name: /Fazer o fechamento da noite/ }).click()
-    await n.entrega.waitFor()
-    v((await n.passo()) === 'Fechamento' && (await n.entrega.innerText()).includes('o relatório abre sozinho'), 'fechamento: mostra que é o passo 1 de 3')
-    await n.shot('96-passo-1')
-    await n.page.getByRole('group', { name: 'Quem está fechando o caixa?' }).getByRole('button', { name: 'Diogo', exact: true }).click()
+    await n.tela.parte('Fechamento').waitFor()
+    await n.esperar('Preencha na ordem que quiser')
+    await n.tela.esperarSituacao('Enviar', 'Falta enviar')
+    v((await n.situacoes()) === 'Falta preencher | Falta preencher | Falta enviar', 'as três partes ficam no topo, com o que falta em cada uma')
+    await n.tela.ir('Enviar')
+    v((await n.texto()).includes('Aqui você confere e envia a noite') && (await n.tela.opcao('Só salvar').count()) === 0, 'Enviar tem a sua tela, mesmo sem nada preenchido (e leva para o fechamento)')
+    await n.tela.botao('Começar pelo fechamento').click()
+
+    // Um pouco de cada, indo e voltando, sem salvar nada.
+    await n.quem('Diogo').click()
     await n.preencher(n.campo('Dinheiro no fechamento'), '290')
+    v(await n.laranja('Ir para o relatório'), 'com o relatório vazio, o botão laranja leva para ele')
+    await n.tela.botao('Ir para o relatório').click()
+    await n.esperar('Feito por Diogo, que fechou o caixa.')
+    v(/Fechamento\s*R\$ 290,00/.test(await n.texto(n.page.getByLabel('Dados do fechamento do dia'))), 'no relatório, o nome e o dinheiro do fechamento já aparecem, antes de salvar')
+    await n.estoque('Coca KS', 12)
+    await n.tela.botao('Fechamento').click()
     await n.preencher(n.campo('Total LC Sistema'), '300')
     await n.preencher(n.campo('Total de vendas (LC)'), '300')
-    await n.page.getByLabel(`Escolher ${LC} da galeria`).setInputFiles({ name: 'lc.png', mimeType: 'image/png', buffer: PNG })
-    await n.page.getByAltText(LC, { exact: true }).waitFor()
-    const recibo = n.page.waitForEvent('download', { timeout: 20000 })
-    await n.botao('Salvar e ir para o relatório').click()
-    const confirmar = n.botao('Está certo, salvar')
-    await Promise.race([recibo, confirmar.waitFor()])
-    if (await confirmar.isVisible()) await confirmar.click()
-    v((await recibo).suggestedFilename() === `fechamento_${NOITE}_noite.pdf`, 'ao salvar, o recibo é baixado')
-    await n.page.waitForURL(`**/relatorios/novo?data=${NOITE}`)
-    await n.esperar('Fechamento salvo. FALTOU DINHEIRO R$ 10,00. O recibo foi baixado.')
-    await n.esperar('Feito por Diogo, que fechou o caixa.')
-    v((await n.passo()) === 'Relatório' && (await n.noTopo()), 'e o relatório da mesma noite abre sozinho, no topo, com o resultado do caixa e no nome do Diogo')
-    v((await n.laranja('Salvar')) && !(await n.laranja('PDF WhatsApp')), 'botão laranja = próximo passo: Salvar')
-    await n.shot('97-passo-2')
+    await n.tela.colocarPrint(LC, PNG)
+    await n.tela.print(LC).waitFor()
+    const altura = await n.page.evaluate(() => window.scrollY)
+    await n.tela.ir('Relatório')
+    v((await n.page.getByLabel('Quantidade de Coca KS').inputValue()) === '12' && (await n.situacoes()) === 'Preenchendo | Preenchendo | Falta enviar', 'de volta ao relatório: a contagem continua aberta e preenchida')
+    await n.page.getByRole('button', { name: /^Sangrias e vales/ }).click()
+    await n.page.getByRole('button', { name: 'Adicionar compra', exact: true }).click()
+    await n.preencher(n.campo('Valor da compra 1'), '12,50')
+    await n.campo('Motivo da compra 1').fill('gelo')
+    await n.page.getByRole('button', { name: 'Lançar vale', exact: true }).click()
+    await n.page.getByRole('group', { name: 'Para quem é o vale?' }).getByRole('button', { name: 'Neto', exact: true }).click()
+    await n.preencher(n.campo('Valor do vale'), '20')
+    await n.tela.ir('Fechamento')
+    await n.page.waitForTimeout(300)
+    v(altura > 300 && Math.abs((await n.page.evaluate(() => window.scrollY)) - altura) < 5 && (await n.campo('Dinheiro no fechamento').inputValue()) === '290,00', 'e o fechamento volta para o lugar da tela em que estava')
+    await n.tela.botao('Conferir e enviar').click()
+    await n.tela.parte('Enviar').waitFor()
+    let lista = await n.tela.lista()
+    v(lista.includes('Tem um vale preenchido que ainda não foi lançado') && lista.includes(`Sem o ${BRENDI}.`) && !lista.includes(LC) && db.vales.length === 0, 'Enviar mostra o que ficou para trás: um vale não lançado e o print do Brendi (só ele)')
+    await n.tela.resolver('Tem um vale preenchido')
+    await n.tela.parte('Relatório').waitFor()
+    v((await n.campo('Valor do vale').inputValue()) === '20,00', 'o botão ao lado leva até o vale, que continuou preenchido')
+    await n.page.getByRole('button', { name: 'Lançar vale', exact: true }).last().click()
+    await n.esperar('Vale de Neto (R$ 20,00) lançado')
+
+    // Recarregou a página (ou o celular fechou o app): continua de onde parou, na mesma aba.
+    await n.page.waitForTimeout(1800) // manda o rascunho para a nuvem
     await n.page.reload()
-    await n.esperar('Agora o relatório')
-    v(!(await n.texto()).includes('Fechamento salvo.') && (await n.passo()) === 'Relatório', 'recarregar a página não repete o "Fechamento salvo", mas o passo continua')
+    await n.esperar('Continuando de onde você parou')
+    v((await n.tela.aqui()) === 'Relatório' && (await n.situacoes()) === 'Preenchendo | Preenchendo | Falta enviar' && db.fechamentos.length + db.relatorios.length === 0, 'recarregar a página no meio não perde nada, nem a aba (e nada foi salvo ainda)')
 
-    await n.page.getByRole('button', { name: /^Estoque quente/ }).click()
-    await n.preencher(n.page.getByLabel('Quantidade de Coca KS'), '12')
-    await n.botao('Salvar').click()
-    await n.esperar('Relatório salvo.')
-    await n.esperar('Falta mandar: toque em PDF WhatsApp')
-    v((await n.passo()) === 'Enviar' && (await n.noTopo()) && (await n.laranja('PDF WhatsApp')) && !(await n.laranja('Salvar')), 'relatório salvo: falta mandar, e o laranja passa para o PDF WhatsApp')
-    v((await n.entrega.innerText()).includes(`Sem ${BRENDI}.`) && !(await n.entrega.innerText()).includes(LC), 'avisa que ficou sem o print do Brendi (só ele)')
-    await n.shot('98-passo-3')
-
-    // Coloca o print que faltou e volta sozinho para o relatório.
-    await n.page.getByRole('link', { name: 'Colocar no fechamento' }).click()
-    await n.page.waitForURL(/\/fechamento\/.*\/editar/)
-    await n.page.getByLabel(`Escolher ${BRENDI} da galeria`).setInputFiles({ name: 'b.png', mimeType: 'image/png', buffer: PNG })
-    await n.page.getByAltText(BRENDI, { exact: true }).waitFor()
-    await n.botao('Salvar alterações').click()
-    if (await confirmar.waitFor({ timeout: 1500 }).then(() => true, () => false)) await confirmar.click()
-    await n.page.waitForURL(`**/relatorios/${db.relatorios[0].id}`)
-    await n.esperar('Alterações do fechamento salvas.')
-    await n.page.waitForFunction((t) => !document.querySelector('[aria-label="Entrega da noite"]').innerText.includes(t), 'Sem Print')
-    v((await n.passo()) === 'Enviar', 'colocar o print no fechamento volta direto para o relatório, sem o aviso')
-    const pdf = await n.pdf('entrega.pdf')
+    await n.tela.ir('Enviar')
+    const caixa = await n.texto(n.page.getByRole('region', { name: 'Resumo do fechamento' }))
+    const relatorio = await n.texto(n.page.getByRole('region', { name: 'Resumo do relatório' }))
+    v(/FALTOU DINHEIRO\s+R\$ 10,00/.test(caixa) && /Vendas da noite\s+R\$ 300,00/.test(caixa) && /Sangrias R\$ 32,50 · 1 vale\(s\)/.test(relatorio) && relatorio.includes('1 produto(s) contado(s)'), 'Enviar mostra o resumo das duas partes na mesma tela')
+    lista = await n.tela.lista()
+    v(!lista.includes('vale') && lista.includes(`Sem o ${BRENDI}.`) && (await n.laranja('Salvar e enviar')), 'o vale lançado sai da lista; falta o print do Brendi')
+    await n.shot('96-enviar', true)
+    await n.tela.colocarPrint(BRENDI, PNG)
+    await n.tela.print(BRENDI).waitFor()
+    v(!(await n.tela.lista()).includes('Print'), 'dá para colocar o print que faltou ali mesmo')
+    const pdf = await n.pdf(await n.tela.enviar(/^Salvar e enviar$/), 'entrega.pdf')
     await n.esperar('Bom descanso!')
-    v(pdf.includes(LC) && pdf.includes(BRENDI) && /FALTOU/i.test(pdf) && (await n.passo()) === '' && (await n.noTopo()) && !(await n.entrega.innerText()).includes('Alterações do fechamento'), 'PDF com os dois prints; no fim diz que a noite está pronta')
-    await n.shot('99-noite-entregue')
-    await n.page.goto(`${BASE}/hoje`)
-    await n.esperar('Noite completa: fechamento e relatório salvos.')
-    v(db.fechamentos.length === 1 && db.relatorios.length === 1 && db.relatorios[0].data === NOITE && db.relatorios[0].responsavel === 'Diogo', 'início: noite completa. Tudo gravado em 03/11, no nome do Diogo')
+    v((await n.situacoes()) === 'Salvo | Salvo | Enviado' && (await n.noTopo()) && !(await n.laranja('Enviar de novo')), 'um botão só salva as duas partes e baixa o PDF; no fim diz que a noite está entregue')
+    v(pdf.includes(LC) && pdf.includes(BRENDI) && /FALTOU/i.test(pdf) && pdf.includes('gelo') && /Vale\s+Neto\s+R\$ 20,00/.test(pdf) && /Coca KS\s+12/.test(pdf), 'PDF com o fechamento, o relatório, o vale e os dois prints')
+    v(db.fechamentos.length === 1 && db.relatorios.length === 1 && [db.fechamentos[0], db.relatorios[0]].every((x) => x.data === NOITE && x.turno === 'noite' && x.responsavel === 'Diogo'), 'tudo gravado em 03/11, no nome do Diogo')
+    await n.shot('97-noite-entregue')
+    await n.page.getByRole('link', { name: 'Voltar ao início' }).click()
+    await n.esperar('Noite completa: tudo salvo e enviado.')
+    v(/Noite enviada\s+PDF baixado às 00:40 · por Diogo/.test(await n.texto()), 'início: noite completa, com a hora do envio e quem estava no caixa')
+    await n.shot('98-inicio-noite-entregue')
+
+    // No computador da loja: também aparece entregue. Uma correção pede para enviar de novo.
+    const pc = await aparelho(db, { viewport: { width: 1280, height: 900 } })
+    await pc.page.goto(`${BASE}/enviar`)
+    await pc.esperar('Noite entregue')
+    v((await pc.situacoes()) === 'Salvo | Salvo | Enviado', 'no outro aparelho a noite também aparece enviada')
+    await pc.tela.ir('Relatório')
+    await pc.estoque('Coca KS', 15)
+    await pc.tela.esperarSituacao('Enviar', 'Envie de novo')
+    v((await pc.tela.situacao('Relatório')) === 'Falta salvar', 'mudou depois de enviar: diz que falta salvar e enviar de novo')
+    const pdf2 = await pc.pdf(await pc.tela.enviar(/^Salvar e enviar$/), 'entrega-de-novo.pdf')
+    await pc.esperar('Noite entregue')
+    v(/Coca KS\s+15/.test(pdf2) && db.relatorios.length === 1 && db.fechamentos.length === 1 && estoqueDe(db.relatorios[0], 'Coca KS') === 15, 'corrige o mesmo relatório e o PDF novo sai com a correção')
     return l
   }
 
-  async function esqueceuDeSalvar() {
+  async function naoSalvou() {
     const l = []; const v = (c, m) => l.push([c, m])
     const db = criarDb2()
-    let caiu = true
     db.fechamentos.push(fech())
-    const n = await celular(db, { filtro: (req, url) => caiu && url.pathname.endsWith('/relatorios') && ['POST', 'PATCH'].includes(req.method()) })
+    let caiu = true
+    const n = await aparelho(db, {
+      filtro: async (req, url) => {
+        if (!caiu || !url.pathname.endsWith('/relatorios') || !['POST', 'PATCH'].includes(req.method())) return false
+        await new Promise((r) => setTimeout(r, 1200)) // internet ruim: demora e falha
+        return true
+      },
+    })
     await n.esperar('Falta o relatório para entregar a noite.')
     const cartao = n.page.getByRole('link', { name: /Fazer o relatório da noite/ })
     v(/\bbg-marca-700\b/.test(await cartao.getAttribute('class')), 'só com o fechamento, o relatório fica em laranja no início')
-    await n.shot('95b-inicio-falta-relatorio')
     await cartao.click()
     await n.esperar('Feito por Brenner')
-    await n.page.getByRole('button', { name: /^Estoque quente/ }).click()
-    await n.preencher(n.page.getByLabel('Quantidade de Coca KS'), '7')
-    await n.botao('PDF WhatsApp').click()
-    await n.page.getByRole('alert').first().waitFor()
-    v(n.baixados() === 0 && db.relatorios.length === 0, 'se o relatório não conseguir salvar, o PDF não sai (avisa o erro)')
+    await n.estoque('Coca KS', 7)
+    await n.tela.ir('Enviar')
+    v((await n.tela.lista()).includes('Sem os dois prints (monitor LC e resumo Brendi).'), 'sem nenhum print: um aviso só para os dois')
+    await n.tela.botao('Salvar e enviar').click()
+    await n.tela.botao('Está certo, enviar').click()
+    // Saiu da aba enquanto salvava: o resultado não se perde.
+    await n.tela.ir('Relatório')
+    await n.esperar('Salvando...')
+    await n.esperar('Não terminou de salvar: veja em Enviar')
+    await n.tela.ir('Enviar')
+    const erro = await n.texto(n.page.getByRole('alert').first())
+    v(n.baixados() === 0 && db.relatorios.length === 0 && erro.length > 10 && (await n.situacoes()) === 'Salvo | Preenchendo | Falta enviar', 'se não conseguir salvar, o PDF não sai; e quem trocou de aba no meio é avisado: ' + erro)
     caiu = false
-    const pdf = await n.pdf('entrega-sem-salvar.pdf')
-    await n.esperar('Relatório salvo. PDF baixado.')
-    v(db.relatorios.length === 1 && db.relatorios[0].estoque_quente.itens.some((i) => i.produto === 'Coca KS' && i.quantidade === 7) && /Coca KS\s+7/.test(pdf), 'tocou em PDF WhatsApp sem salvar: salva sozinho e o PDF sai igual ao que ficou no sistema')
-    // Mudou depois de mandar: volta para "Salvar" e pede para mandar de novo.
-    await n.preencher(n.page.getByLabel('Quantidade de Coca KS'), '9')
-    await n.esperar('Tem alteração que ainda não foi salva.')
-    v((await n.passo()) === 'Relatório' && (await n.laranja('Salvar')), 'mudou depois de mandar: avisa que não está salvo e pede para mandar de novo')
-    await n.botao('Salvar').click()
-    await n.esperar('Falta mandar')
-    v(db.relatorios.length === 1 && db.relatorios[0].estoque_quente.itens.some((i) => i.quantidade === 9), 'salva no mesmo relatório')
+    const pdf = await n.pdf(await n.tela.enviar(), 'entrega-segunda-tentativa.pdf')
+    await n.esperar('Noite entregue')
+    v(db.fechamentos.length === 1 && db.relatorios.length === 1 && estoqueDe(db.relatorios[0], 'Coca KS') === 7 && /Coca KS\s+7/.test(pdf), 'tentando de novo: salva (sem duplicar) e o PDF sai igual ao que ficou no sistema')
     return l
   }
 
-  async function relatorioPrimeiro() {
+  async function relatorioPrimeiroECompartilhar() {
     const l = []; const v = (c, m) => l.push([c, m])
     const db = criarDb2()
-    db.fechamentos.push(fech({ data: '2026-10-20' })); db.relatorios.push(relat({ data: '2026-10-20' }))
-    // Celular que compartilha (abre a lista de aplicativos). A primeira vez a pessoa desiste.
-    const n = await celular(db, { preparar: () => {
+    // Celular que compartilha (abre a lista de aplicativos). Na primeira vez a pessoa desiste; na segunda
+    // o navegador recusa porque demorou; na terceira vai.
+    const n = await aparelho(db, { preparar: () => {
       window.__compartilhou = []
       navigator.canShare = () => true
-      navigator.share = async (d) => { window.__compartilhou.push(d.files[0].name); if (window.__compartilhou.length === 1) throw new DOMException('x', 'AbortError') }
+      navigator.share = async (d) => {
+        window.__compartilhou.push(`${d.files[0].name} | ${d.title}`)
+        const vez = window.__compartilhou.length
+        if (vez < 3) throw new DOMException('x', vez === 1 ? 'AbortError' : 'NotAllowedError')
+      }
     } })
     await n.page.goto(`${BASE}/relatorios/novo`)
-    await n.botao('PDF WhatsApp').click()
-    await n.esperar('Toque no nome de quem está fazendo o relatório')
-    v(db.relatorios.length === 1 && n.baixados() === 0, 'sem fechamento e sem nome: pede o nome antes de salvar e mandar')
-    await n.page.getByRole('group', { name: 'Quem está fazendo o relatório?' }).getByRole('button', { name: 'Neto', exact: true }).click()
-    await n.botao('Salvar').click()
-    await n.esperar('Ainda falta o fechamento do caixa desta noite.')
-    v(await n.page.getByRole('link', { name: 'Fazer agora' }).getAttribute('href') === `/novo?data=${NOITE}`, 'relatório feito antes do fechamento: avisa que falta o fechamento e leva até ele')
-    db.fechamentos.push(fech({ responsavel: 'Neto' }))
-    await n.page.reload()
-    await n.botao('PDF WhatsApp').click()
-    await n.page.waitForFunction(() => window.__compartilhou.length === 1)
-    await n.page.waitForTimeout(300)
-    v((await n.passo()) === 'Enviar', 'desistiu de compartilhar: continua faltando mandar')
-    await n.botao('PDF WhatsApp').click()
-    await n.esperar('PDF enviado para o aplicativo que você escolheu.')
-    v((await n.passo()) === '' && n.baixados() === 0, 'compartilhou: os três passos ficam feitos')
-    await n.page.goto(`${BASE}/relatorios/${db.relatorios[0].id}`)
-    await n.page.getByRole('heading', { name: 'Relatório da noite de 20/10/2026' }).waitFor()
-    await n.esperar('Tudo salvo')
-    v((await n.entrega.count()) === 0, 'abrir um relatório antigo não mostra os passos')
+    await n.estoque('Coca KS', 5)
+    await n.tela.ir('Enviar')
+    await n.tela.botao('Salvar e enviar').click()
+    await n.esperar('Toque no nome de quem está fechando o caixa.')
+    let lista = await n.tela.lista()
+    v(db.relatorios.length === 0 && lista.includes('Falta dizer quem está fechando o caixa.') && lista.includes('O fechamento do caixa está vazio.'), 'começou pelo relatório: pede o nome e avisa que o fechamento está vazio')
+    await n.quem('Neto').click()
+    await n.tela.pergunta.waitFor()
+    lista = await n.tela.lista()
+    v(lista.includes('Confira antes de enviar') && !lista.includes('Falta dizer quem'), 'com o nome, só pergunta se está certo mandar sem o fechamento')
+    await n.tela.botao('Vou corrigir').click()
+    await n.tela.resolver('O fechamento do caixa está vazio.')
+    await n.tela.parte('Fechamento').waitFor()
+    await n.preencher(n.campo('Dinheiro no fechamento'), '300')
+    await n.preencher(n.campo('Total LC Sistema'), '300')
+    await n.preencher(n.campo('Total de vendas (LC)'), '300')
+    await n.tela.ir('Enviar')
+    await n.tela.botao('Salvar e enviar').click()
+    await n.tela.botao('Está certo, enviar').click()
+    await n.esperar('Tudo salvo, mas o PDF ainda não foi enviado.')
+    v((await n.situacoes()) === 'Salvo | Salvo | Falta enviar' && db.fechamentos.length === 1 && db.relatorios.length === 1 && db.relatorios[0].fechamento_caixa === 300, 'desistiu de compartilhar: está tudo salvo e continua faltando enviar')
+    await n.tela.botao('Enviar o PDF').click()
+    await n.esperar('Toque em Enviar o PDF para abrir o WhatsApp.')
+    v((await n.tela.situacao('Enviar')) === 'Falta enviar', 'se o celular não abrir a lista de aplicativos, pede mais um toque (sem baixar nem marcar como enviado)')
+    await n.tela.botao('Enviar o PDF').click()
+    await n.esperar('Tudo salvo e PDF enviado às 00:40.')
+    const nomes = await n.page.evaluate(() => window.__compartilhou)
+    v((await n.tela.situacao('Enviar')) === 'Enviado' && n.baixados() === 0 && nomes.length === 3 && nomes.every((x) => x.startsWith('Mapa-Burger_relatorio-da-noite_03-11-2026.pdf | ')), 'compartilhou: noite entregue')
     return l
   }
 
-  const partes = [['Do fechamento ao WhatsApp, às 00h40', caminhoInteiro], ['Mandar sem ter salvado', esqueceuDeSalvar], ['Relatório antes do fechamento, compartilhar e dias antigos', relatorioPrimeiro]]
+  async function outrosDias() {
+    const l = []; const v = (c, m) => l.push([c, m])
+    const db = criarDb2()
+    const f = fech(), r = relat({ consumo_loja_motoboys: [{ pessoa: 'Carlos', item: 'Coca', valor: 6 }] })
+    const antigo = relat({ data: ANTIGA })
+    db.fechamentos.push(f, fech({ data: ANTIGA })); db.relatorios.push(r, antigo)
+    const n = await aparelho(db)
+    await n.esperar('Fechamento e relatório salvos. Falta enviar o PDF.')
+    v(/\bbg-marca-700\b/.test(await n.page.getByRole('link', { name: /Conferir e enviar/ }).getAttribute('class')), 'tudo salvo e não enviado: no início, o próximo passo (laranja) é enviar')
+    // Os registros de hoje, abertos pelo Histórico ou por um link antigo, caem na tela da noite.
+    await n.page.goto(`${BASE}/fechamento/${f.id}/editar`)
+    await n.page.waitForURL(`**/novo?data=${NOITE}`)
+    await n.page.goto(`${BASE}/relatorios/${r.id}`)
+    await n.page.waitForURL(`**/relatorios/novo?data=${NOITE}`)
+    await n.tela.parte('Relatório').waitFor()
+    await n.tela.esperarSituacao('Fechamento', 'Salvo'); await n.tela.esperarSituacao('Relatório', 'Salvo')
+    v((await n.tela.situacao('Enviar')) === 'Falta enviar' && (await n.page.getByRole('button', { name: /^Consumo dos motoboys/ }).innerText()).includes('R$'), 'no login da noite, o fechamento e o relatório de hoje abrem sempre nas abas')
+    // Um dia que já passou abre na tela dele, sem as abas.
+    await n.page.goto(`${BASE}/relatorios/${antigo.id}`)
+    await n.page.getByRole('heading', { name: 'Relatório da noite de 20/10/2026' }).waitFor()
+    await n.esperar('Tudo salvo')
+    v((await n.tela.abas.count()) === 0, 'abrir um relatório antigo não mostra as abas')
+    // Mandar de novo o PDF de uma noite que passou.
+    await n.page.goto(`${BASE}/enviar?data=${ANTIGA}`)
+    await n.esperar('Você está na noite de 20/10/2026, não na de hoje.')
+    await n.tela.esperarSituacao('Fechamento', 'Salvo')
+    v((await n.tela.situacao('Enviar')) === 'Mandar o PDF', 'noite que já passou: não cobra o envio, mas dá para mandar o PDF')
+    const antes = JSON.stringify([db.fechamentos, db.relatorios])
+    const pdf = await n.pdf(await n.tela.enviar(/^Enviar$/), 'entrega-dia-antigo.pdf')
+    v(pdf.includes('20/10/2026') && JSON.stringify([db.fechamentos, db.relatorios]) === antes, 'o PDF do dia antigo sai sem mexer no que está salvo')
+    await n.page.getByRole('link', { name: 'Ir para a de hoje' }).click()
+    await n.page.waitForFunction(() => document.querySelector('input[type=date]')?.value === '2026-11-03', null, { timeout: 15000 })
+    v((await n.tela.aqui()) === 'Fechamento' && !(await n.texto()).includes('não na de hoje'), '"Ir para a de hoje" volta para a noite em andamento')
+
+    // Preencheu na noite errada: trocar a data leva as duas partes juntas para o outro dia.
+    const db2 = criarDb2()
+    const t = await aparelho(db2)
+    await t.page.goto(`${BASE}/novo`)
+    await t.quem('Luciano').click()
+    await t.preencher(t.campo('Dinheiro no fechamento'), '123')
+    await t.tela.ir('Relatório')
+    await t.estoque('Coca KS', 8)
+    await t.page.waitForTimeout(1800)
+    await t.page.getByLabel('Data', { exact: true }).fill('2026-11-01')
+    await t.esperar('Você está na noite de 01/11/2026')
+    await t.tela.esperarSituacao('Relatório', 'Preenchendo')
+    const ficou = db2.rascunhos.filter((x) => x.chave.includes(NOITE))
+    v((await t.tela.situacao('Fechamento')) === 'Preenchendo' && (await t.texto()).includes('Luciano') && ficou.length === 0, 'trocar a data leva junto o fechamento e o relatório preenchidos (e não deixa cópia na noite de hoje)')
+    return l
+  }
+
+  async function internetLenta() {
+    const l = []; const v = (c, m) => l.push([c, m])
+    const db = criarDb2()
+    db.fechamentos.push(fech({ imagem1: 'data:image/jpeg;base64,/9j/AA', imagem2: 'data:image/jpeg;base64,/9j/BB' }))
+    db.relatorios.push(relat({ estoque_quente: { itens: [{ produto: 'Coca KS', quantidade: 3 }] } }))
+    db.rascunhos.push({ chave: `mapa-burger-rascunho-envio-do-dia-${NOITE}-noite`, salvo_em: '2026-11-04T03:30:00Z',
+      dados: { dia: NOITE, em: '2026-11-04T03:30:00Z', como: 'compartilhado', por: 'Brenner', fechamento: db.fechamentos[0].updated_at, relatorio: db.relatorios[0].updated_at, vales: '' } })
+    let lenta = false
+    const n = await aparelho(db, { filtro: async (req) => { if (lenta && req.method() === 'GET') await new Promise((r) => setTimeout(r, 700)); return false } })
+    await n.esperar('Noite completa: tudo salvo e enviado.')
+    lenta = true
+    // Tudo o que as abas e a tela disseram, do momento em que abriu até aparecer "Enviado".
+    const vistas = new Set()
+    await n.page.goto(`${BASE}/enviar`)
+    for (const fim = Date.now() + 15000; Date.now() < fim && (await n.situacoes().catch(() => '')) !== 'Salvo | Salvo | Enviado';) {
+      if (await n.tela.abas.isVisible()) vistas.add(await n.texto())
+      await n.page.waitForTimeout(40)
+    }
+    await n.esperar('Tudo salvo e PDF enviado às 00:30.')
+    const tudo = [...vistas].join('\n')
+    v(tudo.includes('Buscando') && !/Falta preencher|Falta enviar|Ainda não tem nada preenchido|Falta só enviar/.test(tudo) && (await n.situacoes()) === 'Salvo | Salvo | Enviado',
+      'internet lenta, noite já entregue por outro aparelho: diz que está buscando, e nunca que falta preencher ou enviar')
+    v((await n.quem('Brenner').count()) === 0, 'e não pergunta de novo quem está fechando o caixa')
+    return l
+  }
+
+  const partes = [['Fechamento e relatório ao mesmo tempo, às 00h40', osDoisAoMesmoTempo], ['Não conseguiu salvar', naoSalvou], ['Começando pelo relatório, e compartilhar pelo celular', relatorioPrimeiroECompartilhar], ['Outros dias', outrosDias], ['Internet lenta ao abrir', internetLenta]]
   const resultados = await Promise.all(partes.map(([, f]) => f().catch((e) => [[false, `parou: ${e.stack}`]])))
   partes.forEach(([titulo], i) => { console.log(`${i + 1}. ${titulo}`); resultados[i].forEach(([c, m]) => ok(c, m)) })
   ok(erros.length === 0, 'sem erros de JavaScript: ' + (erros.join(' | ') || 'nenhum'))

@@ -3,6 +3,7 @@
 const { execSync } = require('child_process')
 const { chromium } = require('playwright')
 const { criarDb2, handle2 } = require('./simulacao.cjs')
+const { telaDaNoite } = require('./noite.cjs')
 const SHOTS = process.argv[2]
 const BASE = process.env.BASE_URL || 'http://localhost:4173'
 let falhas = 0
@@ -41,7 +42,7 @@ const DIA = '2026-11-03'
     await page.getByLabel('E-mail').fill(email)
     await page.getByLabel('Senha', { exact: true }).fill(senha)
     await page.getByRole('button', { name: /Entrar/ }).click()
-    return { page, texto, esperar, campo, preencher, abrir, shot }
+    return { page, texto, esperar, campo, preencher, abrir, shot, tela: telaDaNoite(page) }
   }
 
   console.log('1. Login da noite: menu e início só da noite')
@@ -60,7 +61,8 @@ const DIA = '2026-11-03'
 
   console.log('2. Fechamento da noite')
   await n.page.getByRole('link', { name: /Fazer o fechamento da noite/ }).click()
-  await n.page.getByRole('heading', { name: 'Fechamento da noite' }).waitFor()
+  await n.page.getByRole('heading', { name: 'Noite de terça' }).waitFor()
+  ok((await n.tela.aqui()) === 'Fechamento' && (await n.tela.abas.getByRole('link').count()) === 3, 'abre na aba Fechamento; Relatório e Enviar ficam ao lado')
   ok((await n.page.getByRole('radio').count()) === 0 && !(await n.texto()).includes('Manhã'), 'não pergunta o turno: é sempre a noite')
   await n.page.getByRole('group', { name: 'Quem está fechando o caixa?' }).getByRole('button', { name: 'Brenner', exact: true }).click()
   await n.preencher(n.campo('Dinheiro no fechamento'), '300')
@@ -72,9 +74,11 @@ const DIA = '2026-11-03'
   await n.preencher(n.campo('Total de vendas (LC)'), '450')
   await n.esperar('CAIXA FECHOU')
   ok(/Vendas LC R\$ 450,00 \+ Brendi R\$ 100,00\s+R\$ 550,00/.test(await n.texto()), 'total de vendas = LC 450 + tudo do Brendi (PIX 60 + dinheiro 40) = R$ 550,00')
-  const [recibo] = await Promise.all([n.page.waitForEvent('download'), n.page.getByRole('button', { name: 'Salvar e ir para o relatório' }).click()])
-  ok(recibo.suggestedFilename() === `fechamento_${DIA}_noite.pdf`, 'recibo da noite baixado: ' + recibo.suggestedFilename())
-  await n.esperar('Fechamento salvo.')
+  await n.tela.ir('Enviar')
+  const [recibo] = await Promise.all([n.page.waitForEvent('download'), n.tela.opcao('Recibo do caixa').click()])
+  ok(recibo.suggestedFilename() === `fechamento_${DIA}_noite.pdf` && db.fechamentos.length === 0, 'recibo da noite baixado (não precisa salvar antes): ' + recibo.suggestedFilename())
+  await n.tela.soSalvar('Fechamento salvo. Quando terminar o relatório')
+  ok(db.relatorios.length === 0, 'salvar no meio da noite não cria um relatório em branco (ele continua "a fazer")')
   const f = db.fechamentos.find((x) => x.data === DIA)
   await n.page.goto(`${BASE}/fechamento/${f.id}`)
   await n.esperar('Quem fechou: Brenner')
@@ -85,14 +89,17 @@ const DIA = '2026-11-03'
     !(await n.texto()).includes('Histórico de alterações'), 'detalhe: quem fechou, sem excluir e sem auditoria (são do dono)')
 
   console.log('3. Relatório da noite (sem estragos, marmitas e funcionários que comeram)')
-  await n.page.goto(`${BASE}/relatorios/novo`)
-  await n.page.getByRole('heading', { name: 'Novo relatório da noite' }).waitFor()
+  await n.page.goto(`${BASE}/novo`)
+  await n.tela.esperarSituacao('Fechamento', 'Salvo')
+  await n.tela.esperarSituacao('Relatório', 'Falta preencher')
+  ok(await n.page.getByRole('region', { name: 'Prints' }).count() === 1, 'os prints ficam no fechamento')
+  await n.tela.ir('Relatório')
   const botoes = await n.page.getByRole('button').allInnerTexts()
   const tem = (t) => botoes.some((b) => b.startsWith(t))
   ok(!tem('Marmitas vendidas') && !tem('Funcionários que comeram') && !tem('Estragou'), 'sem marmitas, sem funcionários que comeram e sem estragou')
-  ok(['Consumo de funcionários', 'Consumo dos motoboys', 'Cortesia a clientes', 'Sangrias e vales', 'Estoque quente', 'Prints'].every(tem),
-    'com consumo, motoboys, cortesia, sangrias e vales, estoque e prints')
-  await n.esperar('Vem do fechamento do caixa deste dia')
+  ok(['Consumo de funcionários', 'Consumo dos motoboys', 'Cortesia a clientes', 'Sangrias e vales', 'Estoque quente'].every(tem),
+    'com consumo, motoboys, cortesia, sangrias e vales e estoque')
+  await n.esperar('Vem do fechamento, sem digitar de novo')
   ok(/Fechamento\s*R\$ 300,00/.test((await n.page.getByLabel('Dados do fechamento do dia').innerText()).replace(/\u00a0/g, ' ')), 'puxa o fechamento da noite (R$ 300,00)')
   await n.abrir('Consumo dos motoboys')
   await n.page.getByRole('button', { name: /Adicionar/ }).first().click()
@@ -105,13 +112,12 @@ const DIA = '2026-11-03'
   await n.page.getByRole('button', { name: /Lançar vale$/ }).last().click()
   await n.esperar('Vale de Neto (R$ 20,00) lançado')
   ok(db.vales.some((v) => v.data === DIA && v.valor === 20 && v.turno === 'noite'), 'vale lançado no relatório da noite fica como turno da noite')
-  await n.page.getByRole('button', { name: 'Salvar', exact: true }).click()
-  await n.esperar('Relatório salvo.')
+  ok((await n.tela.situacao('Relatório')) === 'Preenchendo' && (await n.tela.situacao('Fechamento')) === 'Salvo', 'as abas mostram o que já foi feito: fechamento salvo, relatório preenchendo')
+  const pdf = await n.tela.enviar()
   const r = db.relatorios.find((x) => x.data === DIA)
   ok(r && r.turno === 'noite' && r.consumo_loja_motoboys.some((c) => c.pessoa === 'Carlos'), 'relatório gravado como turno da noite')
   ok((await n.page.getByRole('button', { name: 'Excluir relatório' }).count()) === 0, 'sem botão de excluir relatório (é do dono)')
   await n.shot('61-noite-relatorio')
-  const [pdf] = await Promise.all([n.page.waitForEvent('download'), n.page.getByRole('button', { name: 'PDF WhatsApp', exact: true }).click()])
   ok(pdf.suggestedFilename().startsWith('Mapa-Burger_relatorio-da-noite_'), 'PDF da noite: ' + pdf.suggestedFilename())
   await pdf.saveAs(`${SHOTS}/noite.pdf`)
   const tPdf = execSync(`pdftotext -layout ${SHOTS}/noite.pdf -`).toString().replace(/ /g, ' ')
@@ -128,18 +134,21 @@ const DIA = '2026-11-03'
   const d = await aparelho('dono@teste.com', 'senha-forte-123')
   await d.esperar('vendas da noite')
   const tHoje = await d.texto()
-  ok(tHoje.includes('HOJE À NOITE') && tHoje.includes('Fechamento feito') && tHoje.includes('Relatório feito') && tHoje.includes('Noite completa: fechamento e relatório salvos.') && !/manhã/i.test(tHoje),
+  ok(tHoje.includes('HOJE À NOITE') && tHoje.includes('Fechamento feito') && tHoje.includes('Relatório feito') && !/manhã/i.test(tHoje),
     'início do dono: só a noite (fechamento e relatório feitos)')
+  await d.esperar('Noite completa: tudo salvo e enviado.')
+  ok(/Noite enviada\s+PDF baixado às 20:30 · por Brenner/.test(await d.texto()), 'e o dono vê, no aparelho dele, que a noite foi enviada, a hora e por quem')
   await d.shot('63-dono-inicio-com-noite')
-  await d.page.goto(`${BASE}/relatorios/novo`)
+  await d.page.getByRole('link', { name: /Relatório feito/ }).click()
   await d.page.getByRole('heading', { name: 'Relatório da noite de 03/11/2026' }).waitFor()
   await d.abrir('Sangrias')
   await d.page.getByLabel('Vales do dia').getByText('Neto').waitFor()
-  ok(true, 'dono abre o relatório da noite salvo, com o vale do Neto')
+  ok(await d.page.getByRole('button', { name: 'Excluir relatório' }).count() === 1, 'dono abre o relatório da noite salvo, com o vale do Neto (e pode excluir)')
   // Quem usava "?turno=noite" num link guardado continua caindo no lugar certo.
   await d.page.goto(`${BASE}/novo?data=${DIA}&turno=noite`)
-  await d.page.getByRole('heading', { name: 'Fechamento da noite de 03/11/2026' }).waitFor()
-  ok(true, 'link antigo com "turno=noite" continua funcionando')
+  await d.page.getByRole('heading', { name: 'Noite de terça' }).waitFor()
+  await d.tela.esperarSituacao('Enviar', 'Enviado')
+  ok((await d.tela.aqui()) === 'Fechamento' && (await d.campo('Dinheiro no fechamento').inputValue()) === '300,00', 'link antigo com "turno=noite" continua funcionando')
   await d.page.goto(`${BASE}/vales?mes=2026-11`)
   await d.page.getByRole('button', { name: /Neto/ }).first().click()
   await d.esperar('R$ 20,00')

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { CalendarDays, ChevronLeft, ChevronRight, Sun, type LucideIcon } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, Plus, Sun, type LucideIcon } from 'lucide-react'
 import { formatarMoeda } from '../lib/calculations'
 import { somarMeses } from '../lib/vales'
 
@@ -58,6 +58,20 @@ export function Subgrupo({ titulo, apagado, children }: { titulo: string; apagad
       <p className="text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">{titulo}</p>
       {children}
     </div>
+  )
+}
+
+/** "Adicionar" no fim de uma lista: largo, fácil de acertar com o dedo. */
+export function BotaoAdicionar({ onClick, disabled, children }: { onClick: () => void; disabled?: boolean; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-marca-300 dark:border-marca-800 bg-marca-50 dark:bg-marca-950/30 py-2.5 text-sm font-semibold text-marca-800 dark:text-marca-300 hover:bg-marca-100 dark:hover:bg-marca-950/60 disabled:opacity-50"
+    >
+      <Plus size={16} aria-hidden /> {children}
+    </button>
   )
 }
 

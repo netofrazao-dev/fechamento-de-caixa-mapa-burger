@@ -2,6 +2,7 @@ const fs = require('fs')
 const { execSync } = require('child_process')
 const { chromium } = require('playwright')
 const { criarDb2, handle2, uid } = require('./simulacao.cjs')
+const { telaDaNoite } = require('./noite.cjs')
 const SHOTS = process.argv[2], BASE = process.env.BASE_URL || 'http://localhost:4173'
 let falhas = 0
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) falhas++ }
@@ -132,23 +133,26 @@ const vale = (f, data, valor) => ({ id: uid(), funcionario: f.nome, funcionario_
   console.log('4b. Valor estranho no fechamento e "em andamento" na tela Hoje')
   {
     const campoN = (nome) => page.getByRole('textbox', { name: nome, exact: true })
+    const tela = telaDaNoite(page)
     await page.goto(`${BASE}/novo`)
-    await page.getByRole('heading', { name: 'Fechamento da noite' }).waitFor()
+    await tela.parte('Fechamento').waitFor()
     await page.getByRole('group', { name: 'Quem está fechando o caixa?' }).getByRole('button', { name: 'Neto', exact: true }).click()
     await campoN('Dinheiro no fechamento').fill('400000')
     await campoN('Dinheiro no fechamento').press('Tab')
     await campoN('Total LC Sistema').fill('400000')
     await campoN('Total LC Sistema').press('Tab')
     await page.waitForTimeout(300) // histórico dos últimos dias carregado
-    await page.getByRole('button', { name: 'Salvar e ir para o relatório' }).click()
-    await page.getByText('Confira antes de salvar').waitFor()
+    await tela.ir('Enviar')
+    await tela.botao('Salvar e enviar').click()
+    await page.getByRole('alert').getByText('Confira antes de enviar').waitFor()
     ok((await texto()).includes('Dinheiro no fechamento: R$ 400.000,00 é bem mais que o normal'), 'valor fora do normal (400.000 no dinheiro) pede confirmação antes de salvar')
     ok(db.fechamentos.every((f) => f.data !== '2026-11-03'), 'nada salvo sem confirmar')
-    await page.getByRole('button', { name: 'Corrigir' }).click()
+    await tela.botao('Vou corrigir').click()
+    ok((await tela.pergunta.count()) === 0 && (await tela.lista()).includes('é bem mais que o normal'), '"Vou corrigir" fecha a pergunta, e o aviso continua na lista')
 
     // relatório começado e não salvo
     await page.goto(`${BASE}/relatorios/novo`)
-    await page.getByRole('heading', { name: 'Novo relatório da noite' }).waitFor()
+    await tela.parte('Relatório').waitFor()
     await page.getByRole('button', { name: /^Cortesia a clientes/ }).click()
     await page.getByRole('button', { name: /Adicionar/ }).first().click()
     await page.getByLabel('Cliente da linha 1').fill('Maria')
@@ -163,8 +167,8 @@ const vale = (f, data, valor) => ({ id: uid(), funcionario: f.nome, funcionario_
     await shot('25-hoje-em-andamento')
     await page.getByText('Relatório em andamento').click()
     await page.waitForURL(/\/relatorios\/novo/)
-    await esperar('Rascunho restaurado')
-    ok(true, 'tocar em "em andamento" continua o relatório de onde parou')
+    await esperar('Continuando de onde você parou')
+    ok((await tela.situacao('Relatório')) === 'Preenchendo' && (await page.getByRole('button', { name: /^Cortesia a clientes/ }).innerText()).includes('1 '), 'tocar em "em andamento" continua o relatório de onde parou')
 
     await page.goto(`${BASE}/relatorios?mes=2026-11`)
     await esperar('Relatório da noite de 03/11/2026 em andamento')

@@ -2,6 +2,7 @@
 // e a tela que ficou aberta não perde nem troca de dia o que foi digitado.
 const { chromium } = require('playwright')
 const { criarDb2, handle2 } = require('./simulacao.cjs')
+const { telaDaNoite } = require('./noite.cjs')
 const SHOTS = process.argv[2]
 const BASE = process.env.BASE_URL || 'http://localhost:4173'
 let falhas = 0
@@ -45,7 +46,7 @@ const NOITE_SEGUINTE = '2026-11-05T02:00:00Z' // 04/11 23:00
     await page.getByLabel('Senha', { exact: true }).fill(senha)
     await page.getByRole('button', { name: /Entrar/ }).click()
     await page.getByRole('navigation', { name: 'Navegação principal' }).waitFor()
-    return { page, texto, esperar, campo, preencher, data, hora, voltar, fechar }
+    return { page, texto, esperar, campo, preencher, data, hora, voltar, fechar, tela: telaDaNoite(page) }
   }
 
   async function telaAberta() {
@@ -61,9 +62,11 @@ const NOITE_SEGUINTE = '2026-11-05T02:00:00Z' // 04/11 23:00
     v(await n.data() === '2026-11-03' && await n.campo('Dinheiro no fechamento').inputValue() === '300,00', 'até na noite seguinte, o que não foi salvo não some nem muda de dia')
     await n.preencher(n.campo('Total LC Sistema'), '300')
     await n.preencher(n.campo('Total de vendas (LC)'), '300')
-    await n.page.getByRole('button', { name: 'Salvar e ir para o relatório' }).click()
-    await n.esperar('não de hoje')
-    v(db.fechamentos.length === 0, 'salvar a noite passada no dia seguinte pede para conferir a data')
+    v((await n.texto()).includes('Você está na noite de 03/11/2026, não na de hoje.'), 'e avisa que a noite aberta não é a de hoje')
+    await n.tela.ir('Enviar')
+    await n.tela.botao('Salvar e enviar').click()
+    await n.tela.pergunta.waitFor()
+    v((await n.tela.lista()).includes('Este fechamento é de 03/11/2026, não de hoje. Confira a data.') && db.fechamentos.length === 0, 'salvar a noite passada no dia seguinte pede para conferir a data')
 
     const vazio = await aparelho(criarDb2(), 'noite@teste.com', 'senha-noite-123', NOITE_2350)
     await vazio.fechar()
@@ -88,16 +91,16 @@ const NOITE_SEGUINTE = '2026-11-05T02:00:00Z' // 04/11 23:00
     await n.preencher(n.campo('Dinheiro no fechamento'), '300')
     await n.preencher(n.campo('Total LC Sistema'), '300')
     await n.preencher(n.campo('Total de vendas (LC)'), '300')
-    await n.page.getByRole('button', { name: 'Salvar e ir para o relatório' }).click()
-    await n.esperar('Fechamento salvo.')
-    v(db.fechamentos.length === 1 && db.fechamentos[0].data === '2026-11-03' && db.fechamentos[0].turno === 'noite', 'salvou na noite de 03/11, sem aviso de data')
-    await n.page.getByRole('heading', { name: 'Novo relatório da noite' }).waitFor()
-    await n.esperar('Vem do fechamento do caixa deste dia')
-    v(await n.data() === '2026-11-03', 'e já abre o relatório da mesma noite (03/11), com o fechamento dela')
-    // Fechamento já salvo aberto em "Fechar" quando o dia vira: o dia novo começa vazio.
-    await n.page.goto(`${BASE}/novo`); await n.esperar('Este dia já tem fechamento salvo')
+    const { perguntou } = await n.tela.soSalvar('Fechamento salvo.')
+    v(!perguntou && db.fechamentos.length === 1 && db.fechamentos[0].data === '2026-11-03' && db.fechamentos[0].turno === 'noite', 'salvou na noite de 03/11, sem aviso de data')
+    await n.tela.ir('Relatório')
+    const doCaixa = (await n.page.getByLabel('Dados do fechamento do dia').innerText()).replace(/\u00a0/g, ' ')
+    v(await n.data() === '2026-11-03' && /Fechamento\s*R\$ 300,00/.test(doCaixa), 'e o relatório é o da mesma noite (03/11), com o fechamento dela')
+    // Noite já salva, com a tela aberta na aba Enviar quando o dia vira: a noite nova começa vazia, pelo fechamento.
+    await n.page.goto(`${BASE}/enviar`); await n.tela.esperarSituacao('Fechamento', 'Salvo')
     await n.hora(NOITE_SEGUINTE); await n.voltar()
-    v(await n.data() === '2026-11-04' && await n.campo('Dinheiro no fechamento').inputValue() === '', 'noite seguinte começa em 04/11 e vazia (sem os valores da noite anterior)')
+    await n.tela.esperarSituacao('Fechamento', 'Falta preencher')
+    v((await n.tela.aqui()) === 'Fechamento' && await n.data() === '2026-11-04' && await n.campo('Dinheiro no fechamento').inputValue() === '', 'noite seguinte começa em 04/11 e vazia (sem os valores da noite anterior)')
     await n.page.waitForTimeout(1500)
     v(db.fechamentos.length === 1 && db.fechamentos[0].dinheiro_fechamento === 300 && !db.rascunhos.some((r) => r.chave.includes('2026-11-04')), 'o fechamento salvo não mudou e nada foi levado para o dia novo')
     return linhas

@@ -208,6 +208,7 @@ export default function Hoje() {
         rascunhos={rascunhos}
         carregando={!dados}
         falhou={falhou}
+        dono
       />
 
       {/* Pendências */}

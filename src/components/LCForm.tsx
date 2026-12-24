@@ -1,6 +1,7 @@
 import { Store } from 'lucide-react'
 import type { DadosLC } from '../types/fechamento'
 import { calcularTotalLC, formatarMoeda } from '../lib/calculations'
+import BlocoLugar from './BlocoLugar'
 import CampoMoeda from './CampoMoeda'
 import Secao from './Secao'
 import { LinhaTotal, Subgrupo } from './ui'
@@ -23,6 +24,8 @@ export default function LCForm({ value, onChange, defaultAberto, suprimento, sup
   return (
     <Secao
       titulo="1. Caixa LC"
+      lugar="lc"
+      dentro={['suprimento']}
       icone={Store}
       preenchido={total > 0}
       resumo={`Total ${formatarMoeda(total)}${suprimento > 0 ? ` · suprimento ${formatarMoeda(suprimento)}` : ''}`}
@@ -48,41 +51,43 @@ export default function LCForm({ value, onChange, defaultAberto, suprimento, sup
       </Subgrupo>
       <LinhaTotal rotulo="Total LC" valor={total} />
 
-      <Subgrupo titulo="Só para registro (não entram no total)" apagado>
-        <div className="grid grid-cols-2 gap-3">
-          <CampoMoeda
-            label="Dinheiro de abertura"
-            value={value.dinheiroAbertura}
-            onChange={(v) => set('dinheiroAbertura', v)}
-            somavel={false}
-            helper="Troco do início do dia."
-          />
-          <CampoMoeda
-            label="Suprimento"
-            value={suprimento}
-            onChange={(v) => onSuprimentoChange(v, suprimentoObs)}
-            somavel={false}
-            helper="Colocado no caixa durante o dia."
-          />
-          {suprimento > 0 && (
-            <label className="col-span-2 flex flex-col gap-1">
-              <span className="text-[13px] font-medium text-gray-600 dark:text-gray-300">Observação do suprimento</span>
-              <input
-                type="text"
-                maxLength={300}
-                placeholder="De onde veio o dinheiro (obrigatório)"
-                aria-invalid={faltaObs}
-                className={`w-full min-w-0 rounded-lg border bg-white dark:bg-gray-900 px-3 py-2 text-sm outline-none focus:border-marca-500 ${
-                  faltaObs ? 'border-red-400 dark:border-red-700' : 'border-gray-300 dark:border-gray-600'
-                }`}
-                value={suprimentoObs}
-                onChange={(e) => onSuprimentoChange(suprimento, e.target.value)}
-              />
-              {faltaObs && <span className="text-[11px] font-medium text-red-700 dark:text-red-400">Escreva de onde veio o suprimento.</span>}
-            </label>
-          )}
-        </div>
-      </Subgrupo>
+      <BlocoLugar lugar="suprimento">
+        <Subgrupo titulo="Só para registro (não entram no total)" apagado>
+          <div className="grid grid-cols-2 gap-3">
+            <CampoMoeda
+              label="Dinheiro de abertura"
+              value={value.dinheiroAbertura}
+              onChange={(v) => set('dinheiroAbertura', v)}
+              somavel={false}
+              helper="Troco de quando o caixa abriu."
+            />
+            <CampoMoeda
+              label="Suprimento"
+              value={suprimento}
+              onChange={(v) => onSuprimentoChange(v, suprimentoObs)}
+              somavel={false}
+              helper="Dinheiro colocado depois de abrir."
+            />
+            {suprimento > 0 && (
+              <label className="col-span-2 flex flex-col gap-1">
+                <span className="text-[13px] font-medium text-gray-600 dark:text-gray-300">Observação do suprimento</span>
+                <input
+                  type="text"
+                  maxLength={300}
+                  placeholder="De onde veio? (obrigatório)"
+                  aria-invalid={faltaObs}
+                  className={`w-full min-w-0 rounded-lg border bg-white dark:bg-gray-900 px-3 py-2 text-sm outline-none focus:border-marca-500 ${
+                    faltaObs ? 'border-red-400 dark:border-red-700' : 'border-gray-300 dark:border-gray-600'
+                  }`}
+                  value={suprimentoObs}
+                  onChange={(e) => onSuprimentoChange(suprimento, e.target.value)}
+                />
+                {faltaObs && <span className="text-[11px] font-medium text-red-700 dark:text-red-400">Escreva de onde veio o suprimento.</span>}
+              </label>
+            )}
+          </div>
+        </Subgrupo>
+      </BlocoLugar>
     </Secao>
   )
 }

@@ -26,6 +26,7 @@ function filtrar(rows, params) {
       if (op === 'neq') return String(x) !== arg
       if (op === 'gte') return x >= arg
       if (op === 'lte') return x <= arg
+      if (op === 'lt') return x < arg
       if (op === 'in') return arg.replace(/[()]/g, '').split(',').includes(String(x))
       if (op === 'is') return arg === 'null' ? x == null : true
       if (op === 'not' && arg === 'is.null') return x != null
@@ -106,7 +107,8 @@ function handle2(db, method, path, params, body, wantsObject, hooks) {
       const linha = { salvo_em: new Date().toISOString(), ...body }
       const existe = db.rascunhos.some((r) => r.chave === linha.chave)
       // Fotos vão com upsert (substitui); o rascunho do dia só é criado se ainda não existe.
-      if (existe && !linha.chave.startsWith('mapa-burger-foto-')) return { status: 409, body: { code: '23505', message: 'duplicate key value violates unique constraint "rascunhos_pkey"' } }
+      // Fotos e a marca de "noite enviada" são gravadas por cima (upsert); rascunho repetido é recusado.
+      if (existe && !/^mapa-burger-(foto-|rascunho-envio-)/.test(linha.chave)) return { status: 409, body: { code: '23505', message: 'duplicate key value violates unique constraint "rascunhos_pkey"' } }
       db.rascunhos = db.rascunhos.filter((r) => r.chave !== linha.chave); db.rascunhos.push(linha); db.gravacoesRascunho++
       return { status: 201, body: null }
     }

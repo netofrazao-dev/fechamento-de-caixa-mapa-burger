@@ -131,6 +131,13 @@ export function useSincronia<C>(op: Opcoes<C>) {
     return motor.conteudoAtual
   }, [])
 
+  /** Confere a nuvem já e diz o que está salvo e se ainda falta salvar algo (antes de enviar). */
+  const situacaoAtualizada = useCallback(async (): Promise<{ conteudo: C; banco: EstadoSincronia['banco']; pendente: boolean }> => {
+    const conteudo = await conteudoAtualizado()
+    const e = motorRef.current?.estadoAtual ?? ESTADO_INICIAL
+    return { conteudo, banco: e.banco, pendente: e.pendente }
+  }, [conteudoAtualizado])
+
   const descartar = useCallback(async () => {
     await motorRef.current?.descartar()
   }, [])
@@ -143,7 +150,7 @@ export function useSincronia<C>(op: Opcoes<C>) {
     motorRef.current?.limparAviso()
   }, [])
 
-  return { estado, salvar, conteudoAtualizado, descartar, esquecer, limparAviso }
+  return { estado, salvar, conteudoAtualizado, situacaoAtualizada, descartar, esquecer, limparAviso }
 }
 
 /** Assinatura barata do conteúdo (fotos viram a assinatura curta delas). */

@@ -64,7 +64,7 @@ export default function CampoMoeda({
         </label>
       )}
       <div className="flex items-stretch rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 focus-within:border-marca-500 dark:focus-within:border-marca-500 focus-within:ring-2 focus-within:ring-marca-500/20 transition">
-        <span className="pl-2.5 flex items-center text-gray-400 dark:text-gray-500 text-sm select-none">R$</span>
+        <span className="pl-2.5 flex max-[340px]:hidden items-center text-gray-400 dark:text-gray-500 text-sm select-none">R$</span>
         <input
           id={id}
           type="text"
@@ -74,7 +74,7 @@ export default function CampoMoeda({
           aria-label={compacto || !label ? (ariaLabel ?? label) : undefined}
           disabled={disabled}
           placeholder={placeholder}
-          className={`w-full min-w-0 px-2 ${altura} text-sm text-right tabular-nums outline-none bg-transparent placeholder:text-gray-300 dark:placeholder:text-gray-600 disabled:text-gray-400`}
+          className={`campo-dinheiro w-full min-w-0 px-2 ${altura} text-sm text-right tabular-nums outline-none bg-transparent placeholder:text-gray-300 dark:placeholder:text-gray-600 disabled:text-gray-400`}
           value={texto}
           onFocus={(e) => {
             setEditando(textoParaEdicao(value))
