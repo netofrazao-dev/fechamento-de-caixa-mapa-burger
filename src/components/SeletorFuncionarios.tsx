@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { criarFuncionario, listarFuncionarios } from '../lib/funcionarioService'
 import type { Funcionario } from '../types/fechamento'
@@ -20,15 +20,24 @@ export default function SeletorFuncionarios({ value, onChange, unico }: Props) {
   const [mostrarNovo, setMostrarNovo] = useState(false)
   const [falhou, setFalhou] = useState(false)
   const [adicionando, setAdicionando] = useState(false)
+  // Quem está marcado agora: cadastrar alguém demora, e nesse meio tempo dá para marcar outra pessoa (aqui ou no outro aparelho).
+  const marcados = useRef(value)
+  useEffect(() => {
+    marcados.current = value
+  })
 
   // Busca a lista (sem mexer no estado antes da resposta chegar).
-  function carregar() {
+  function carregar(): Promise<Funcionario[]> {
     return listarFuncionarios()
       .then((lista) => {
         setFuncionarios(lista)
         setFalhou(false)
+        return lista
       })
-      .catch(() => setFalhou(true))
+      .catch(() => {
+        setFalhou(true)
+        return []
+      })
   }
 
   useEffect(() => {
@@ -51,26 +60,28 @@ export default function SeletorFuncionarios({ value, onChange, unico }: Props) {
     if (!nome || adicionando) return
 
     // Já cadastrado com outra grafia ("pamela" x "Pâmela")? Usa o cadastro.
-    const existente = funcionarios.find((f) => normalizarNome(f.nome) === normalizarNome(nome))
-    let nomeFinal = existente?.nome ?? nome
+    const cadastro = (lista: Funcionario[]) => lista.find((f) => normalizarNome(f.nome) === normalizarNome(nome))?.nome
+    let nomeFinal = cadastro(funcionarios) ?? ''
 
-    if (!existente) {
+    if (!nomeFinal) {
       setAdicionando(true)
       try {
         const criado = await criarFuncionario(nome)
         nomeFinal = criado.nome
         setFuncionarios((prev) => [...prev, criado].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')))
       } catch {
-        // se já existir no banco (lista desatualizada) ou der erro, seleciona pelo nome digitado;
-        // nos vales o banco liga esse nome ao cadastro certo.
-        carregar()
+        // Já existe no banco (a lista ainda não tinha chegado, ou mudou em outro aparelho): usa o cadastro.
+        // Se deu erro mesmo, fica o nome digitado; nos vales o banco liga esse nome ao cadastro certo.
+        nomeFinal = cadastro(await carregar()) ?? nome
       } finally {
         setAdicionando(false)
       }
     }
 
-    const jaSelecionado = value.some((v) => normalizarNome(v) === normalizarNome(nomeFinal))
-    onChange(unico ? [nomeFinal] : jaSelecionado ? value : [...value, nomeFinal])
+    const agora = marcados.current
+    const jaSelecionado = agora.some((v) => normalizarNome(v) === normalizarNome(nomeFinal))
+    if (unico) onChange([nomeFinal])
+    else if (!jaSelecionado) onChange([...agora, nomeFinal])
     setNovoNome('')
     setMostrarNovo(false)
   }

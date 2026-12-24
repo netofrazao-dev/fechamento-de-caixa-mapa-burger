@@ -169,7 +169,7 @@ export function iguais(a: unknown, b: unknown): boolean {
 }
 
 /** Igual a `canonico`, mas sem ligar para a ordem das linhas das listas. */
-function canonicoSemOrdem(v: unknown): string {
+export function canonicoSemOrdem(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(canonicoSemOrdem).sort().join(',')}]`
   if (v && typeof v === 'object') {
     const o = v as Record<string, unknown>
@@ -190,6 +190,18 @@ export function mesmoConteudo(a: unknown, b: unknown): boolean {
 
 // ─── Fotos ────────────────────────────────────────────────────
 
+/** Resumo curto de um texto: FNV-1a (32 bits) em duas passadas com sementes diferentes + tamanho. */
+export function resumoDoTexto(v: string): string {
+  let h1 = 0x811c9dc5
+  let h2 = 0x01000193
+  for (let i = 0; i < v.length; i++) {
+    const c = v.charCodeAt(i)
+    h1 = Math.imul(h1 ^ c, 0x01000193)
+    h2 = Math.imul(h2 ^ c, 0x050c5d1f)
+  }
+  return `${v.length.toString(36)}-${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}`
+}
+
 export const PREFIXO_FOTO = 'foto:'
 const memoAssinatura = new Map<string, string>()
 
@@ -203,15 +215,7 @@ export function assinaturaFoto(v: string | null | undefined): string | null {
   if (v.startsWith(PREFIXO_FOTO)) return v
   const memo = memoAssinatura.get(v)
   if (memo) return memo
-  // FNV-1a (32 bits) em duas passadas com sementes diferentes + tamanho.
-  let h1 = 0x811c9dc5
-  let h2 = 0x01000193
-  for (let i = 0; i < v.length; i++) {
-    const c = v.charCodeAt(i)
-    h1 = Math.imul(h1 ^ c, 0x01000193)
-    h2 = Math.imul(h2 ^ c, 0x050c5d1f)
-  }
-  const assinatura = `${PREFIXO_FOTO}${v.length.toString(36)}-${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}`
+  const assinatura = PREFIXO_FOTO + resumoDoTexto(v)
   if (memoAssinatura.size > 40) memoAssinatura.clear()
   memoAssinatura.set(v, assinatura)
   return assinatura

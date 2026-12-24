@@ -148,6 +148,7 @@ const DIA = '2026-11-03'
   await d.page.goto(`${BASE}/novo?data=${DIA}&turno=noite`)
   await d.page.getByRole('heading', { name: 'Noite de terça' }).waitFor()
   await d.tela.esperarSituacao('Enviar', 'Enviado')
+  await d.tela.esperarSituacao('Fechamento', 'Salvo')
   ok((await d.tela.aqui()) === 'Fechamento' && (await d.campo('Dinheiro no fechamento').inputValue()) === '300,00', 'link antigo com "turno=noite" continua funcionando')
   await d.page.goto(`${BASE}/vales?mes=2026-11`)
   await d.page.locator('summary').filter({ hasText: 'Neto' }).click()

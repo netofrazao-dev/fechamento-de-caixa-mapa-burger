@@ -234,7 +234,9 @@ pagamento, pratos, dia a dia e PDF (botão Enviar no celular).
 Rodam sozinhos no GitHub a cada pull request e a cada mudança no `main`
 (`.github/workflows/testes.yml`, aba **Actions**). São três partes:
 - **App:** `npm run lint`, `npm test` (contas do caixa, conferências, valores em reais, datas,
-  vales, acerto, semanas, comparações, link de senha) e `npm run build`.
+  vales, acerto, semanas, comparações, link de senha) e `npm run build`. A sincronia também é testada em
+  noites ao acaso, com a internet falhando; ao mexer nela, vale rodar milhares:
+  `VITE_NOITES=5000 npx vitest run src/lib/sincronia.noites.test.ts`.
 - **Banco:** `bash supabase/testes/rodar.sh` roda todas as migrações duas vezes num Postgres limpo
   e confere as regras (quem sem login não vê nada, contas do fechamento, vales, acerto, cópias).
   Localmente, use as variáveis `PGHOST`, `PGUSER` etc. do `psql`.
@@ -276,7 +278,9 @@ Para apagar um vale de verdade (só em caso extremo, pelo SQL Editor):
   tenta outra vez (`src/lib/sincronia.ts`). Sem internet, tudo fica guardado no aparelho e vai depois.
   Erro passageiro do servidor nunca vira "não tem nada na nuvem": o que está na tela fica, e o que faltou
   enviar vai assim que ela responder. A mesma coisa mudada nos dois ao mesmo tempo: fica a do aparelho
-  que mandou por último e ele avisa para conferir.
+  que mandou por último e ele avisa para conferir. Se a internet cai bem na volta da resposta, ou os dois
+  salvam quase juntos, o app reconhece o que já tinha mandado: número apagado não volta e linha corrigida
+  não fica repetida.
 - **Abrir sem internet:** quem já entrou neste aparelho abre direto, mesmo com a sessão vencida (ela é
   renovada quando a internet volta), e a noite aparece preenchida, mesmo já salva (cópia de 3 dias no aparelho).
 - As telas de consulta (Início, Histórico, Relatórios, Vales, resumos) se atualizam sozinhas ao voltar
