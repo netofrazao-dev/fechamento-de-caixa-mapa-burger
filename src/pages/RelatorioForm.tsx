@@ -24,7 +24,7 @@ import { listaDePrints, usePrintsDoFechamento, type PrintSalvo } from '../lib/us
 import MiniaturasPrints from '../components/MiniaturasPrints'
 import { carregarPdf, DICA_PAPEL_80MM } from '../lib/pdfSobDemanda'
 import { ErroAmigavel, mensagemErro } from '../lib/erros'
-import { comMarmitasDoRelatorio, formatarMoeda, totalMarmitas } from '../lib/calculations'
+import { comMarmitasDoRelatorio, formatarMoeda, STATUS_LABEL, totalMarmitas } from '../lib/calculations'
 import ContadorPratos from '../components/ContadorPratos'
 import { BotaoExcluir, CaixaErro } from '../components/Avisos'
 import { dataValida } from '../lib/vales'
@@ -38,7 +38,7 @@ import { levarParaOutroDia, type RegistroBanco } from '../lib/sincronia'
 import { localNavegador } from '../lib/sincroniaSupabase'
 import { chaveRelatorioDoDia, DOC_RELATORIO } from '../lib/documentos'
 import { legadoRelatorio } from '../lib/rascunhosLegados'
-import { ehReferenciaFoto, type ConteudoRelatorio } from '../lib/mesclagem'
+import { ehReferenciaFoto, NOMES_PRINTS, type ConteudoRelatorio } from '../lib/mesclagem'
 import { AvisosSincronia, LinhaSincronia } from '../components/StatusSincronia'
 import Secao from '../components/Secao'
 import SeletorFuncionarios from '../components/SeletorFuncionarios'
@@ -52,9 +52,14 @@ import { useAuth } from '../lib/auth'
 import { diaDoTurno, DO_TURNO, parametroTurno, turnoDoFormulario } from '../lib/turno'
 import EscolhaResponsavel from '../components/EscolhaResponsavel'
 import NotaMadrugada from '../components/NotaMadrugada'
+import PassosNoite from '../components/PassosNoite'
 import { SeloManha } from '../components/ui'
 
 const ESTOQUE_VAZIO: EstoqueSnapshot = { itens: [] }
+
+/** O botão laranja é sempre o próximo passo: Salvar e, com tudo salvo, PDF WhatsApp. */
+const COR_PRINCIPAL = 'bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 text-white'
+const COR_SECUNDARIA = 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'
 
 /** Relatórios antigos têm os prints neles mesmos (agora são colocados no fechamento). */
 const NOMES_ANTIGOS = { imagem1: 'Print 1', imagem2: 'Print 2' }
@@ -97,6 +102,7 @@ export default function RelatorioForm() {
   // Mexeu no nome aqui: não volta sozinho para o de quem fechou o caixa enquanto escreve outro.
   const [nomeMexido, setNomeMexido] = useState(false)
   const [faltaNome, setFaltaNome] = useState(false)
+  const [trocarNome, setTrocarNome] = useState(false)
 
   // Edição: busca o relatório salvo primeiro (para saber de que dia ele é).
   const [registro, setRegistro] = useState<RegistroBanco<ConteudoRelatorio> | null>(null)
@@ -106,6 +112,9 @@ export default function RelatorioForm() {
   const [processando, setProcessando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
+  // Entrega da noite: o que acabou de ser salvo nesta tela e o PDF que já saiu.
+  const [salvoAgora, setSalvoAgora] = useState<string | null>(null)
+  const [enviado, setEnviado] = useState<'compartilhado' | 'baixado' | null>(null)
   const salvandoRef = useRef(false)
   const alertasRef = useRef<HTMLDivElement>(null)
   const responsavelRef = useRef<HTMLDivElement>(null)
@@ -294,6 +303,10 @@ export default function RelatorioForm() {
     }
   }
 
+  function mostrarTopo() {
+    requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'smooth' }))
+  }
+
   function mostrarAlertas() {
     requestAnimationFrame(() => alertasRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
   }
@@ -317,49 +330,64 @@ export default function RelatorioForm() {
     navigate(`/relatorios/novo?data=${dia}${parametroTurno(turno)}`, { replace: true })
   }
 
-  async function salvar() {
-    if (salvandoRef.current) return
+  /** Confere e grava o relatório. null = não gravou (o motivo já está na tela). */
+  async function gravar() {
+    if (salvandoRef.current) return null
     setErro(null)
     setInfo(null)
     if (!dataValida(data)) {
       setErro('Informe uma data válida.')
       mostrarAlertas()
-      return
+      return null
     }
     // Relatório novo precisa do nome (os antigos, já salvos sem nome, continuam podendo ser corrigidos).
     if (!jaSalvo && !quemFez.trim()) {
       setFaltaNome(true)
       requestAnimationFrame(() => responsavelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
-      return
+      return null
     }
     if (sangrias.some((s) => s.valor > 0 && !s.motivo.trim())) {
       setErro('Toda sangria (compra, pagamento ou PIX) com valor precisa ter um motivo escrito.')
       mostrarAlertas()
-      return
+      return null
     }
     if (outroId) {
       setErro(`Já existe um relatório ${DO_TURNO[turno]} de ${formatarDataBr(data)}. Troque a data ou abra o relatório desse dia.`)
       mostrarAlertas()
-      return
+      return null
     }
     salvandoRef.current = true
     setSalvando(true)
     try {
       // Junta com o que o outro aparelho fez e grava só se ninguém gravou no meio.
       const r = await sinc.salvar(comValoresDoFechamento)
-      const aviso = textoJuntou(r.juntou, r.conflitos)
-      if (!editando) {
-        navigate(`/relatorios/${r.registro.id}`, { replace: true, state: { salvo: true, aviso } })
-      } else {
-        setInfo(`Relatório salvo.${aviso ? ` ${aviso}` : ''}`)
-        mostrarAlertas()
-      }
+      setEnviado(null)
+      return { id: r.registro.id, aviso: textoJuntou(r.juntou, r.conflitos) }
     } catch (e) {
       setErro(mensagemErro(e, 'Erro ao salvar o relatório.'))
       mostrarAlertas()
+      return null
     } finally {
       salvandoRef.current = false
       setSalvando(false)
+    }
+  }
+
+  async function salvar() {
+    const r = await gravar()
+    if (!r) return
+    if (!editando) {
+      navigate(`/relatorios/${r.id}`, { replace: true, state: { salvo: true, aviso: r.aviso } })
+      return
+    }
+    const texto = `Relatório salvo.${r.aviso ? ` ${r.aviso}` : ''}`
+    if (noite) {
+      // O cartão do topo diz o que falta para entregar a noite.
+      setSalvoAgora(texto)
+      mostrarTopo()
+    } else {
+      setInfo(texto)
+      mostrarAlertas()
     }
   }
 
@@ -407,6 +435,12 @@ export default function RelatorioForm() {
     setErro(null)
     setProcessando(true)
     try {
+      // O que vai para o WhatsApp tem que estar no sistema: salva antes, se ainda não salvou.
+      if (!jaSalvo || sinc.estado.pendente) {
+        const r = await gravar()
+        if (!r) return
+        setSalvoAgora(`Relatório salvo.${r.aviso ? ` ${r.aviso}` : ''}`)
+      }
       const { c, relatorio } = await relatorioAtual()
       // Foto tirada no outro aparelho que ainda está chegando: não gera o PDF sem ela.
       if ([c.imagem1, c.imagem2].some((v) => v && ehReferenciaFoto(v))) {
@@ -424,7 +458,11 @@ export default function RelatorioForm() {
         imagens: [...prints, ...printsAntigos(c)],
         compartilhar: true,
       })
-      if (resultado === 'baixado') setInfo('PDF baixado. Agora é só anexar no WhatsApp.')
+      if (resultado === 'cancelado') return
+      if (noite) {
+        setEnviado(resultado)
+        mostrarTopo()
+      } else if (resultado === 'baixado') setInfo('PDF baixado. Agora é só anexar no WhatsApp.')
     } catch (e) {
       setErro(mensagemErro(e, 'Erro ao gerar o PDF.'))
       mostrarAlertas()
@@ -434,7 +472,8 @@ export default function RelatorioForm() {
   }
 
   // "Relatório salvo." vindo da navegação não volta ao recarregar a página.
-  useEsquecerAvisoDaNavegacao(Boolean((location.state as { salvo?: boolean } | null)?.salvo))
+  const estadoNavegacao = location.state as { salvo?: boolean; aviso?: string; fechamento?: string; pdfBaixado?: boolean } | null
+  useEsquecerAvisoDaNavegacao(Boolean(estadoNavegacao?.salvo || estadoNavegacao?.fechamento))
 
   const descartarAlteracoes = useCallback(async () => {
     await sinc.descartar()
@@ -455,8 +494,18 @@ export default function RelatorioForm() {
     )
   }
 
-  const estadoNavegacao = location.state as { salvo?: boolean; aviso?: string } | null
   const recemCriado = Boolean(estadoNavegacao?.salvo)
+  // Entrega da noite: tudo gravado (nada pendente na tela) e o que ainda falta.
+  const tudoSalvo = jaSalvo && !sinc.estado.pendente
+  const textoSalvo = salvoAgora ?? (recemCriado ? `Relatório salvo.${estadoNavegacao?.aviso ? ` ${estadoNavegacao.aviso}` : ''}` : null)
+  const mostrarPassos = noite && !outroId && (data === diaDoTurno('noite') || Boolean(textoSalvo || enviado || estadoNavegacao?.fechamento))
+  const printsFaltando =
+    fDia && printsDia.prints && antigos.length === 0
+      ? Object.values(NOMES_PRINTS).filter((nome) => !printsDoDia.some((p) => p.nome === nome))
+      : []
+  const linkPrints = fDia ? `/fechamento/${fDia.id}/editar` : ''
+  // Editar o fechamento a partir daqui volta para cá.
+  const estadoVoltar = { voltarPara: `${location.pathname}${location.search}` }
   const semana = diaDaSemana(data)
   const resumoPrints =
     totalPrints > 0
@@ -481,7 +530,68 @@ export default function RelatorioForm() {
         </p>
       </header>
 
-      {recemCriado && !info && (
+      {mostrarPassos && (
+        <PassosNoite
+          atual={!tudoSalvo ? 'Relatório' : enviado ? undefined : 'Enviar'}
+          feitos={[...(fDia ? (['Fechamento'] as const) : []), ...(tudoSalvo ? (['Relatório'] as const) : []), ...(tudoSalvo && enviado ? (['Enviar'] as const) : [])]}
+        >
+          {estadoNavegacao?.fechamento && !textoSalvo && !enviado && (
+            <p role="status">
+              <strong className="text-green-700 dark:text-green-400">{estadoNavegacao.fechamento}</strong>
+              {fDia && (
+                <>
+                  {' '}
+                  {STATUS_LABEL[fDia.resultado.status]}
+                  {fDia.resultado.status !== 'fechou' && ` ${formatarMoeda(Math.abs(fDia.resultado.diferencaFinal))}`}.
+                </>
+              )}
+              {estadoNavegacao.pdfBaixado && ' O recibo foi baixado.'}{' '}
+              {fDia && (
+                <Link to={`/fechamento/${fDia.id}`} className="font-semibold underline">
+                  Ver o fechamento
+                </Link>
+              )}
+            </p>
+          )}
+          {!tudoSalvo ? (
+            <p>
+              {jaSalvo
+                ? 'Tem alteração que ainda não foi salva. Toque em Salvar e mande o PDF de novo.'
+                : 'Agora o relatório: preencha só o que aconteceu hoje. No fim, toque em Salvar e depois em PDF WhatsApp.'}
+            </p>
+          ) : (
+            <>
+              <p role="status">
+                {textoSalvo && <strong className="text-green-700 dark:text-green-400">{textoSalvo} </strong>}
+                {enviado === 'compartilhado'
+                  ? 'PDF enviado para o aplicativo que você escolheu.'
+                  : enviado === 'baixado'
+                    ? 'PDF baixado. Agora é só anexar no WhatsApp.'
+                    : 'Falta mandar: toque em PDF WhatsApp, aqui embaixo.'}
+              </p>
+              {enviado && fDia && printsFaltando.length === 0 && <p className="font-semibold">Fechamento e relatório da noite prontos. Bom descanso!</p>}
+            </>
+          )}
+          {tudoSalvo && fechamentoAtual && !fDia && !fechamentoAtual.erro && (
+            <p className="font-medium text-amber-800 dark:text-amber-300">
+              Ainda falta o fechamento do caixa desta noite.{' '}
+              <Link to={`/novo?data=${data}`} className="font-semibold underline">
+                Fazer agora
+              </Link>
+            </p>
+          )}
+          {tudoSalvo && printsFaltando.length > 0 && (
+            <p className="font-medium text-amber-800 dark:text-amber-300">
+              Sem {printsFaltando.join(' e sem ')}.{' '}
+              <Link to={linkPrints} state={estadoVoltar} className="font-semibold underline">
+                Colocar no fechamento
+              </Link>
+            </p>
+          )}
+        </PassosNoite>
+      )}
+
+      {recemCriado && !info && !mostrarPassos && (
         <div role="status" className="flex items-start gap-2 rounded-xl bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-900/70 px-4 py-3 text-sm text-green-800 dark:text-green-300">
           <CheckCircle2 size={16} className="shrink-0 mt-0.5" /> Relatório salvo.{estadoNavegacao?.aviso ? ` ${estadoNavegacao.aviso}` : ''}
         </div>
@@ -506,7 +616,7 @@ export default function RelatorioForm() {
           </div>
         </label>
         <NotaMadrugada turno={turno} data={data} />
-        {!editando && jaSalvo && idRegistro && (
+        {!editando && jaSalvo && idRegistro && !salvoAgora && (
           <p className="flex gap-2 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/70 px-3.5 py-2.5 text-sm text-sky-900 dark:text-sky-200">
             <Info size={16} className="shrink-0 mt-0.5" />
             <span>
@@ -525,17 +635,27 @@ export default function RelatorioForm() {
           </p>
         )}
         <div ref={responsavelRef} className="scroll-mt-24">
-          <EscolhaResponsavel
-            titulo="Quem está fazendo o relatório?"
-            value={quemFez}
-            onChange={(nome) => {
-              setResponsavel(nome)
-              setNomeMexido(true)
-              setFaltaNome(false)
-            }}
-            erro={faltaNome ? 'Toque no nome de quem está fazendo o relatório e salve de novo.' : null}
-            nota={fDia?.responsavel && quemFez === fDia.responsavel ? 'É quem fechou o caixa. Foi outra pessoa? Toque no nome dela.' : undefined}
-          />
+          {fDia?.responsavel && quemFez === fDia.responsavel && !trocarNome ? (
+            // Quase sempre é a mesma pessoa que fechou o caixa: não pergunta de novo.
+            <p className="text-sm text-gray-700 dark:text-gray-200">
+              Feito por <strong>{quemFez}</strong>, que fechou o caixa.{' '}
+              <button type="button" onClick={() => setTrocarNome(true)} className="font-semibold underline">
+                Foi outra pessoa
+              </button>
+            </p>
+          ) : (
+            <EscolhaResponsavel
+              titulo="Quem está fazendo o relatório?"
+              value={quemFez}
+              onChange={(nome) => {
+                setResponsavel(nome)
+                setNomeMexido(true)
+                setTrocarNome(true)
+                setFaltaNome(false)
+              }}
+              erro={faltaNome ? 'Toque no nome de quem está fazendo o relatório e salve de novo.' : null}
+            />
+          )}
         </div>
         <div className="rounded-xl bg-gray-50 dark:bg-gray-800/60 px-3.5 py-3 space-y-2" aria-label="Dados do fechamento do dia">
           <p className="text-[13px] font-medium text-gray-600 dark:text-gray-300">Do fechamento {DO_TURNO[turno]}</p>
@@ -722,7 +842,8 @@ export default function RelatorioForm() {
         <p className="text-sm text-gray-600 dark:text-gray-300">
           {fDia ? 'Para colocar ou trocar um print, ' : `Ainda não há fechamento ${DO_TURNO[turno]} neste dia. Os prints são colocados lá: `}
           <Link
-            to={fDia ? `/fechamento/${fDia.id}/editar` : `/novo?data=${data}${parametroTurno(turno)}`}
+            to={fDia ? linkPrints : `/novo?data=${data}${parametroTurno(turno)}`}
+            state={fDia ? estadoVoltar : undefined}
             className="font-semibold underline"
           >
             {fDia ? 'edite o fechamento' : `fazer o fechamento ${DO_TURNO[turno]}`}
@@ -788,7 +909,7 @@ export default function RelatorioForm() {
             onClick={baixarPdfWhatsApp}
             disabled={processando}
             title="PDF completo para enviar no WhatsApp"
-            className="flex-1 rounded-xl bg-gray-100 dark:bg-gray-800 py-3 text-sm font-semibold text-gray-700 dark:text-gray-300 disabled:opacity-50"
+            className={`flex-1 rounded-xl py-3 text-sm font-semibold disabled:opacity-50 ${noite && tudoSalvo ? COR_PRINCIPAL : COR_SECUNDARIA}`}
           >
             {processando ? 'Gerando...' : 'PDF WhatsApp'}
           </button>
@@ -796,7 +917,7 @@ export default function RelatorioForm() {
             type="button"
             disabled={salvando}
             onClick={salvar}
-            className="flex-1 rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 py-3 text-sm font-semibold text-white disabled:opacity-50"
+            className={`flex-1 rounded-xl py-3 text-sm font-semibold disabled:opacity-50 ${noite && tudoSalvo ? COR_SECUNDARIA : COR_PRINCIPAL}`}
           >
             {salvando ? 'Salvando...' : 'Salvar'}
           </button>

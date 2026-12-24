@@ -102,7 +102,7 @@ const relat = (extra = {}) => ({ id: uid(), data: HOJE, turno: 'noite', created_
     await pc.preencher(pc.campo('Dinheiro no fechamento'), '300')
     await pc.preencher(pc.campo('Total LC Sistema'), '300')
     await pc.preencher(pc.campo('Total de vendas (LC)'), '300')
-    await pc.page.getByRole('button', { name: 'Salvar e gerar PDF' }).click()
+    await pc.page.getByRole('button', { name: 'Salvar e ir para o relatório' }).click()
     await pc.esperar('ainda está chegando')
     v(db.fechamentos.length === 0, 'PC: não salva sem a foto que ainda está chegando do celular (avisa para esperar)')
     segurar = false
@@ -112,7 +112,7 @@ const relat = (extra = {}) => ({ id: uid(), data: HOJE, turno: 'noite', created_
     await cel.shot('91-prints-no-fechamento')
     await Promise.all([LC, BRENDI].map((n) => pc.print(n).waitFor({ timeout: 25000 })))
     v(true, 'PC: as duas fotos tiradas no celular chegam no fechamento')
-    await Promise.all([pc.page.waitForEvent('download', { timeout: 20000 }), pc.page.getByRole('button', { name: 'Salvar e gerar PDF' }).click()])
+    await Promise.all([pc.page.waitForEvent('download', { timeout: 20000 }), pc.page.getByRole('button', { name: 'Salvar e ir para o relatório' }).click()])
     await pc.esperar('Fechamento salvo.')
     const f = db.fechamentos[0]
     v(db.fechamentos.length === 1 && jpeg(f.imagem1) && jpeg(f.imagem2) && f.imagem1 !== f.imagem2 && !db.rascunhos.some((r) => r.chave.startsWith('mapa-burger-foto-')),

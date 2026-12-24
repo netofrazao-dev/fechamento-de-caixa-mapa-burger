@@ -99,11 +99,11 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
     'fechamento sem o contador de marmitas (fica no relatório); seções renumeradas (3. Conferência)')
   // Suprimento: só informação (não entra no total), com observação obrigatória.
   await preencher(campo('Suprimento'), '50', '50,00')
-  await page.getByRole('button', { name: 'Salvar e gerar PDF' }).click()
+  await page.getByRole('button', { name: 'Salvar e ir para o relatório' }).click()
   await esperarTexto('O suprimento precisa de uma observação')
   ok(db.fechamentos.length === 0 && (await texto()).includes('SOBROU DINHEIRO R$ 350,50'), 'suprimento sem observação não salva e não mexe no resultado')
   await page.getByLabel('Observação do suprimento').fill('troco trazido pelo patrão')
-  await page.getByRole('button', { name: 'Salvar e gerar PDF' }).click()
+  await page.getByRole('button', { name: 'Salvar e ir para o relatório' }).click()
   await page.getByText('Confira antes de salvar').waitFor()
   ok((await texto()).includes('Total LC Sistema" está zerado'), 'avisa Total LC Sistema zerado')
   ok((await texto()).includes('"Total de vendas" do LC está zerado'), 'avisa Total de vendas do LC zerado')
@@ -119,7 +119,7 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   await page.getByLabel('Observação do Brendi (opcional)').fill('comanda 1234 fechada no Brendi, paga no balcão')
   await esperarTexto('CAIXA FECHOU')
   ok(true, 'observação do Brendi não mexe no resultado do caixa')
-  const [pdf] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Salvar e gerar PDF' }).click()])
+  const [pdf] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Salvar e ir para o relatório' }).click()])
   ok(/^fechamento_\d{4}-\d{2}-\d{2}_noite\.pdf$/.test(pdf.suggestedFilename()), 'PDF do fechamento baixado: ' + pdf.suggestedFilename())
   await pdf.saveAs(`${SHOTS}/recibo-fechamento.pdf`)
   {
@@ -134,6 +134,8 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   }
   await page.getByText('Fechamento salvo.').waitFor()
   const f = db.fechamentos[0]
+  await page.goto(`${BASE}/fechamento/${f.id}`)
+  await page.getByRole('heading', { name: f.data.split('-').reverse().join('/') }).waitFor()
   ok(f && f.dinheiro_fechamento === 150.5 && f.total_lc === 350.5 && f.status === 'fechou', 'gravado: 150,50 + 200 = 350,50, CAIXA FECHOU')
   ok(f && f.turno === 'noite' && f.responsavel === 'Luciano', 'gravado: noite, fechada por Luciano')
   ok(f && f.total_vendas_lc === 300, 'gravado: total de vendas do LC R$ 300,00')

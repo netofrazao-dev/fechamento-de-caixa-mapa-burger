@@ -65,23 +65,25 @@ export default function Ajuda() {
           <Passo n={1} titulo="Faça o fechamento do caixa">
             <p>
               Toque em <strong>Fechar</strong>, toque no <strong>seu nome</strong>, preencha os valores do LC e do Brendi, coloque
-              os <strong>dois prints</strong> e toque em <strong>Salvar e gerar PDF</strong>.
-              O recibo é baixado na hora.
+              os <strong>dois prints</strong> e toque em <strong>Salvar e ir para o relatório</strong>.
+              O recibo é baixado na hora e o relatório abre sozinho.
             </p>
           </Passo>
           <Passo n={2} titulo="Faça o relatório da noite">
             <p>
-              Toque em <strong>Relatórios</strong> → <strong>Novo</strong> (ou no cartão da tela inicial). Lance só o que aconteceu:
-              consumo, cortesias, sangrias, vales e estoque. Toque em <strong>Salvar</strong>.
+              Lance só o que aconteceu: consumo, cortesias, sangrias, vales e estoque. Seu nome já vem do fechamento. Toque em <strong>Salvar</strong>.
             </p>
           </Passo>
           <Passo n={3} titulo="Mande o PDF">
             <p>
-              No relatório, toque em <strong>PDF WhatsApp</strong>: sai um PDF com o fechamento e o relatório da noite, pronto para
-              enviar.
+              O botão <strong>PDF WhatsApp</strong> fica laranja: toque nele e sai um PDF com o fechamento e o relatório, pronto
+              para enviar. No topo da tela aparece se ainda falta alguma coisa.
             </p>
           </Passo>
         </ol>
+        <Dica>
+          Os três são feitos em seguida, antes de ir embora. Parou no meio? O <strong>Início</strong> mostra em laranja o que falta.
+        </Dica>
         <Dica>
           Tudo o que você digita fica guardado sozinho (rascunho), mesmo sem internet. Dá para começar no celular e terminar no
           computador: os dois mostram a mesma coisa.
@@ -157,7 +159,7 @@ export default function Ajuda() {
         </p>
         <ul className="space-y-1.5 list-disc pl-5">
           <Campo nome="Quem está fazendo o relatório?">
-            já vem com o nome de quem fechou o caixa. Se for outra pessoa, toque no nome dela.
+            já vem com o nome de quem fechou o caixa. Se for outra pessoa, toque em <strong>Foi outra pessoa</strong>.
           </Campo>
           <Campo nome="Consumo de funcionários">
             o que um funcionário consumiu. Escolha o nome na lista: é descontado do salário dele no fim do mês.
@@ -173,7 +175,8 @@ export default function Ajuda() {
           <Campo nome="Prints">vêm sozinhos do fechamento. Para colocar ou trocar, edite o fechamento.</Campo>
         </ul>
         <p className="text-sm text-gray-700 dark:text-gray-300">
-          Embaixo ficam os botões: <strong>Salvar</strong>, <strong>PDF WhatsApp</strong> (para enviar) e{' '}
+          Embaixo ficam os botões: <strong>Salvar</strong>, <strong>PDF WhatsApp</strong> (para enviar; salva antes, se você
+          esqueceu) e{' '}
           <strong>Impressão</strong> (recibo da impressora de 80 mm).
         </p>
       </Secao>

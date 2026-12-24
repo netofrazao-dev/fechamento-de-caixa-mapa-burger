@@ -81,6 +81,7 @@ const DIA = '2026-11-03'
   ok(true, 'celular: o consumo digitado no PC aparece no celular')
 
   console.log('2. PDF gerado no PC com o que o celular contou')
+  await pc.page.getByRole('group', { name: 'Quem está fazendo o relatório?' }).getByRole('button', { name: 'Neto', exact: true }).click()
   const [pdf] = await Promise.all([pc.page.waitForEvent('download'), pc.page.getByRole('button', { name: 'PDF WhatsApp', exact: true }).click()])
   await pdf.saveAs(`${SHOTS}/pc-celular.pdf`)
   const tPdf = execSync(`pdftotext -layout ${SHOTS}/pc-celular.pdf -`).toString()
@@ -90,7 +91,6 @@ const DIA = '2026-11-03'
   await cel.context.setOffline(true)
   await cel.esperar('Sem internet')
   await cel.preencher(cel.page.getByLabel('Quantidade de Coca KS'), '15')
-  await pc.page.getByRole('group', { name: 'Quem está fazendo o relatório?' }).getByRole('button', { name: 'Neto', exact: true }).click()
   await pc.abrir('Sangrias')
   await pc.page.getByRole('button', { name: 'Adicionar compra', exact: true }).click()
   await pc.preencher(pc.campo('Valor da compra 1'), '10')

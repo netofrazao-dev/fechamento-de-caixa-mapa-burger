@@ -72,10 +72,12 @@ const DIA = '2026-11-03'
   await n.preencher(n.campo('Total de vendas (LC)'), '450')
   await n.esperar('CAIXA FECHOU')
   ok(/Vendas LC R\$ 450,00 \+ Brendi R\$ 100,00\s+R\$ 550,00/.test(await n.texto()), 'total de vendas = LC 450 + tudo do Brendi (PIX 60 + dinheiro 40) = R$ 550,00')
-  const [recibo] = await Promise.all([n.page.waitForEvent('download'), n.page.getByRole('button', { name: 'Salvar e gerar PDF' }).click()])
+  const [recibo] = await Promise.all([n.page.waitForEvent('download'), n.page.getByRole('button', { name: 'Salvar e ir para o relatório' }).click()])
   ok(recibo.suggestedFilename() === `fechamento_${DIA}_noite.pdf`, 'recibo da noite baixado: ' + recibo.suggestedFilename())
   await n.esperar('Fechamento salvo.')
   const f = db.fechamentos.find((x) => x.data === DIA)
+  await n.page.goto(`${BASE}/fechamento/${f.id}`)
+  await n.esperar('Quem fechou: Brenner')
   ok(f && f.turno === 'noite' && f.total_lc === 500 && f.total_vendas_lc === 450, 'gravado como turno da noite (LC 500, vendas 450)')
   ok(f && f.total_brendi === 60 && f.total_caixa === 560 && f.total_sistema === 560, 'a conta do caixa não mudou: dinheiro do Brendi só no sistema (560 = 560)')
   ok(/\+ Brendi \(com o dinheiro\)\s+R\$ 100,00/.test(await n.texto()) && /= Total de vendas do dia\s+R\$ 550,00/.test(await n.texto()), 'detalhe: vendas do Brendi R$ 100,00 e total de vendas R$ 550,00')
@@ -126,7 +128,7 @@ const DIA = '2026-11-03'
   const d = await aparelho('dono@teste.com', 'senha-forte-123')
   await d.esperar('vendas da noite')
   const tHoje = await d.texto()
-  ok(tHoje.includes('HOJE À NOITE') && tHoje.includes('Fechamento feito') && tHoje.includes('Relatório feito') && !/manhã/i.test(tHoje),
+  ok(tHoje.includes('HOJE À NOITE') && tHoje.includes('Fechamento feito') && tHoje.includes('Relatório feito') && tHoje.includes('Noite completa: fechamento e relatório salvos.') && !/manhã/i.test(tHoje),
     'início do dono: só a noite (fechamento e relatório feitos)')
   await d.shot('63-dono-inicio-com-noite')
   await d.page.goto(`${BASE}/relatorios/novo`)
