@@ -25,7 +25,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     const page = await context.newPage()
     page.on('pageerror', (e) => erros.push(`${nome}: ${e.message}`))
     await context.route(`${BASE}/**`, async (route) => {
-      const resp = await route.fetch(); const headers = { ...resp.headers() }
+      const resp = await route.fetch({ maxRetries: 3 }); const headers = { ...resp.headers() }
       if ((headers['content-type'] || '').includes('text/html')) headers['content-security-policy'] = CSP
       await route.fulfill({ response: resp, headers })
     })
@@ -137,6 +137,24 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     'celular: funcionário marcado no PC aparece no celular sozinho (sem recarregar)')
   await cel.esperar('Tudo salvo')
   await cel.shot('41-celular-sincronizado')
+
+  // Cadastra uma pessoa nova com a internet lenta e, enquanto a resposta não vem, marca outra.
+  let liberar
+  const segurando = new Promise((r) => { liberar = r })
+  await cel.page.route('http://supabase.test/rest/v1/funcionarios**', async (route) => {
+    if (route.request().method() === 'POST') await segurando
+    return route.fallback()
+  })
+  await cel.page.getByRole('button', { name: 'Pessoa', exact: true }).click()
+  await cel.page.getByPlaceholder('Nome', { exact: true }).fill('Rafa')
+  await cel.page.getByPlaceholder('Nome', { exact: true }).press('Enter')
+  const luciano = cel.page.getByRole('button', { name: 'Luciano', exact: true }).last()
+  await luciano.click()
+  const marcou = await luciano.getAttribute('aria-pressed')
+  liberar()
+  await cel.page.getByRole('button', { name: 'Rafa', exact: true, pressed: true }).waitFor()
+  ok(marcou === 'true' && await luciano.getAttribute('aria-pressed') === 'true' && await cel.page.getByRole('button', { name: 'Neto', exact: true }).last().getAttribute('aria-pressed') === 'true',
+    'quem foi marcado enquanto a pessoa nova era cadastrada continua marcado')
 
   console.log('3b. Marmitas contadas no relatório, no PC e no celular ao mesmo tempo (somam)')
   await cel.abrir('Marmitas vendidas')
