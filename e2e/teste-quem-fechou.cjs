@@ -210,6 +210,41 @@ const relat = (data, turno, extra = {}) => ({ id: uid(), data, turno, created_at
     return l
   }
 
+  async function resumoDoMes() {
+    const l = []; const v = (c, m) => l.push([c, m])
+    const db = criarDb2()
+    const dif = (data, responsavel, valor, extra = {}) => fech(data, 'noite', 1500 + valor, {
+      responsavel, total_lc_sistema: 1500, total_sistema: 1500, diferenca_original: valor, diferenca_final: valor, status: valor === 0 ? 'fechou' : valor > 0 ? 'sobrou' : 'faltou', ...extra })
+    db.fechamentos.push(
+      fech('2026-09-05', 'noite', 1400), // setembro: ninguém com nome
+      fech('2026-11-01', 'noite', 1500), // novembro: uma noite de antes dos nomes
+      dif('2026-11-02', 'Brenner', 12.5), dif(HOJE, 'Brenner', -30),
+      dif('2026-10-31', 'Neto', -99), dif('2026-10-30', 'Neto', 1234.5)) // outro mês: não entra em novembro
+    const nov = dif('2026-11-04', 'Luciano', 0, { diferenca_original: -10, ajuste_tipo: 'adicionar', ajuste_valor: 10, ajuste_aplicado: 10, observacoes: 'troco' })
+    db.fechamentos.push(nov)
+    const d = await dono(db)
+    await d.page.goto(`${BASE}/mensal?mes=2026-11`)
+    const secao = d.page.getByRole('region', { name: 'Por quem fechou o caixa' })
+    await secao.waitFor()
+    const linhas = (await secao.getByRole('row').allInnerTexts()).slice(1).map((x) => x.replace(/\s+/g, ' ').trim())
+    v(linhas.length === 3 && linhas[0] === 'Brenner 2 fechamentos · 0 certos R$ 12,50 1 vez R$ 30,00 1 vez' && linhas[1] === 'Luciano 1 fechamento · 1 certo · 1 com ajuste — —' && linhas[2].startsWith('Sem nome (antigos) 1 fechamento'),
+      'resumo do mês: sobra e falta de cada um em separado; ajuste contado; sem nome no fim: ' + linhas.join(' | '))
+    await secao.scrollIntoViewIfNeeded()
+    await secao.screenshot({ path: `${SHOTS}/89-resumo-por-pessoa.png` })
+    const pdf = await d.pdf(() => d.page.getByRole('button', { name: 'PDF', exact: true }).click(), 'mensal-por-pessoa.pdf')
+    v(/POR QUEM FECHOU O CAIXA/.test(pdf) && /Brenner\s+2\s+0\s+R\$ 12,50 \(1x\)\s+R\$ 30,00 \(1x\)/.test(pdf) && /Luciano\s+1 \(1 com ajuste\)\s+1\s+—\s+—/.test(pdf), 'PDF do mês traz a mesma tabela')
+    await secao.getByRole('link', { name: 'Brenner' }).click()
+    await d.page.waitForURL(/\/historico\?/)
+    await d.esperar('2 dia(s) com “fechou Brenner” no período')
+    const dias = (await d.page.getByLabel('Resultado da busca').innerText()).replace(/\u00a0/g, ' ')
+    v(!dias.includes('Luciano') && /SOBROU DINHEIRO R\$ 12,50/.test(dias) && /FALTOU DINHEIRO R\$ 30,00/.test(dias), 'tocar no nome abre só os dias dessa pessoa no Histórico, com o que sobrou ou faltou em cada um')
+    await d.shot('90-dias-da-pessoa', false)
+    await d.page.goto(`${BASE}/mensal?mes=2026-09`)
+    await d.esperar('Como o caixa fechou')
+    v((await secao.count()) === 0, 'mês antigo, com fechamentos sem nome, não mostra a tabela')
+    return l
+  }
+
   async function semNomes() {
     const l = []; const v = (c, m) => l.push([c, m])
     const db = criarDb2()
@@ -224,7 +259,7 @@ const relat = (data, turno, extra = {}) => ({ id: uid(), data, turno, created_at
     return l
   }
 
-  const partes = [['Quem fechou o caixa', quemFechou], ['O dono escolhe os nomes', nomesDoDono], ['Dias antigos da manhã', diasDaManha], ['Lista de nomes fora do ar', semNomes]]
+  const partes = [['Quem fechou o caixa', quemFechou], ['O dono escolhe os nomes', nomesDoDono], ['Dias antigos da manhã', diasDaManha], ['Resumo do mês por pessoa', resumoDoMes], ['Lista de nomes fora do ar', semNomes]]
   const resultados = await Promise.all(partes.map(([, f]) => f().catch((e) => [[false, String(e.stack || e).split('\n').slice(0, 6).join('\n    ')]])))
   partes.forEach(([titulo], i) => { console.log(`${i + 1}. ${titulo}`); resultados[i].forEach(([c, m]) => ok(c, m)) })
   ok(erros.length === 0, 'sem erros de JavaScript: ' + (erros.join(' | ') || 'nenhum'))

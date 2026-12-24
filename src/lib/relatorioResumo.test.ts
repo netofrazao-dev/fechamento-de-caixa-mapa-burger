@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formasDePagamento, notaDinheiroGaveta, resumoDoMes, situacaoDoCaixa } from './relatorioResumo'
+import { formasDePagamento, notaDinheiroGaveta, resumoDoMes, resumoPorPessoa, situacaoDoCaixa } from './relatorioResumo'
 import { calcularResultado } from './calculations'
 import type { Fechamento } from '../types/fechamento'
 
@@ -34,6 +34,44 @@ describe('situacaoDoCaixa', () => {
     expect(sem(situacaoDoCaixa(-31.2).titulo)).toBe('FALTOU R$ 31,20')
     expect(sem(situacaoDoCaixa(-31.2, 50).frase)).toContain('abaixo do registrado no sistema (já considerando o ajuste manual de +R$ 50,00)')
     expect(sem(situacaoDoCaixa(12.4).frase)).toContain('R$ 12,40 acima')
+  })
+})
+
+describe('resumoPorPessoa', () => {
+  // Fechamento com a diferença pedida (o ajuste, quando tem, já está dentro da diferença final).
+  const f = (data: string, responsavel: string, diferenca: number, ajuste = 0) =>
+    ({
+      data,
+      responsavel,
+      ajuste: ajuste ? { tipo: 'adicionar', valor: ajuste } : { tipo: null, valor: 0 },
+      resultado: { diferencaFinal: diferenca, status: diferenca === 0 ? 'fechou' : diferenca > 0 ? 'sobrou' : 'faltou' },
+    }) as unknown as Fechamento
+
+  it('sobra e falta de cada um somadas em separado (uma não esconde a outra)', () => {
+    const r = resumoPorPessoa([f('2026-12-01', 'Brenner', 20), f('2026-12-02', 'Brenner', -20.1), f('2026-12-03', 'Brenner', -0.2), f('2026-12-04', 'Neto', 0, 15)])
+    expect(r).toEqual([
+      { nome: 'Brenner', fechamentos: 3, certos: 0, vezesSobrou: 1, sobrou: 20, vezesFaltou: 2, faltou: 20.3, comAjuste: 0 },
+      { nome: 'Neto', fechamentos: 1, certos: 1, vezesSobrou: 0, sobrou: 0, vezesFaltou: 0, faltou: 0, comAjuste: 1 },
+    ])
+  })
+
+  it('o mesmo nome escrito diferente é a mesma pessoa; sem nome fica no fim, mesmo sendo a maioria', () => {
+    const r = resumoPorPessoa([
+      f('2026-12-05', 'Valéria', 0), f('2026-12-01', 'valeria ', -5),
+      f('2026-12-02', '', 3), f('2026-12-03', '', 0), f('2026-12-04', '', 0),
+    ])
+    expect(r.map((p) => [p.nome, p.fechamentos])).toEqual([['Valéria', 2], ['', 3]])
+  })
+
+  it('mês antigo, sem nenhum nome: não mostra nada', () => {
+    expect(resumoPorPessoa([f('2026-10-01', '', 10), f('2026-10-02', '', 0)])).toEqual([])
+    expect(resumoPorPessoa([])).toEqual([])
+  })
+
+  it('a soma bate com a diferença do mês', () => {
+    const fs = [f('2026-12-01', 'Brenner', 20), f('2026-12-02', 'Neto', -7.35), f('2026-12-03', '', -1.1), f('2026-12-04', 'Neto', 0.45)]
+    const total = resumoPorPessoa(fs).reduce((a, p) => a + p.sobrou - p.faltou, 0)
+    expect(total).toBeCloseTo(20 - 7.35 - 1.1 + 0.45, 2)
   })
 })
 

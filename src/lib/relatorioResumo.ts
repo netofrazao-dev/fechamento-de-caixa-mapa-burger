@@ -4,7 +4,7 @@
  */
 import type { Fechamento, StatusFechamento } from '../types/fechamento'
 import { formatarMoeda, totalVendasDoDia } from './calculations'
-import { somarValores } from './vales'
+import { normalizarNome, somarValores } from './vales'
 
 export interface ItemPagamento {
   rotulo: string
@@ -28,6 +28,51 @@ export function formasDePagamento(fechamentos: Fechamento[]): ItemPagamento[] {
     { rotulo: 'A prazo (fiado)', valor: soma((f) => f.lc.aPrazo) },
   ]
   return itens.filter((i) => i.valor > 0).sort((a, b) => b.valor - a.valor)
+}
+
+export interface ResumoPessoa {
+  /** '' = fechamentos sem nome (de antes de o sistema perguntar). */
+  nome: string
+  fechamentos: number
+  /** Quantos fecharam sem sobra nem falta. */
+  certos: number
+  vezesSobrou: number
+  sobrou: number
+  vezesFaltou: number
+  /** Total que faltou (valor positivo). */
+  faltou: number
+  /** Quantos tiveram ajuste manual: a diferença final pode estar zerada por causa dele. */
+  comAjuste: number
+}
+
+/**
+ * Sobras e faltas de cada pessoa que fechou o caixa, de quem fechou mais para quem fechou menos.
+ * O mesmo nome escrito de outro jeito (maiúscula, acento) é a mesma pessoa. Os sem nome ficam
+ * juntos no fim; se nenhum fechamento tem nome (meses antigos), a lista é vazia.
+ */
+export function resumoPorPessoa(fechamentos: Fechamento[]): ResumoPessoa[] {
+  const grupos = new Map<string, Fechamento[]>()
+  for (const f of [...fechamentos].sort((a, b) => a.data.localeCompare(b.data))) {
+    const chave = normalizarNome(f.responsavel)
+    grupos.set(chave, [...(grupos.get(chave) ?? []), f])
+  }
+  if (![...grupos.keys()].some(Boolean)) return []
+  return [...grupos.values()]
+    .map((fs) => {
+      const com = (status: StatusFechamento) => fs.filter((f) => f.resultado.status === status)
+      const soma = (lista: Fechamento[]) => Math.abs(somarValores(lista.map((f) => f.resultado.diferencaFinal)))
+      return {
+        nome: fs[fs.length - 1].responsavel.trim(), // como foi escrito da última vez
+        fechamentos: fs.length,
+        certos: com('fechou').length,
+        vezesSobrou: com('sobrou').length,
+        sobrou: soma(com('sobrou')),
+        vezesFaltou: com('faltou').length,
+        faltou: soma(com('faltou')),
+        comAjuste: fs.filter((f) => f.ajuste.tipo && f.ajuste.valor > 0).length,
+      }
+    })
+    .sort((a, b) => Number(!a.nome) - Number(!b.nome) || b.fechamentos - a.fechamentos || a.nome.localeCompare(b.nome))
 }
 
 /** Nome do dinheiro em espécie contado no fim (o que fica na gaveta para o próximo turno). */
