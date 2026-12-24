@@ -81,13 +81,15 @@ drop trigger if exists trg_vales_historico on public.vales;
 
 -- ------------------------------------------------------------
 -- Liga os vales antigos ao cadastro de funcionários.
--- Quem não estiver cadastrado é cadastrado agora.
+-- Quem não estiver cadastrado é cadastrado agora. Vale já ligado fica como está
+-- (senão voltaria com o nome antigo quem foi renomeado no cadastro).
 -- ------------------------------------------------------------
 insert into public.funcionarios (nome)
 select distinct on (public.normalizar_nome(v.funcionario))
        regexp_replace(btrim(v.funcionario), '\s+', ' ', 'g')
 from public.vales v
-where length(btrim(v.funcionario)) > 0
+where v.funcionario_id is null
+  and length(btrim(v.funcionario)) > 0
   and not exists (
     select 1 from public.funcionarios f
     where public.normalizar_nome(f.nome) = public.normalizar_nome(v.funcionario)
@@ -486,11 +488,16 @@ $$;
 alter table public.vales_meses_fechados enable row level security;
 alter table public.vales_historico enable row level security;
 
-drop policy if exists "vales_meses_fechados_leitura" on public.vales_meses_fechados;
-create policy "vales_meses_fechados_leitura" on public.vales_meses_fechados for select using (true);
-
-drop policy if exists "vales_historico_leitura" on public.vales_historico;
-create policy "vales_historico_leitura" on public.vales_historico for select using (true);
+-- Se a segurança (migração v4) já foi rodada, NÃO abre a leitura de novo.
+do $$
+begin
+  drop policy if exists "vales_meses_fechados_leitura" on public.vales_meses_fechados;
+  drop policy if exists "vales_historico_leitura" on public.vales_historico;
+  if to_regprocedure('public.usuario_autorizado()') is null then
+    create policy "vales_meses_fechados_leitura" on public.vales_meses_fechados for select using (true);
+    create policy "vales_historico_leitura" on public.vales_historico for select using (true);
+  end if;
+end $$;
 
 -- Atualiza o cache da API do Supabase com as colunas/funções novas.
 notify pgrst, 'reload schema';

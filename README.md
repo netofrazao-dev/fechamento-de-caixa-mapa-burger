@@ -11,7 +11,12 @@ e rascunho automático.
 
 ## 2. Banco de dados (Supabase) e login — siga NESTA ORDEM
 
-Os arquivos ficam em `supabase/`. Todos podem ser rodados de novo sem problema e não apagam dados.
+Os arquivos ficam em `supabase/`. Qualquer um pode ser rodado de novo, mesmo sozinho, sem mudar nada do que já está
+certo e sem apagar dados (o teste do banco confere isso arquivo por arquivo). Use sempre a versão deste repositório:
+as consultas antigas salvas no SQL Editor do Supabase podem reabrir o acesso ou desligar as cópias automáticas.
+
+**Se um arquivo antigo foi rodado por engano:** rode os arquivos de A a M de novo, nesta ordem, na versão daqui. O banco
+volta ao estado certo. Na v4, use os mesmos e-mails de dono de antes.
 
 **Banco novo (vazio):** rode `schema.sql`, depois os passos A a D abaixo.
 
