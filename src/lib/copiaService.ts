@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { baixarArquivo } from './arquivos'
+import { COLUNAS_LISTA } from './relatorioService'
 
 export interface CopiaAutomatica {
   id: number
@@ -9,36 +10,33 @@ export interface CopiaAutomatica {
   quantidades: Record<string, number>
 }
 
-const TABELAS: { nome: string; ordem: string; colunas?: string; colunasSemImagens?: string }[] = [
-  { nome: 'fechamentos', ordem: 'data' },
-  { nome: 'sangrias', ordem: 'created_at' },
-  {
-    nome: 'relatorios',
-    ordem: 'data',
-    colunasSemImagens:
-      'id, data, abertura_caixa, fechamento_caixa, quantidade_vendida, estragou, funcionarios_que_comeram, ' +
-      'consumo_loja_mensal, consumo_loja_motoboys, cortesia_clientes, sangrias, estoque_quente, created_at, updated_at',
-  },
-  { nome: 'vales', ordem: 'data' },
-  { nome: 'vales_meses_fechados', ordem: 'mes' },
-  { nome: 'vales_historico', ordem: 'id' },
-  { nome: 'acertos_mes', ordem: 'mes' },
-  { nome: 'funcionarios', ordem: 'nome' },
-  { nome: 'pratos', ordem: 'nome' },
-  { nome: 'produtos_estoque', ordem: 'ordem' },
+/**
+ * Tabelas da cópia baixada: as mesmas da cópia automática do banco (o teste confere).
+ * A ordem precisa ser única por linha: com empate, uma linha pode sumir na troca de página.
+ */
+export const TABELAS: { nome: string; ordem: string[]; colunasSemImagens?: string }[] = [
+  { nome: 'fechamentos', ordem: ['data', 'id'] },
+  { nome: 'sangrias', ordem: ['created_at', 'id'] },
+  { nome: 'relatorios', ordem: ['data', 'id'], colunasSemImagens: COLUNAS_LISTA },
+  { nome: 'vales', ordem: ['data', 'id'] },
+  { nome: 'vales_meses_fechados', ordem: ['mes'] },
+  { nome: 'vales_historico', ordem: ['id'] },
+  { nome: 'acertos_mes', ordem: ['mes'] },
+  { nome: 'funcionarios', ordem: ['nome', 'id'] },
+  { nome: 'pratos', ordem: ['nome', 'id'] },
+  { nome: 'produtos_estoque', ordem: ['ordem', 'id'] },
+  { nome: 'dias_loja_fechada', ordem: ['data'] },
 ]
 
 const POR_PAGINA = 500
 
 /** Lê uma tabela inteira, de 500 em 500 linhas. Tabela que não existe vira lista vazia. */
-async function lerTabelaInteira(nome: string, ordem: string, colunas: string): Promise<unknown[]> {
+async function lerTabelaInteira(nome: string, ordem: string[], colunas: string): Promise<unknown[]> {
   const linhas: unknown[] = []
   for (let inicio = 0; ; inicio += POR_PAGINA) {
-    const { data, error } = await supabase
-      .from(nome)
-      .select(colunas)
-      .order(ordem, { ascending: true })
-      .range(inicio, inicio + POR_PAGINA - 1)
+    let consulta = supabase.from(nome).select(colunas)
+    for (const coluna of ordem) consulta = consulta.order(coluna, { ascending: true })
+    const { data, error } = await consulta.range(inicio, inicio + POR_PAGINA - 1)
     if (error) {
       if (['42P01', 'PGRST205'].includes(error.code ?? '')) return []
       throw error

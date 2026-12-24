@@ -403,8 +403,8 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   await copia.saveAs(`${SHOTS}/copia.json`)
   const conteudo = JSON.parse(fs.readFileSync(`${SHOTS}/copia.json`, 'utf8'))
   ok(/^copia-mapa-burger_.*\.json$/.test(copia.suggestedFilename()), 'cópia baixada: ' + copia.suggestedFilename())
-  ok(conteudo.fechamentos.length === 1 && conteudo.relatorios.length === 2 && conteudo.produtos_estoque?.length === 5 && conteudo.funcionarios.length >= 6 && conteudo.relatorios[0].imagem1 === undefined,
-    'cópia tem fechamentos, relatórios (sem prints), funcionários e produtos do estoque')
+  ok(conteudo.fechamentos.length === 1 && conteudo.relatorios.length === 2 && conteudo.produtos_estoque?.length === 5 && conteudo.funcionarios.length >= 6 && conteudo.relatorios[0].imagem1 === undefined && Array.isArray(conteudo.dias_loja_fechada),
+    'cópia tem fechamentos, relatórios (sem prints), funcionários, produtos do estoque e dias de loja fechada')
   await esperarTexto('Cópia baixada:')
   ok((await texto()).includes('Última cópia baixada neste aparelho'), 'mostra quando foi a última cópia')
   const [auto] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Baixar cópia de/ }).click()])
