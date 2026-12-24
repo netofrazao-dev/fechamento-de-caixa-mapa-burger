@@ -4,6 +4,7 @@ import {
   abaDaRota,
   comValoresDoFechamento,
   faltaTotalSistema,
+  noitesPorTerminar,
   fechamentoDoConteudo,
   fechamentoVazio,
   linkDaNoite,
@@ -183,5 +184,56 @@ describe('do que está na tela para o PDF', () => {
   it('relatório sem as fotos que ainda estão chegando do outro aparelho', () => {
     const r = relatorioDoConteudo(comConsumo({ imagem1: FOTO, imagem2: 'foto:abc:123' }), 'noite', null)
     expect(r).toMatchObject({ turno: 'noite', data: DIA, imagem1: FOTO })
+  })
+})
+
+describe('noites que ficaram por terminar', () => {
+  const ontem = '2026-11-02'
+  const salva = (data: string) => ({ data, turno: 'noite' as const })
+  const rascunho = (tipo: 'fechamento' | 'relatorio', data: string, m: { edicao?: boolean; turno?: 'manha' | 'noite' } = {}) => ({
+    tipo,
+    data,
+    turno: 'noite' as const,
+    edicao: false,
+    ...m,
+  })
+  const lista = (p: Partial<Parameters<typeof noitesPorTerminar>[0]>) =>
+    noitesPorTerminar({ ontem, fechamentos: [], relatorios: [], rascunhos: [], ...p }).map((x) => `${x.texto} [${x.acao} ${x.link}]${x.semNada ? ' sem nada' : ''}`)
+
+  it('ontem completo: nada a lembrar; ontem sem nada: pode ter sido folga', () => {
+    expect(lista({ fechamentos: [salva(ontem)], relatorios: [salva(ontem)] })).toEqual([])
+    expect(lista({})).toEqual(['Ontem (02/11) ficou sem fechamento. [Lançar /novo?data=2026-11-02] sem nada'])
+    expect(lista({ fechamentos: [salva(ontem)] })).toEqual(['Ontem (02/11) ficou sem relatório. [Criar /relatorios/novo?data=2026-11-02]'])
+  })
+
+  it('preencheu e foi embora sem enviar: diz isso e leva para terminar', () => {
+    expect(lista({ rascunhos: [rascunho('fechamento', ontem), rascunho('relatorio', ontem)] })).toEqual([
+      'Ontem (02/11): a noite foi preenchida, mas não foi salva nem enviada. [Terminar /enviar?data=2026-11-02]',
+    ])
+    expect(lista({ rascunhos: [rascunho('relatorio', ontem)] })).toEqual([
+      'Ontem (02/11) ficou sem fechamento: só o relatório foi começado. [Terminar /novo?data=2026-11-02]',
+    ])
+    expect(lista({ fechamentos: [salva(ontem)], rascunhos: [rascunho('relatorio', ontem)] })).toEqual([
+      'Ontem (02/11): o relatório foi preenchido, mas não foi salvo. [Terminar /enviar?data=2026-11-02]',
+    ])
+  })
+
+  it('noite mais antiga preenchida e não salva também é lembrada (até duas semanas)', () => {
+    const tudo = { fechamentos: [salva(ontem)], relatorios: [salva(ontem)] }
+    expect(lista({ ...tudo, rascunhos: [rascunho('fechamento', '2026-10-31')] })).toEqual([
+      'Sábado (31/10): a noite foi preenchida, mas não foi salva nem enviada. [Terminar /enviar?data=2026-10-31]',
+    ])
+    expect(lista({ ...tudo, rascunhos: [rascunho('fechamento', '2026-10-18')] })).toEqual([])
+  })
+
+  it('não conta: rascunho já salvo, correção, dia antigo da manhã e a noite de hoje', () => {
+    const tudo = { fechamentos: [salva(ontem), salva('2026-10-31')], relatorios: [salva(ontem), salva('2026-10-31')] }
+    const rascunhos = [
+      rascunho('fechamento', '2026-10-31'),
+      rascunho('fechamento', '2026-10-30', { edicao: true }),
+      rascunho('relatorio', '2026-10-29', { turno: 'manha' }),
+      rascunho('fechamento', '2026-11-03'),
+    ]
+    expect(lista({ ...tudo, rascunhos })).toEqual([])
   })
 })

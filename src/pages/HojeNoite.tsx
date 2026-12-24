@@ -7,6 +7,7 @@ import { formatarMoeda, STATUS_COLOR, STATUS_LABEL, totalVendasDoDia } from '../
 import { listarRascunhosAbertos, rascunhosDoAparelho, type RascunhoAberto } from '../lib/rascunhosAbertos'
 import { useAtualizacaoAutomatica, veioDaAtualizacao } from '../lib/useAtualizarAoVoltar'
 import { diaAnterior, diaDaSemana, formatarDataBr, formatarDiaMes, somarDias } from '../lib/datas'
+import { noitesPorTerminar } from '../lib/noite'
 import { diaDoTurno, noitePassouDaMeiaNoite, saudacao } from '../lib/turno'
 import CartoesNoite from '../components/CartoesNoite'
 import { CaixaErro } from '../components/Avisos'
@@ -45,17 +46,9 @@ export default function HojeNoite() {
 
   const fechamentoHoje = dados?.fechamentos.find((f) => f.data === hoje)
   const relatorioHoje = dados?.relatorios.find((r) => r.data === hoje)
-  // Pendências de ontem só quando o turno da noite já está sendo usado (teve alguma noite antes).
+  // Ontem sem nada só é cobrado quando o turno da noite já está sendo usado (teve alguma noite antes).
   const usaNoite = Boolean(dados && dados.fechamentos.some((f) => f.data < hoje))
-  const fechamentoOntem = dados?.fechamentos.find((f) => f.data === ontem)
-  const relatorioOntem = dados?.relatorios.find((r) => r.data === ontem)
-  const pendencias: { texto: string; link: string; acao: string }[] = []
-  if (usaNoite && !fechamentoOntem) {
-    pendencias.push({ texto: `Ontem (${formatarDiaMes(ontem)}) à noite ficou sem fechamento.`, link: `/novo?data=${ontem}`, acao: 'Lançar' })
-  }
-  if (usaNoite && fechamentoOntem && !relatorioOntem) {
-    pendencias.push({ texto: `Ontem (${formatarDiaMes(ontem)}) à noite ficou sem relatório.`, link: `/relatorios/novo?data=${ontem}`, acao: 'Criar' })
-  }
+  const pendencias = dados ? noitesPorTerminar({ ontem, ...dados, rascunhos }).filter((p) => usaNoite || !p.semNada) : []
   const ultimas = (dados?.fechamentos ?? []).filter((f) => f.data < hoje).slice(0, 7)
 
   return (

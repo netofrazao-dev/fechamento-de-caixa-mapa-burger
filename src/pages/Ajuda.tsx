@@ -77,7 +77,7 @@ export default function Ajuda() {
           <Passo n={3} titulo="Enviar">
             <p>
               Mostra o resumo da noite e o que ainda falta. Confira e toque em <strong>Salvar e enviar</strong>: salva os dois e
-              já abre o WhatsApp com o PDF (no computador, o PDF é baixado para você anexar).
+              abre a lista de aplicativos, para escolher o WhatsApp (no computador, o PDF é baixado para você anexar).
             </p>
           </Passo>
         </ol>

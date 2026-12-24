@@ -1,11 +1,12 @@
 import type { Fechamento, RelatorioDiario, Turno } from '../types/fechamento'
 import { calcularResultado, totalMarmitas } from './calculations'
 import { conferirAvisos, conferirErros, type DiaHistorico } from './conferencia'
+import { diaDaSemana, formatarDiaMes, somarDias } from './datas'
 import type { Lugar } from './destino'
 import { NOMES_PRINTS, type ConteudoFechamento, type ConteudoRelatorio } from './mesclagem'
 import { normalizarFechamento, normalizarRelatorio } from './normalizacao'
 import { fotoPronta } from './prints'
-import { temConteudo } from './rascunhosAbertos'
+import { temConteudo, type RascunhoAberto, type TipoRascunhoAberto } from './rascunhosAbertos'
 import { sangriaSemMotivo } from './resumosRelatorio'
 
 /**
@@ -231,4 +232,55 @@ export function pendenciasDaNoite(d: DadosDaNoite): ItemNoite[] {
     })
   }
   return itens
+}
+
+// ─── Noites que ficaram por terminar ──────────────────────────
+
+export interface NoitePorTerminar {
+  dia: string
+  texto: string
+  link: string
+  acao: string
+  /** Não tem nada dessa noite, nem começado: a loja pode não ter aberto. */
+  semNada: boolean
+}
+
+type DiaETurno = { data: string; turno?: Turno }
+
+/** Rascunho mais velho que isso não é lembrado no início (o dia continua na lista de dias sem fechamento). */
+const DIAS_LEMBRADOS = 14
+
+/**
+ * O que ficou por terminar nas noites anteriores, da mais nova para a mais velha. Como tudo fica
+ * guardado sozinho, alguém pode preencher a noite e ir embora sem tocar em enviar: isso é diferente
+ * de não ter feito nada (que só é lembrado no dia seguinte).
+ */
+export function noitesPorTerminar(p: {
+  ontem: string
+  fechamentos: DiaETurno[]
+  relatorios: DiaETurno[]
+  rascunhos: Pick<RascunhoAberto, 'tipo' | 'data' | 'turno' | 'edicao'>[]
+}): NoitePorTerminar[] {
+  const { ontem } = p
+  const desde = somarDias(ontem, -DIAS_LEMBRADOS)
+  const daNoite = (x: DiaETurno) => x.turno === 'noite'
+  const comecados = p.rascunhos.filter((r) => daNoite(r) && !r.edicao && r.data >= desde && r.data <= ontem)
+  const dias = [...new Set([ontem, ...comecados.map((r) => r.data)])].sort().reverse()
+
+  return dias.flatMap((dia) => {
+    const salvo = (lista: DiaETurno[]) => lista.some((x) => x.data === dia && daNoite(x))
+    const comecou = (tipo: TipoRascunhoAberto) => comecados.some((r) => r.data === dia && r.tipo === tipo)
+    const semana = diaDaSemana(dia)
+    const nome = `${dia === ontem ? 'Ontem' : semana.charAt(0).toUpperCase() + semana.slice(1)} (${formatarDiaMes(dia)})`
+    const item = (texto: string, aba: AbaNoite, acao: string, semNada = false) => [{ dia, texto: `${nome}${texto}`, link: linkDaNoite(aba, dia), acao, semNada }]
+
+    if (!salvo(p.fechamentos)) {
+      if (comecou('fechamento')) return item(': a noite foi preenchida, mas não foi salva nem enviada.', 'enviar', 'Terminar')
+      if (comecou('relatorio')) return item(' ficou sem fechamento: só o relatório foi começado.', 'fechamento', 'Terminar')
+      return dia === ontem ? item(' ficou sem fechamento.', 'fechamento', 'Lançar', true) : []
+    }
+    if (salvo(p.relatorios)) return []
+    if (comecou('relatorio')) return item(': o relatório foi preenchido, mas não foi salvo.', 'enviar', 'Terminar')
+    return dia === ontem ? item(' ficou sem relatório.', 'relatorio', 'Criar') : []
+  })
 }

@@ -293,10 +293,10 @@ function Sistema() {
             const ativa = ABAS_DA_NOITE.includes(pathname)
               ? to === '/novo'
               : pathname === to ||
-              pathname.startsWith(`${to}/`) ||
-              (to === '/novo' && pathname.startsWith('/fechamento/')) ||
-              (to === '/vales' && pathname.startsWith('/acerto')) ||
-              (to === '/mensal' && pathname.startsWith('/semanal'))
+                pathname.startsWith(`${to}/`) ||
+                (to === '/novo' && pathname.startsWith('/fechamento/')) ||
+                (to === '/vales' && pathname.startsWith('/acerto')) ||
+                (to === '/mensal' && pathname.startsWith('/semanal'))
             return (
               <Link
                 key={to}

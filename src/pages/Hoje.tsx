@@ -17,6 +17,7 @@ import { listarDiasLojaFechada, marcarLojaFechada, semDiasFechados, type DiaLoja
 import { mensagemErro } from '../lib/erros'
 import { listarRascunhosAbertos, rascunhosDoAparelho, type RascunhoAberto } from '../lib/rascunhosAbertos'
 import { useAtualizacaoAutomatica, veioDaAtualizacao } from '../lib/useAtualizarAoVoltar'
+import { noitesPorTerminar } from '../lib/noite'
 import { nomeMes, rotuloMes, somarMeses, somarValores } from '../lib/vales'
 import { hojeDaLoja, noitePassouDaMeiaNoite, saudacao } from '../lib/turno'
 import { datasEntre, diaAnterior, diaDaSemana, formatarDataBr, formatarDiaMes, limitesDoMes } from '../lib/datas'
@@ -115,9 +116,7 @@ export default function Hoje() {
   const todosFechamentos = useMemo(() => (dados ? [...dados.fechamentosAnterior, ...dados.fechamentos] : []), [dados])
   const daNoite = (data: string) => (x: { data: string; turno: string }) => x.data === data && x.turno === 'noite'
   const fechamentoHoje = todosFechamentos.find(daNoite(hoje))
-  const fechamentoOntem = todosFechamentos.find(daNoite(ontem))
   const relatorioHoje = dados?.relatorios.find(daNoite(hoje))
-  const relatorioOntem = dados?.relatorios.find(daNoite(ontem))
 
   const comparacao = useMemo(
     () => (dados ? compararMeses({ mes, fechamentos: dados.fechamentos, fechamentosAnterior: dados.fechamentosAnterior, hoje }) : null),
@@ -163,10 +162,12 @@ export default function Hoje() {
 
   const ontemLojaFechada = Boolean(dados?.fechados.some((f) => f.data === ontem))
   const pendencias: { texto: string; link: string; acao: string; lojaFechada?: string }[] = []
-  if (dados && !fechamentoOntem && !ontemLojaFechada) {
-    pendencias.push({ texto: `Ontem (${formatarDiaMes(ontem)}) ficou sem fechamento de caixa.`, link: `/novo?data=${ontem}`, acao: 'Lançar', lojaFechada: ontem })
+  if (dados) {
+    for (const n of noitesPorTerminar({ ontem, fechamentos: todosFechamentos, relatorios: dados.relatorios, rascunhos })) {
+      if (!n.semNada) pendencias.push(n)
+      else if (!ontemLojaFechada) pendencias.push({ ...n, lojaFechada: ontem })
+    }
   }
-  if (dados && fechamentoOntem && !relatorioOntem) pendencias.push({ texto: `Ontem (${formatarDiaMes(ontem)}) ficou sem relatório.`, link: `/relatorios/novo?data=${ontem}`, acao: 'Criar' })
   if (diasSemFechamento.length > 1) pendencias.push({ texto: `${diasSemFechamento.length} dias sem fechamento em ${rotuloMes(mes)}.`, link: `/mensal?mes=${mes}`, acao: 'Ver' })
   if (acertoAnteriorAberto) pendencias.push({ texto: `O acerto de ${nomeAnterior} (vales + consumo) ainda está aberto. Feche depois de descontar na folha.`, link: `/acerto?mes=${mesAnterior}`, acao: 'Abrir' })
 

@@ -94,7 +94,7 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   await page.getByRole('group', { name: 'Quem está fechando o caixa?' }).getByRole('button', { name: 'Luciano', exact: true }).click()
   await preencher(campo('Dinheiro no fechamento'), '150,50', '150,50')
   await preencher(campo('PIX').first(), '200', '200,00')
-  await esperarTexto('Caixa R$ 350,50 · Sistema R$ 0,00')
+  await esperarTexto('Caixa R$ 350,50\nFalta o Total LC Sistema')
   await esperarTexto('Falta o Total LC Sistema')
   ok(!(await texto()).includes('SOBROU') && (await texto()).includes('Falta o Total LC Sistema para saber se o caixa fechou.'), 'ao vivo: sem o total do sistema, diz o que falta (em vez de "sobrou" tudo)')
   await preencher(campo('Total LC Sistema'), '300', '300,00')
@@ -106,7 +106,7 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
     'fechamento sem o contador de marmitas (fica no relatório); seções renumeradas (3. Conferência)')
   // Suprimento: só informação (não entra no total), com observação obrigatória.
   await preencher(campo('Suprimento'), '50', '50,00')
-  await esperarTexto('Caixa R$ 350,50 · Sistema R$ 0,00')
+  await esperarTexto('Caixa R$ 350,50\nFalta o Total LC Sistema')
   await tela.ir('Enviar')
   await tela.botao('Salvar e enviar').click()
   await page.getByRole('alert').getByText('Falta isto para poder salvar').waitFor()

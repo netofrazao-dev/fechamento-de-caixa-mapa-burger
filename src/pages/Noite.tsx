@@ -564,7 +564,7 @@ function NoiteAberta({ dia, aba, f, r, valePelaMetade, setValePelaMetade }: Prop
               r={r}
               vazia={vazia}
               buscando={buscando}
-              perguntarNome={perguntarNome}
+              perguntarNome={perguntarNome && !esperandoNuvem(f)}
               semCaixa={semCaixa}
               faltaSistema={faltaSistema}
               itens={itensDe(perguntando)}
@@ -598,7 +598,8 @@ function NoiteAberta({ dia, aba, f, r, valePelaMetade, setValePelaMetade }: Prop
                 {!semCaixa && (
                   <div className="flex items-center justify-between gap-2 text-xs px-1">
                     <span className="text-gray-500 dark:text-gray-400">
-                      Caixa {formatarMoeda(f.resultado.totalCaixa)} · Sistema {formatarMoeda(f.resultado.totalSistema)}
+                      Caixa {formatarMoeda(f.resultado.totalCaixa)}
+                      {!faltaSistema && ` · Sistema ${formatarMoeda(f.resultado.totalSistema)}`}
                     </span>
                     <ResultadoCurto resultado={f.resultado} faltaSistema={faltaSistema} />
                   </div>

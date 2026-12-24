@@ -23,9 +23,9 @@ const relat = (extra = {}) => ({ id: uid(), data: NOITE, turno: 'noite', created
   const erros = []
 
   // 04/11 00:40 em Belém: a loja já fechou, mas a noite ainda é a de 03/11.
-  async function aparelho(db, { filtro, preparar, viewport = { width: 390, height: 844 } } = {}) {
+  async function aparelho(db, { filtro, preparar, viewport = { width: 390, height: 844 }, agora = '2026-11-04T03:40:00Z', email = 'noite@teste.com' } = {}) {
     const context = await browser.newContext({ viewport, deviceScaleFactor: 2, locale: 'pt-BR', timezoneId: 'America/Belem', acceptDownloads: true })
-    await context.clock.setFixedTime(new Date('2026-11-04T03:40:00Z'))
+    await context.clock.setFixedTime(new Date(agora))
     if (preparar) await context.addInitScript(preparar)
     await context.route('http://supabase.test/**', async (route) => {
       const req = route.request(); const url = new URL(req.url())
@@ -33,7 +33,7 @@ const relat = (extra = {}) => ({ id: uid(), data: NOITE, turno: 'noite', created
       if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
       if (await filtro?.(req, url)) return route.fulfill({ status: 500, contentType: 'application/json', headers: cors, body: JSON.stringify({ message: 'fora do ar' }) })
       let body = null; try { body = req.postData() ? JSON.parse(req.postData()) : null } catch { body = null }
-      db.sessaoEmail = 'noite@teste.com'
+      db.sessaoEmail = email
       const r = handle2(db, req.method(), url.pathname, [...url.searchParams.entries()], body, (req.headers()['accept'] || '').includes('vnd.pgrst.object'))
       await route.fulfill({ status: r.status, contentType: 'application/json', headers: cors, body: r.body === null ? '' : JSON.stringify(r.body) })
     })
@@ -65,7 +65,7 @@ const relat = (extra = {}) => ({ id: uid(), data: NOITE, turno: 'noite', created
       },
     }
     await page.goto(`${BASE}/hoje`)
-    await page.getByLabel('E-mail').fill('noite@teste.com'); await page.getByLabel('Senha', { exact: true }).fill('senha-noite-123')
+    await page.getByLabel('E-mail').fill(email); await page.getByLabel('Senha', { exact: true }).fill(email.startsWith('noite') ? 'senha-noite-123' : 'senha-forte-123')
     await page.getByRole('button', { name: /Entrar/ }).click()
     await page.getByRole('navigation', { name: 'Navegação principal' }).waitFor()
     return a
@@ -325,7 +325,42 @@ const relat = (extra = {}) => ({ id: uid(), data: NOITE, turno: 'noite', created
     return l
   }
 
-  const partes = [['Fechamento e relatório ao mesmo tempo, às 00h40', osDoisAoMesmoTempo], ['Não conseguiu salvar', naoSalvou], ['Começando pelo relatório, e compartilhar pelo celular', relatorioPrimeiroECompartilhar], ['Outros dias', outrosDias], ['Internet lenta ao abrir', internetLenta]]
+  async function foiEmboraSemEnviar() {
+    const l = []; const v = (c, m) => l.push([c, m])
+    const db = criarDb2()
+    db.fechamentos.push(fech({ data: ANTIGA })); db.relatorios.push(relat({ data: ANTIGA }))
+    const n = await aparelho(db)
+    await n.page.goto(`${BASE}/novo`)
+    await n.quem('Diogo').click()
+    await n.preencher(n.campo('Dinheiro no fechamento'), '410')
+    await n.preencher(n.campo('Total LC Sistema'), '410')
+    await n.tela.ir('Relatório')
+    await n.estoque('Coca KS', 5)
+    await n.page.waitForTimeout(1800)
+    await n.page.context().close()
+
+    // No outro dia, em outro aparelho e no login do dono.
+    const AVISO = 'Ontem (03/11): a noite foi preenchida, mas não foi salva nem enviada.'
+    const amanha = '2026-11-04T22:00:00Z'
+    const [caixa, dono] = await Promise.all([aparelho(db, { agora: amanha }), aparelho(db, { agora: amanha, email: 'dono@teste.com' })])
+    await Promise.all([caixa.esperar(AVISO), dono.esperar(AVISO)])
+    v(!(await dono.texto()).includes('ficou sem fechamento') && (await dono.page.getByRole('button', { name: 'Loja fechada', exact: true }).count()) === 0,
+      'foi embora sem enviar: no outro dia, o início (do caixa e do dono) diz que a noite está preenchida, e não que faltou fazer')
+    await caixa.shot('87-entrega-ontem-por-terminar', true)
+    await caixa.page.getByRole('link', { name: 'Terminar', exact: true }).click()
+    await caixa.esperar('Você está na noite de 03/11/2026, não na de hoje.')
+    await caixa.tela.esperarSituacao('Relatório', 'Preenchendo')
+    v((await caixa.tela.aqui()) === 'Enviar' && (await caixa.texto()).includes('Fechado por Diogo') && (await caixa.texto()).includes('1 produto(s) contado(s)'), '"Terminar" abre em Enviar, com tudo o que tinha sido preenchido')
+    await caixa.tela.enviar()
+    await caixa.esperar('Noite entregue')
+    v(db.fechamentos.some((x) => x.data === NOITE && x.responsavel === 'Diogo') && db.relatorios.some((x) => x.data === NOITE && estoqueDe(x, 'Coca KS') === 5), 'e salva na noite certa')
+    await caixa.page.goto(`${BASE}/hoje`)
+    await caixa.esperar('Para entregar antes de ir embora')
+    v(!(await caixa.texto()).includes('Ontem (03/11)'), 'depois de terminar, o aviso some')
+    return l
+  }
+
+  const partes = [['Fechamento e relatório ao mesmo tempo, às 00h40', osDoisAoMesmoTempo], ['Não conseguiu salvar', naoSalvou], ['Começando pelo relatório, e compartilhar pelo celular', relatorioPrimeiroECompartilhar], ['Outros dias', outrosDias], ['Internet lenta ao abrir', internetLenta], ['Foi embora sem enviar', foiEmboraSemEnviar]]
   const resultados = await Promise.all(partes.map(([, f]) => f().catch((e) => [[false, `parou: ${e.stack}`]])))
   partes.forEach(([titulo], i) => { console.log(`${i + 1}. ${titulo}`); resultados[i].forEach(([c, m]) => ok(c, m)) })
   ok(erros.length === 0, 'sem erros de JavaScript: ' + (erros.join(' | ') || 'nenhum'))
