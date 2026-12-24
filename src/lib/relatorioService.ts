@@ -56,8 +56,8 @@ function rowToRelatorio(row: RelatorioRow): RelatorioDiario {
   }
 }
 
-/** Colunas para listas: tudo menos as imagens (que são pesadas). */
-const COLUNAS_LISTA =
+/** Colunas para listas e para a cópia de segurança: tudo menos as imagens (que são pesadas). */
+export const COLUNAS_LISTA =
   'id, data, turno, abertura_caixa, fechamento_caixa, quantidade_vendida, marmitas, estragou, funcionarios_que_comeram, ' +
   'consumo_loja_mensal, consumo_loja_motoboys, cortesia_clientes, sangrias, estoque_quente, created_at, updated_at'
 

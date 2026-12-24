@@ -7,7 +7,7 @@ import ResultadoCard from '../components/ResultadoCard'
 import VendasDiaCard from '../components/VendasDiaCard'
 import { CaixaErro, PainelAvisos } from '../components/Avisos'
 import { AvisosSincronia, LinhaSincronia } from '../components/StatusSincronia'
-import EscolhaTurno from '../components/EscolhaTurno'
+import EscolhaTurno, { NotaMadrugada } from '../components/EscolhaTurno'
 import { calcularResultado, comMarmitasDoRelatorio, formatarMoeda, STATUS_LABEL, totalMarmitas } from '../lib/calculations'
 import { buscarRelatorioDoDia } from '../lib/relatorioService'
 import {
@@ -29,9 +29,10 @@ import { avisosFechamento, errosFechamento } from '../lib/conferencia'
 import { dataValida, somarValores } from '../lib/vales'
 import { mensagemErro } from '../lib/erros'
 import { useAuth } from '../lib/auth'
-import { parametroTurno, turnoDoFormulario } from '../lib/turno'
+import { diaAoTrocarTurno, diaDoTurno, parametroTurno, turnoDoFormulario } from '../lib/turno'
+import { useAtualizarAoVoltar } from '../lib/useAtualizarAoVoltar'
 import type { Ajuste, DadosBrendi, DadosLC, Fechamento, MarmitaItem, NovoFechamentoInput, Sangria, Turno } from '../types/fechamento'
-import { diaDaSemana, formatarDataBr, hojeLocal as hoje, somarDias } from '../lib/datas'
+import { diaDaSemana, formatarDataBr, somarDias } from '../lib/datas'
 
 
 const COR_STATUS_RODAPE = {
@@ -46,12 +47,14 @@ export default function NovoFechamento() {
   const editando = Boolean(id)
   const [searchParams] = useSearchParams()
   const dataInicial = searchParams.get('data')
-  // Fechamento novo: o dia vem do link (ou é hoje). Cada dia tem um rascunho só, o mesmo no PC e no celular.
-  const diaDoLink = dataInicial && dataValida(dataInicial) ? dataInicial : hoje()
   // Turno: o login da noite só faz a noite; o dono escolhe (Manhã/Noite). Editando: o do fechamento.
   const { papel } = useAuth()
   const [turno, setTurno] = useState<Turno>(() => turnoDoFormulario(papel, searchParams.get('turno')))
   const noite = turno === 'noite'
+  // Muda sozinho quando o dia vira, mas só se não há nada digitado sem salvar (senão a tela esvaziaria).
+  const [diaPadrao, setDiaPadrao] = useState(() => diaDoTurno(turno))
+  // Fechamento novo: o dia vem do link (ou é o do turno). Cada dia tem um rascunho só, o mesmo no PC e no celular.
+  const diaDoLink = dataInicial && dataValida(dataInicial) ? dataInicial : diaPadrao
   const [data, setData] = useState(diaDoLink)
   const [lc, setLc] = useState<DadosLC>(LC_VAZIO)
   const [brendi, setBrendi] = useState<DadosBrendi>(BRENDI_VAZIO)
@@ -122,6 +125,11 @@ export default function NovoFechamento() {
     legado: () => (turno === 'manha' ? legadoFechamento(id, dataDocumento ?? diaDoLink) : null),
   })
   const jaSalvo = Boolean(sinc.estado.banco)
+  // Tela que ficou aberta de um dia para o outro: passa para o dia novo só se não há nada sem salvar.
+  useAtualizarAoVoltar(() => {
+    const dia = diaDoTurno(turno)
+    if (!editando && dia !== diaPadrao && sinc.estado.pronto && !sinc.estado.pendente) setDiaPadrao(dia)
+  }, 15_000)
 
   // Últimos 45 dias antes da data: para perceber valor digitado fora do normal (ex.: 15050 em vez de 150,50).
   const [historico, setHistorico] = useState<{ data: string; dias: Fechamento[] } | null>(null)
@@ -154,7 +162,7 @@ export default function NovoFechamento() {
 
   /** Fechamento novo: trocar a data abre o fechamento daquele dia (levando junto o que foi preenchido aqui). */
   async function trocarDia(dia: string) {
-    if (!dataValida(dia) || dia > hoje() || dia === dataDocumento) return
+    if (!dataValida(dia) || dia > diaDoTurno(turno) || dia === dataDocumento) return
     let levar = !jaSalvo && sinc.estado.pendente
     if (levar) {
       try {
@@ -187,7 +195,7 @@ export default function NovoFechamento() {
     const chave = JSON.stringify(input)
     if (!confirmado) {
       const recentes = historico?.data === input.data ? historico.dias.filter((f) => f.id !== id) : []
-      const avisos = avisosFechamento(input, calcularResultado(input), hoje(), recentes)
+      const avisos = avisosFechamento(input, calcularResultado(input), diaDoTurno(turno), recentes)
       if (avisos.length > 0) {
         setPendencia({ avisos, chave })
         mostrarAlertas()
@@ -294,7 +302,7 @@ export default function NovoFechamento() {
         <EscolhaTurno
           turno={turno}
           fixo={editando || papel === 'noite'}
-          onTrocar={(t) => navigate(`/novo?data=${data}${parametroTurno(t)}`, { replace: true })}
+          onTrocar={(t) => navigate(`/novo?data=${diaAoTrocarTurno(data, t)}${parametroTurno(t)}`, { replace: true })}
         />
         <label className="flex flex-col gap-1">
           <span className="text-[13px] font-medium text-gray-600 dark:text-gray-300">Data do fechamento</span>
@@ -302,7 +310,7 @@ export default function NovoFechamento() {
             <input
               type="date"
               required
-              max={hoje()}
+              max={diaDoTurno(turno)}
               className="rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent px-3 py-2 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500"
               value={data}
               onChange={(e) => (editando ? setData(e.target.value) : void trocarDia(e.target.value))}
@@ -310,6 +318,7 @@ export default function NovoFechamento() {
             {semana && <span className="text-sm text-gray-400 dark:text-gray-500">{semana}</span>}
           </div>
         </label>
+        <NotaMadrugada turno={turno} data={data} />
         {!editando && jaSalvo && sinc.estado.banco && (
           <p className="flex gap-2 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/70 px-3.5 py-2.5 text-sm text-sky-900 dark:text-sky-200">
             <Info size={16} className="shrink-0 mt-0.5" />

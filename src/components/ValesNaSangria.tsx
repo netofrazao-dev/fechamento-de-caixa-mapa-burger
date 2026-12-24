@@ -5,7 +5,8 @@ import type { Turno, Vale } from '../types/fechamento'
 import { formatarMoeda } from '../lib/calculations'
 import { criarVale, excluirVale, mensagemDeErro } from '../lib/valeService'
 import { avisosVale, dataValida, somarValores } from '../lib/vales'
-import { formatarDataBr, hojeLocal } from '../lib/datas'
+import { formatarDataBr } from '../lib/datas'
+import { diaDoTurno } from '../lib/turno'
 import { useAuth } from '../lib/auth'
 import CampoMoeda from './CampoMoeda'
 import SeletorFuncionarios from './SeletorFuncionarios'
@@ -59,7 +60,7 @@ export default function ValesNaSangria({ data, turno = 'manha', vales, erroCarre
     setOk(null)
     const input = { funcionario: funcionario[0] ?? '', data, valor, observacao }
     if (!confirmado) {
-      const a = avisosVale(input, { hoje: hojeLocal(), existentes: lista })
+      const a = avisosVale(input, { hoje: diaDoTurno(turno), existentes: lista })
       if (a.length > 0) {
         setAvisos(a)
         return

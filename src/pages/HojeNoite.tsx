@@ -6,7 +6,8 @@ import { listarRelatorios } from '../lib/relatorioService'
 import { formatarMoeda, STATUS_COLOR, STATUS_LABEL, totalVendasDoDia } from '../lib/calculations'
 import { listarRascunhosAbertos, rascunhosDoAparelho, type RascunhoAberto } from '../lib/rascunhosAbertos'
 import { useAtualizacaoAutomatica, veioDaAtualizacao } from '../lib/useAtualizarAoVoltar'
-import { diaAnterior, diaDaSemana, formatarDataBr, formatarDiaMes, hojeLocal, somarDias } from '../lib/datas'
+import { diaAnterior, diaDaSemana, formatarDataBr, formatarDiaMes, somarDias } from '../lib/datas'
+import { diaDoTurno, HORA_FIM_DA_NOITE, noitePassouDaMeiaNoite } from '../lib/turno'
 import CartoesTurno from '../components/CartoesTurno'
 import { CaixaErro } from '../components/Avisos'
 import { IconeBloco } from '../components/ui'
@@ -14,6 +15,7 @@ import type { Fechamento, RelatorioDiario } from '../types/fechamento'
 
 function saudacao(): string {
   const h = new Date().getHours()
+  if (h < HORA_FIM_DA_NOITE) return 'Boa noite'
   if (h < 12) return 'Bom dia'
   if (h < 18) return 'Boa tarde'
   return 'Boa noite'
@@ -21,7 +23,9 @@ function saudacao(): string {
 
 /** Início do login da noite: o fechamento e o relatório da noite de hoje e as últimas noites. */
 export default function HojeNoite() {
-  const hoje = hojeLocal()
+  // Depois da meia-noite, a noite em andamento ainda é a do dia anterior.
+  const hoje = diaDoTurno('noite')
+  const madrugada = noitePassouDaMeiaNoite()
   const ontem = diaAnterior(hoje)
   const [dados, setDados] = useState<{ fechamentos: Fechamento[]; relatorios: RelatorioDiario[] } | null>(null)
   const [falhou, setFalhou] = useState(false)
@@ -67,7 +71,7 @@ export default function HojeNoite() {
       <header>
         <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">{saudacao()}!</h1>
         <p className="text-sm text-gray-500 dark:text-gray-400">
-          {diaDaSemana(hoje).charAt(0).toUpperCase() + diaDaSemana(hoje).slice(1)}, {formatarDataBr(hoje)}
+          {madrugada ? `Noite de ${diaDaSemana(hoje)}` : diaDaSemana(hoje).charAt(0).toUpperCase() + diaDaSemana(hoje).slice(1)}, {formatarDataBr(hoje)}
         </p>
       </header>
 
@@ -83,7 +87,7 @@ export default function HojeNoite() {
       )}
 
       <h2 className="titulo-bloco px-1 pt-1 flex items-center gap-1.5">
-        <Moon size={13} aria-hidden /> Hoje à noite
+        <Moon size={13} aria-hidden /> {madrugada ? `Noite de ${formatarDiaMes(hoje)}` : 'Hoje à noite'}
       </h2>
       <CartoesTurno
         turno="noite"

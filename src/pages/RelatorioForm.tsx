@@ -50,10 +50,10 @@ import SangriasRelatorio from '../components/SangriasRelatorio'
 import { resumoSangrias } from '../lib/sangrias'
 import EstoqueForm from '../components/EstoqueForm'
 import type { ConsumoItem, EstoqueSnapshot, Fechamento, MarmitaItem, Sangria, Turno, Vale } from '../types/fechamento'
-import { diaDaSemana, formatarDataBr, hojeLocal as hoje } from '../lib/datas'
+import { diaDaSemana, formatarDataBr } from '../lib/datas'
 import { useAuth } from '../lib/auth'
-import { parametroTurno, turnoDoFormulario } from '../lib/turno'
-import EscolhaTurno from '../components/EscolhaTurno'
+import { diaAoTrocarTurno, diaDoTurno, parametroTurno, turnoDoFormulario } from '../lib/turno'
+import EscolhaTurno, { NotaMadrugada } from '../components/EscolhaTurno'
 
 const ESTOQUE_VAZIO: EstoqueSnapshot = { itens: [] }
 
@@ -67,15 +67,16 @@ export default function RelatorioForm() {
   const location = useLocation()
   const editando = Boolean(id)
 
-  // Relatório novo: o dia vem do link (ou é hoje). Cada dia tem um rascunho só, o mesmo no PC e no celular.
-  const dataUrl = searchParams.get('data')
-  const diaDoLink = dataUrl && dataValida(dataUrl) ? dataUrl : hoje()
-
-  const [data, setData] = useState(diaDoLink)
   // Turno: o login da noite só faz a noite; o dono escolhe (Manhã/Noite). Editando: o do relatório.
   const { papel } = useAuth()
   const [turno, setTurno] = useState<Turno>(() => turnoDoFormulario(papel, searchParams.get('turno')))
   const noite = turno === 'noite'
+  // Muda sozinho quando o dia vira, mas só se não há nada digitado sem salvar (senão a tela esvaziaria).
+  const [diaPadrao, setDiaPadrao] = useState(() => diaDoTurno(turno))
+  // Relatório novo: o dia vem do link (ou é o do turno). Cada dia tem um rascunho só, o mesmo no PC e no celular.
+  const dataUrl = searchParams.get('data')
+  const diaDoLink = dataUrl && dataValida(dataUrl) ? dataUrl : diaPadrao
+  const [data, setData] = useState(diaDoLink)
   const [aberturaCaixa, setAberturaCaixa] = useState(0)
   const [fechamentoCaixa, setFechamentoCaixa] = useState(0)
   const [quantidadeVendida, setQuantidadeVendida] = useState(0)
@@ -186,6 +187,11 @@ export default function RelatorioForm() {
   })
   const idRegistro = id ?? sinc.estado.banco?.id ?? null
   const jaSalvo = Boolean(sinc.estado.banco)
+  // Tela que ficou aberta de um dia para o outro: passa para o dia novo só se não há nada sem salvar.
+  useAtualizarAoVoltar(() => {
+    const dia = diaDoTurno(turno)
+    if (!editando && dia !== diaPadrao && sinc.estado.pronto && !sinc.estado.pendente) setDiaPadrao(dia)
+  }, 15_000)
 
   // Abertura, suprimento e fechamento do dinheiro vêm do fechamento do caixa do mesmo dia
   // (não se digita de novo aqui).
@@ -275,7 +281,7 @@ export default function RelatorioForm() {
 
   /** Relatório novo: trocar a data abre o relatório daquele dia (levando junto o que foi preenchido aqui). */
   async function trocarDia(dia: string) {
-    if (!dataValida(dia) || dia > hoje() || dia === dataDocumento) return
+    if (!dataValida(dia) || dia > diaDoTurno(turno) || dia === dataDocumento) return
     let levar = !jaSalvo && sinc.estado.pendente
     if (levar) {
       try {
@@ -447,7 +453,7 @@ export default function RelatorioForm() {
         <EscolhaTurno
           turno={turno}
           fixo={editando || papel === 'noite'}
-          onTrocar={(t) => navigate(`/relatorios/novo?data=${data}${parametroTurno(t)}`, { replace: true })}
+          onTrocar={(t) => navigate(`/relatorios/novo?data=${diaAoTrocarTurno(data, t)}${parametroTurno(t)}`, { replace: true })}
         />
         <label className="flex flex-col gap-1">
           <span className="text-[13px] font-medium text-gray-600 dark:text-gray-300">Data</span>
@@ -455,7 +461,7 @@ export default function RelatorioForm() {
             <input
               type="date"
               required
-              max={hoje()}
+              max={diaDoTurno(turno)}
               className="rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent px-3 py-2 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500"
               value={data}
               onChange={(e) => (editando ? setData(e.target.value) : void trocarDia(e.target.value))}
@@ -463,6 +469,7 @@ export default function RelatorioForm() {
             {semana && <span className="text-sm text-gray-400 dark:text-gray-500">{semana}</span>}
           </div>
         </label>
+        <NotaMadrugada turno={turno} data={data} />
         {!editando && jaSalvo && idRegistro && (
           <p className="flex gap-2 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/70 px-3.5 py-2.5 text-sm text-sky-900 dark:text-sky-200">
             <Info size={16} className="shrink-0 mt-0.5" />

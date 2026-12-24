@@ -18,6 +18,7 @@ import { mensagemErro } from '../lib/erros'
 import { listarRascunhosAbertos, rascunhosDoAparelho, type RascunhoAberto } from '../lib/rascunhosAbertos'
 import { useAtualizacaoAutomatica, veioDaAtualizacao } from '../lib/useAtualizarAoVoltar'
 import { nomeMes, rotuloMes, somarMeses, somarValores } from '../lib/vales'
+import { diaDoTurno } from '../lib/turno'
 import { datasEntre, diaAnterior, diaDaSemana, formatarDataBr, formatarDiaMes, hojeLocal, limitesDoMes } from '../lib/datas'
 import type { AcertoFechado, Fechamento, RelatorioDiario, Vale } from '../types/fechamento'
 
@@ -124,8 +125,6 @@ export default function Hoje() {
   const fechamentoOntem = todosFechamentos.find((f) => f.data === ontem && daManha(f))
   const relatorioHoje = dados?.relatorios.find((r) => r.data === hoje && daManha(r))
   const relatorioOntem = dados?.relatorios.find((r) => r.data === ontem && daManha(r))
-  const fechamentoNoite = todosFechamentos.find((f) => f.data === hoje && daNoite(f))
-  const relatorioNoite = dados?.relatorios.find((r) => r.data === hoje && daNoite(r))
 
   const comparacao = useMemo(
     () => (dados ? compararMeses({ mes, fechamentos: dados.fechamentos, fechamentosAnterior: dados.fechamentosAnterior, hoje }) : null),
@@ -168,6 +167,11 @@ export default function Hoje() {
   const comVenda7 = ultimos7.filter((d) => (d.vendas ?? 0) > 0)
   const media7 = comVenda7.length ? Math.round((somarValores(comVenda7.map((d) => d.vendas ?? 0)) / comVenda7.length) * 100) / 100 : 0
   const vVendas = comparacao ? variacao(comparacao.atual.vendas, comparacao.anterior.vendas) : null
+
+  // Depois da meia-noite, a noite em andamento ainda é a do dia anterior.
+  const diaDaNoite = diaDoTurno('noite')
+  const fechamentoNoite = todosFechamentos.find((f) => f.data === diaDaNoite && daNoite(f))
+  const relatorioNoite = dados?.relatorios.find((r) => r.data === diaDaNoite && daNoite(r))
 
   const ontemLojaFechada = Boolean(dados?.fechados.some((f) => f.data === ontem))
   const pendencias: { texto: string; link: string; acao: string; lojaFechada?: string }[] = []
@@ -220,11 +224,11 @@ export default function Hoje() {
 
       {/* Turno da noite (feito pelo login da noite ou por você) */}
       <h2 className="titulo-bloco px-1 pt-2 flex items-center gap-1.5">
-        <Moon size={13} aria-hidden /> Noite
+        <Moon size={13} aria-hidden /> {diaDaNoite === hoje ? 'Noite' : `Noite de ${formatarDiaMes(diaDaNoite)}`}
       </h2>
       <CartoesTurno
         turno="noite"
-        dia={hoje}
+        dia={diaDaNoite}
         fechamento={fechamentoNoite}
         relatorio={relatorioNoite}
         rascunhos={rascunhos}

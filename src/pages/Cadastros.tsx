@@ -267,6 +267,7 @@ const NOMES_TABELAS: Record<string, string> = {
   funcionarios: 'funcionários',
   pratos: 'pratos',
   produtos_estoque: 'produtos do estoque',
+  dias_loja_fechada: 'dias de loja fechada',
 }
 
 function diasDesde(iso: string | null): number | null {

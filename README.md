@@ -222,7 +222,8 @@ Para apagar um vale de verdade (só em caso extremo, pelo SQL Editor):
   para elas.
 - Fechamentos e vales podem ser editados (lápis / botão "Editar").
 - Datas usam o fuso local (não UTC), então à noite o "hoje" continua certo.
-- O turno da noite foi desativado na tela (a coluna `turno` continua no banco, caso volte a ser usado).
+- **Noite depois da meia-noite:** até as 5h, o fechamento e o relatório da noite abrem com a data do dia em que a
+  noite começou. Para mudar esse horário: `HORA_FIM_DA_NOITE` em `src/lib/turno.ts`. A manhã segue o calendário.
 - Cálculos do caixa: `src/lib/calculations.ts` (fonte de verdade).
 - Produtos do estoque quente: `src/lib/produtos.ts`.
 
