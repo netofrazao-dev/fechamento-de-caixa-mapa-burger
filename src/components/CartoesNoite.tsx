@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom'
-import { CheckCircle2, ChevronRight, FileText, Moon, PencilLine, Send, type LucideIcon } from 'lucide-react'
+import { CheckCircle2, ChevronRight, CupSoda, FileText, Moon, PencilLine, Send, type LucideIcon } from 'lucide-react'
 import { formatarMoeda, STATUS_COLOR, STATUS_LABEL, totalVendasDoDia } from '../lib/calculations'
-import { caixaDoRascunho, type RascunhoAberto } from '../lib/rascunhosAbertos'
+import { caixaDoRascunho, estoqueDoRascunho, type RascunhoAberto } from '../lib/rascunhosAbertos'
 import { formatarHoraRascunho } from '../lib/draft'
 import { situacaoDoEnvio } from '../lib/envioNoite'
-import { linkDaNoite } from '../lib/noite'
+import { montarLinhasEstoque, progressoEstoque, type ProgressoEstoque } from '../lib/estoque'
+import { linkDaNoite, linkDoEstoque } from '../lib/noite'
 import { useEnvioNoite } from '../lib/useEnvioNoite'
+import { useProdutosEstoque } from '../lib/useProdutosEstoque'
 import type { Fechamento, RelatorioDiario } from '../types/fechamento'
 
 const caixa = 'rounded-2xl bg-white dark:bg-gray-900 shadow-sm'
@@ -34,7 +36,8 @@ export default function CartoesNoite({ dia, fechamento, relatorio, rascunhos, ca
     ? undefined
     : rascunhos.find((r) => r.tipo === 'relatorio' && !r.edicao && r.data === dia && daNoite(r))
   const fechamentoComAlteracoes = fechamento && rascunhos.some((r) => r.tipo === 'fechamento' && r.edicao && r.registroId === fechamento.id)
-  const relatorioComAlteracoes = relatorio && rascunhos.some((r) => r.tipo === 'relatorio' && r.edicao && r.registroId === relatorio.id)
+  const relatorioMudado = relatorio && rascunhos.find((r) => r.tipo === 'relatorio' && r.edicao && r.registroId === relatorio.id)
+  const relatorioComAlteracoes = Boolean(relatorioMudado)
   const semSalvar = Boolean(fechamentoComAlteracoes || relatorioComAlteracoes || fechamentoEmAndamento || relatorioEmAndamento)
   const situacao = carregando ? 'Carregando...' : falhou ? 'Não consegui conferir agora' : 'Ainda não foi feito'
   const entregue = situacaoDoEnvio(envio, {
@@ -50,6 +53,11 @@ export default function CartoesNoite({ dia, fechamento, relatorio, rascunhos, ca
   const comecouCaixa = Boolean(fechamento || fechamentoEmAndamento)
   const comecouRelatorio = Boolean(relatorio || relatorioEmAndamento)
   const vendas = fechamento ? totalVendasDoDia(fechamento) : null
+  // A contagem mais recente: a que ainda não foi salva (deste aparelho ou do outro) ou a do relatório salvo.
+  const { nomes: produtos } = useProdutosEstoque()
+  const rascunhoRelatorio = relatorioEmAndamento ?? relatorioMudado
+  const estoque = rascunhoRelatorio ? estoqueDoRascunho(rascunhoRelatorio.dados) : (relatorio?.estoqueQuente.itens ?? [])
+  const contagem = produtos && progressoEstoque(montarLinhasEstoque(estoque, produtos))
   // Tudo é entregue junto, antes de quem fecha o caixa ir embora: diz o que ainda falta.
   const entrega = enviado
     ? 'Noite completa: tudo salvo e enviado.'
@@ -150,6 +158,7 @@ export default function CartoesNoite({ dia, fechamento, relatorio, rascunhos, ca
           <CartaoAFazer to={linkDaNoite('relatorio', dia)} icone={FileText} titulo="Fazer o relatório da noite" situacao={situacao} proximo={comecouCaixa} />
         )}
       </div>
+      {contagem?.total !== 0 && <CartaoEstoque to={linkDoEstoque(dia)} contagem={carregando && !rascunhoRelatorio ? null : contagem} />}
       <CartaoEnviar
         to={linkDaNoite('enviar', dia)}
         titulo={enviado ? 'Noite enviada' : envio ? 'Enviar de novo' : 'Conferir e enviar'}
@@ -157,6 +166,35 @@ export default function CartoesNoite({ dia, fechamento, relatorio, rascunhos, ca
         tom={enviado ? 'feito' : envio || (comecouCaixa && comecouRelatorio && !buscandoEnvio) ? 'proximo' : 'depois'}
       />
     </div>
+  )
+}
+
+/** Contagem das bebidas: abre direto a tela feita para o celular na mão. */
+function CartaoEstoque({ to, contagem }: { to: string; contagem: ProgressoEstoque | null }) {
+  const pronta = contagem !== null && contagem.faltam.length === 0
+  const Icone = pronta ? CheckCircle2 : CupSoda
+  return (
+    <Link to={to} className={`flex items-center gap-3 p-4 ${caixa}`}>
+      <Icone size={20} className={`shrink-0 ${pronta ? 'text-green-700 dark:text-green-400' : 'text-marca-700 dark:text-marca-400'}`} aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold leading-tight text-gray-900 dark:text-gray-100">{pronta ? 'Estoque contado' : 'Contar o estoque'}</span>
+        <span className="block text-[11px] text-gray-500 dark:text-gray-400">
+          {!contagem
+            ? 'Carregando...'
+            : pronta
+              ? `${contagem.total} bebida${contagem.total === 1 ? '' : 's'} · ${contagem.unidades} unidade${contagem.unidades === 1 ? '' : 's'}`
+              : contagem.contados > 0
+                ? `${contagem.contados} de ${contagem.total} contados. Toque para continuar.`
+                : 'As bebidas, pelo celular. Aparece no PC na hora.'}
+        </span>
+        {contagem && contagem.contados > 0 && !pronta && (
+          <span aria-hidden className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800">
+            <span className="block h-full rounded-full bg-marca-600" style={{ width: `${(contagem.contados / contagem.total) * 100}%` }} />
+          </span>
+        )}
+      </span>
+      <ChevronRight size={18} className="shrink-0 text-gray-500 opacity-60 dark:text-gray-400" aria-hidden />
+    </Link>
   )
 }
 

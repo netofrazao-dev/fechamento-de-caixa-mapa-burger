@@ -2,7 +2,9 @@ import { memo, type ReactNode } from 'react'
 import { Banknote, Bike, Coffee, CupSoda, Gift, Users, UtensilsCrossed } from 'lucide-react'
 import { totalMarmitas } from '../lib/calculations'
 import type { ConteudoRelatorio } from '../lib/mesclagem'
+import type { ProdutosEstoque } from '../lib/useProdutosEstoque'
 import { resumoConsumo, resumoEstoque, resumoSecaoSangrias, sangriaSemMotivo } from '../lib/resumosRelatorio'
+import { useToque } from '../lib/useToque'
 import type { Funcionario, Turno, Vale } from '../types/fechamento'
 import ContadorPratos from './ContadorPratos'
 import EstoqueForm from './EstoqueForm'
@@ -28,12 +30,17 @@ interface Props {
   marmitasNoFechamento?: number
   /** Parte dos prints (relatórios abertos sozinhos, fora da tela da noite). */
   prints?: ReactNode
+  /** Produtos que entram na contagem do estoque. */
+  produtos: ProdutosEstoque
+  /** Abre a contagem em tela cheia (só na tela da noite). No celular, a parte do estoque é ela. */
+  onContarEstoque?: () => void
 }
 
 /** As partes do relatório do dia. Cada uma abre com um toque; fechada, mostra o resumo do que tem. */
 function CamposRelatorio(props: Props) {
-  const { c, mudar, turno, funcionarios, consumoTravado, vales, erroVales, onValesMudou, onValePelaMetade, marmitasNoFechamento = 0, prints } = props
+  const { c, mudar, turno, funcionarios, consumoTravado, vales, erroVales, onValesMudou, onValePelaMetade, marmitasNoFechamento = 0, prints, produtos, onContarEstoque } = props
   const noite = turno === 'noite'
+  const toque = useToque()
   return (
     <>
       {/* Marmitas: só nos dias antigos da manhã (à noite vendem hambúrguer e ninguém conta). */}
@@ -137,10 +144,16 @@ function CamposRelatorio(props: Props) {
         titulo="Estoque quente"
         lugar="estoque"
         icone={CupSoda}
-        resumo={resumoEstoque(c.estoqueQuente)}
-        ajuda="Quantidade de cada bebida/produto contada agora."
+        resumo={resumoEstoque(c.estoqueQuente, produtos.nomes)}
+        ajuda="Quantas tem de cada bebida agora. Se não tem nenhuma, conte zero: assim dá para saber que não foi esquecida."
+        onAbrir={toque ? onContarEstoque : undefined}
       >
-        <EstoqueForm value={c.estoqueQuente} onChange={(estoqueQuente) => mudar({ estoqueQuente })} />
+        <EstoqueForm
+          value={c.estoqueQuente}
+          onChange={(estoqueQuente) => mudar({ estoqueQuente })}
+          produtos={produtos}
+          dicaCelular={Boolean(onContarEstoque)}
+        />
       </Secao>
       {prints}
     </>

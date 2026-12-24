@@ -1,5 +1,5 @@
 import { useContext, useId, useState, type ReactNode } from 'react'
-import { AlertCircle, ChevronDown, type LucideIcon } from 'lucide-react'
+import { AlertCircle, ChevronDown, ChevronRight, type LucideIcon } from 'lucide-react'
 import { DestinoContext, idDoLugar, type Lugar } from '../lib/destino'
 
 interface Props {
@@ -19,14 +19,17 @@ interface Props {
   lugar?: Lugar
   /** Lugares que ficam dentro desta seção (pular para um deles também abre a seção). */
   dentro?: Lugar[]
+  /** Em vez de abrir aqui embaixo, leva para outra tela (ex.: contagem do estoque no celular). */
+  onAbrir?: () => void
   children: ReactNode
 }
 
 /** Resumos que significam "nada preenchido" (ficam apagados). */
 const VAZIO = /^(nenhum|nenhuma|nada |0 |0\/|total: 0$|sem )/i
 
-export default function Secao({ titulo, resumo, preenchido, icone: Icone, ajuda, alerta, defaultAberto = false, lugar, dentro, children }: Props) {
-  const [aberto, setAberto] = useState(defaultAberto)
+export default function Secao({ titulo, resumo, preenchido, icone: Icone, ajuda, alerta, defaultAberto = false, lugar, dentro, onAbrir, children }: Props) {
+  const [abertoAqui, setAberto] = useState(defaultAberto)
+  const aberto = abertoAqui && !onAbrir
   const id = useId()
   const destino = useContext(DestinoContext)
   const aqui = Boolean(destino && destino.lugar === lugar)
@@ -47,9 +50,9 @@ export default function Secao({ titulo, resumo, preenchido, icone: Icone, ajuda,
     >
       <button
         type="button"
-        onClick={() => setAberto((a) => !a)}
-        aria-expanded={aberto}
-        aria-controls={id}
+        onClick={onAbrir ?? (() => setAberto((a) => !a))}
+        aria-expanded={onAbrir ? undefined : aberto}
+        aria-controls={onAbrir ? undefined : id}
         className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left"
       >
         <div className="flex items-center gap-3 min-w-0">
@@ -87,10 +90,14 @@ export default function Secao({ titulo, resumo, preenchido, icone: Icone, ajuda,
             )}
           </div>
         </div>
-        <ChevronDown
-          size={18}
-          className={`text-gray-500 dark:text-gray-400 shrink-0 transition-transform ${aberto ? 'rotate-180' : ''}`}
-        />
+        {onAbrir ? (
+          <ChevronRight size={18} className="text-gray-500 dark:text-gray-400 shrink-0" />
+        ) : (
+          <ChevronDown
+            size={18}
+            className={`text-gray-500 dark:text-gray-400 shrink-0 transition-transform ${aberto ? 'rotate-180' : ''}`}
+          />
+        )}
       </button>
       {aberto && (
         <div id={id} className="px-4 pb-4 pt-1 space-y-3 border-t border-gray-100 dark:border-gray-800">

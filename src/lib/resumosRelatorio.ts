@@ -1,5 +1,6 @@
 import type { ConsumoItem, EstoqueSnapshot, Sangria, Vale } from '../types/fechamento'
 import { formatarMoeda } from './calculations'
+import { montarLinhasEstoque, progressoEstoque, quantidadeContada, resumoProgresso } from './estoque'
 import { resumoSangrias } from './sangrias'
 
 /** Resumo de cada parte do relatório numa linha (seção fechada e conferência antes de enviar). */
@@ -35,7 +36,9 @@ export function sangriaSemMotivo(sangrias: Sangria[]): boolean {
   return sangrias.some((s) => s.valor > 0 && !s.motivo.trim())
 }
 
-export function resumoEstoque(estoque: EstoqueSnapshot): string {
-  const contados = estoque.itens.filter((i) => i.quantidade > 0).length
-  return contados > 0 ? `${contados} produto(s) contado(s)` : 'Nada contado'
+/** "8 de 15 contados". `ativos` null = a lista de produtos do cadastro ainda não chegou. */
+export function resumoEstoque(estoque: EstoqueSnapshot, ativos: string[] | null): string {
+  if (ativos) return resumoProgresso(progressoEstoque(montarLinhasEstoque(estoque.itens, ativos)))
+  const contados = estoque.itens.filter((i) => quantidadeContada(i) !== null).length
+  return contados > 0 ? `${contados} contado${contados === 1 ? '' : 's'}` : 'Nada contado'
 }

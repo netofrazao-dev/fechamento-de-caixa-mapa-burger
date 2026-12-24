@@ -7,6 +7,7 @@ import type {
   MarmitaItem,
   Sangria,
 } from '../types/fechamento'
+import { itemContado, quantidadeContada } from './estoque'
 import { normalizarNome } from './vales'
 import { tipoDaSangria } from './sangrias'
 
@@ -167,6 +168,26 @@ export function iguais(a: unknown, b: unknown): boolean {
   return a === b || canonico(a) === canonico(b)
 }
 
+/** Igual a `canonico`, mas sem ligar para a ordem das linhas das listas. */
+function canonicoSemOrdem(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canonicoSemOrdem).sort().join(',')}]`
+  if (v && typeof v === 'object') {
+    const o = v as Record<string, unknown>
+    const campos = Object.keys(o).filter((k) => o[k] !== undefined).sort()
+    return `{${campos.map((k) => `${JSON.stringify(k)}:${canonicoSemOrdem(o[k])}`).join(',')}}`
+  }
+  return JSON.stringify(v) ?? 'undefined'
+}
+
+/**
+ * O mesmo conteúdo, mesmo com as linhas das listas em outra ordem. Quando os dois aparelhos
+ * acrescentam uma linha ao mesmo tempo, cada um mostra a sua primeiro: não há nada para mandar
+ * nem para salvar por causa disso (senão um ficaria trocando a ordem do outro sem parar).
+ */
+export function mesmoConteudo(a: unknown, b: unknown): boolean {
+  return iguais(a, b) || canonicoSemOrdem(a) === canonicoSemOrdem(b)
+}
+
 // ─── Fotos ────────────────────────────────────────────────────
 
 export const PREFIXO_FOTO = 'foto:'
@@ -263,23 +284,25 @@ export const chaveSangria = (s: Sangria) => [tipoDaSangria(s), numeroChave(s.val
 export const chaveConsumo = (c: ConsumoItem) =>
   [textoChave(c.pessoa), textoChave(c.item), numeroChave(c.valor), c.funcionarioId ?? ''].join('|')
 
-function mesclarEstoque(base: EstoqueSnapshot, meu: EstoqueSnapshot, deles: EstoqueSnapshot): { valor: EstoqueSnapshot; origem: Origem } {
+/** Produto por produto (contado com zero é diferente de não contado). */
+function mesclarEstoque(base: EstoqueSnapshot, meu: EstoqueSnapshot, deles: EstoqueSnapshot) {
   const mapa = (s: EstoqueSnapshot) => new Map((s?.itens ?? []).map((i) => [normalizarNome(i.produto), i]))
   const mb = mapa(base)
   const mm = mapa(meu)
   const md = mapa(deles)
   let deFora = false
-  let conflito = false
-  let mudouMeu = false
+  /** Produtos contados nos dois aparelhos com números diferentes. */
+  const conflitos: string[] = []
   const itens: EstoqueSnapshot['itens'] = []
   for (const k of new Set([...mm.keys(), ...md.keys(), ...mb.keys()])) {
-    const r = mesclarValor(mb.get(k)?.quantidade ?? 0, mm.get(k)?.quantidade ?? 0, md.get(k)?.quantidade ?? 0)
+    const { produto } = (mm.get(k) ?? md.get(k) ?? mb.get(k))!
+    const r = mesclarValor(quantidadeContada(mb.get(k)), quantidadeContada(mm.get(k)), quantidadeContada(md.get(k)))
     if (r.origem === 'deles') deFora = true
-    if (r.origem === 'conflito') conflito = true
-    if (r.origem === 'meu') mudouMeu = true
-    if (mm.has(k) || md.has(k) || r.valor > 0) itens.push({ produto: (mm.get(k) ?? md.get(k) ?? mb.get(k))!.produto, quantidade: r.valor })
+    if (r.origem === 'conflito') conflitos.push(produto)
+    if (r.valor !== null) itens.push(itemContado(produto, r.valor))
+    else if (mm.has(k) || md.has(k)) itens.push({ produto, quantidade: 0 })
   }
-  return { valor: { itens }, origem: conflito ? 'conflito' : deFora ? 'deles' : mudouMeu ? 'meu' : 'igual' }
+  return { valor: { itens }, deFora, conflitos }
 }
 
 /** Fotos: compara pela assinatura e devolve o valor do lado escolhido (data URL ou referência). */
@@ -328,6 +351,12 @@ class Anotacoes {
   }
   campo<T>(rotulo: string, r: { valor: T; origem: Origem }): T {
     this.anotar(rotulo, r.origem)
+    return r.valor
+  }
+  /** O aviso de conflito diz em quais produtos foi (são muitos para conferir um por um). */
+  estoque(rotulo: string, r: { valor: EstoqueSnapshot; deFora: boolean; conflitos: string[] }): EstoqueSnapshot {
+    if (r.deFora) this.anotar(rotulo, 'deles')
+    if (r.conflitos.length > 0) this.anotar(`${rotulo} (${r.conflitos.join(', ')})`, 'conflito')
     return r.valor
   }
 }
@@ -401,7 +430,7 @@ export function mesclarRelatorio(
     ),
     cortesiaClientes: a.campo(R.cortesiaClientes, mesclarLista(base.cortesiaClientes, meu.cortesiaClientes, deles.cortesiaClientes, chaveConsumo)),
     sangrias: a.campo(R.sangrias, mesclarLista(base.sangrias, meu.sangrias, deles.sangrias, chaveSangria)),
-    estoqueQuente: a.campo(R.estoqueQuente, mesclarEstoque(base.estoqueQuente, meu.estoqueQuente, deles.estoqueQuente)),
+    estoqueQuente: a.estoque(R.estoqueQuente, mesclarEstoque(base.estoqueQuente, meu.estoqueQuente, deles.estoqueQuente)),
     imagem1: a.campo(R.imagem1, mesclarFoto(base.imagem1, meu.imagem1, deles.imagem1)),
     imagem2: a.campo(R.imagem2, mesclarFoto(base.imagem2, meu.imagem2, deles.imagem2)),
     responsavel: a.campo(R.responsavel, mesclarValor(base.responsavel, meu.responsavel, deles.responsavel)),

@@ -79,7 +79,7 @@ export default function HojeNoite() {
         fechamento={fechamentoHoje}
         relatorio={relatorioHoje}
         rascunhos={rascunhos}
-        carregando={!dados}
+        carregando={!dados && !falhou}
         falhou={falhou}
       />
 

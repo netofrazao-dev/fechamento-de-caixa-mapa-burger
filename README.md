@@ -126,6 +126,10 @@ A mesma pessoa faz os dois ao mesmo tempo, indo e voltando, e entrega antes de i
   pareceria que já foi feito.
 - O que falta e o que pede confirmação está em `src/lib/noite.ts` (com testes). A marca de "noite enviada" fica no aparelho e na
   tabela `rascunhos` (`src/lib/envioNoite.ts`), com as versões enviadas: se algo mudar depois, a tela pede para enviar de novo.
+- **Contar o estoque** (`/estoque`, `ContagemEstoque.tsx`) abre por cima da noite, em tela cheia: feita para contar as bebidas com
+  o celular na mão, com teclado próprio e contas de fardo (3 × 12 + 5). Cada número já vai para o PC. "Não tem" conta zero, que é
+  diferente de não contado (`contado: true` no item; relatórios antigos com 0 valem como não contados). No computador, a contagem
+  também tem os campos dentro do relatório (`EstoqueForm.tsx`).
 - Correção de outros dias e dias antigos da manhã continuam nas telas separadas (`NovoFechamento.tsx` e `RelatorioForm.tsx`), com
   os mesmos campos (`CamposFechamento` e `CamposRelatorio`).
 
@@ -147,8 +151,8 @@ mês até agora comparado com os mesmos dias do mês anterior e os vales do mês
 
 ## App no celular
 O sistema é instalável (PWA): no Android aparece "Instalar app" (tela Hoje e menu); no iPhone,
-Compartilhar → Adicionar à Tela de Início. Abre em tela cheia, com atalhos (fechar caixa,
-relatório, enviar, vale). O service worker guarda só os arquivos do app — nunca dados do Supabase.
+Compartilhar → Adicionar à Tela de Início. Abre em tela cheia, com atalhos (fechar caixa, contar
+o estoque, relatório, enviar, vale). O service worker guarda só os arquivos do app — nunca dados do Supabase.
 
 ## Cópias de segurança
 - **Automáticas:** a cada verificação da Vercel (3 em 3 dias) o banco guarda uma cópia completa
@@ -250,6 +254,11 @@ Para apagar um vale de verdade (só em caso extremo, pelo SQL Editor):
   outro aparelho fez: o app junta as duas versões (mesclagem de três vias em `src/lib/mesclagem.ts`)
   e grava só se ninguém gravou no meio (versão = `updated_at`); se alguém gravou, junta de novo e
   tenta outra vez (`src/lib/sincronia.ts`). Sem internet, tudo fica guardado no aparelho e vai depois.
+  Erro passageiro do servidor nunca vira "não tem nada na nuvem": o que está na tela fica, e o que faltou
+  enviar vai assim que ela responder. A mesma coisa mudada nos dois ao mesmo tempo: fica a do aparelho
+  que mandou por último e ele avisa para conferir.
+- **Abrir sem internet:** quem já entrou neste aparelho abre direto, mesmo com a sessão vencida (ela é
+  renovada quando a internet volta), e a noite aparece preenchida, mesmo já salva (cópia de 3 dias no aparelho).
 - As telas de consulta (Hoje, Relatórios, Vales, Histórico, resumos) se atualizam sozinhas ao voltar
   para elas.
 - Fechamentos e vales podem ser editados (lápis / botão "Editar").
@@ -257,7 +266,7 @@ Para apagar um vale de verdade (só em caso extremo, pelo SQL Editor):
 - **Noite depois da meia-noite:** até as 5h, o fechamento e o relatório da noite abrem com a data do dia em que a
   noite começou. Para mudar esse horário: `HORA_FIM_DA_NOITE` em `src/lib/turno.ts`. A manhã segue o calendário.
 - Cálculos do caixa: `src/lib/calculations.ts` (fonte de verdade).
-- Produtos do estoque quente: `src/lib/produtos.ts`.
+- Produtos do estoque quente: em Cadastros; `src/lib/produtos.ts` é só a lista de reserva (banco sem a migração v8 ou sem internet).
 
 ## Impressora térmica (recibo de 80 mm)
 Os botões **Impressão** e **Recibo do caixa** (aba Enviar) e **PDF (impressão)** (fechamento salvo) baixam um recibo de 80 mm,

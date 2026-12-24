@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Lightbulb, ListChecks, Moon, ScrollText, Send, Store, Wrench } from 'lucide-react'
+import { CupSoda, Lightbulb, ListChecks, Moon, ScrollText, Send, Store, Wrench } from 'lucide-react'
 import Secao from '../components/Secao'
 import { useAuth } from '../lib/auth'
 import { HORA_FIM_DA_NOITE } from '../lib/turno'
@@ -171,7 +171,32 @@ export default function Ajuda() {
             valor; ele já vai para os vales dela. Compra paga no <strong>PIX do patrão</strong> fica só registrada (não saiu do
             caixa).
           </Campo>
-          <Campo nome="Estoque quente">a contagem das bebidas.</Campo>
+          <Campo nome="Estoque quente">
+            a contagem das bebidas. Fica mais fácil com o celular na mão: veja <strong>Contar o estoque pelo celular</strong>, aqui
+            embaixo.
+          </Campo>
+        </ul>
+      </Secao>
+
+      <Secao titulo="Contar o estoque pelo celular" icone={CupSoda}>
+        <ul className="space-y-2 list-disc pl-5 text-sm text-gray-700 dark:text-gray-300">
+          <li>
+            No celular, toque em <strong>Contar o estoque</strong> no Início. Digite o número e toque em <strong>Próximo</strong>: a
+            lista anda sozinha.
+          </li>
+          <li>
+            Contando por fardo? Faça a conta ali mesmo: <strong>3 × 12 + 5</strong> vira 41.
+          </li>
+          <li>
+            Acabou? Toque em <strong>Não tem</strong>. Assim fica claro que foi contado, e não esquecido.
+          </li>
+          <li>
+            Cada número aparece <strong>no PC na hora</strong>, sem salvar. Enquanto você conta, outra pessoa pode continuar o
+            fechamento.
+          </li>
+          <li>
+            Sem sinal perto do estoque? Continue contando: fica no celular e vai sozinho quando a internet voltar.
+          </li>
         </ul>
       </Secao>
 

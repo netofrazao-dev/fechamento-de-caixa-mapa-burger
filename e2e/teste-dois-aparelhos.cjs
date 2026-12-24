@@ -88,7 +88,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   ok(aviso.includes('Estoque'), 'PC: aviso "Chegou do outro aparelho: Estoque" sem recarregar a página')
   await pc.abrir('Estoque quente')
   ok(await pc.page.getByLabel('Quantidade de Coca KS').inputValue() === '12', 'PC: estoque contado no celular aparece no PC')
-  ok((await pc.texto()).includes('Ainda não salvo · o outro aparelho já vê'), 'PC: rodapé avisa que ainda não foi salvo, mas o outro aparelho já vê')
+  await pc.esperar('Ainda não salvo · o outro aparelho já vê')
+  ok(await pc.page.getByLabel('Chegou do outro aparelho').count() === 0, 'PC: o aviso some sozinho e o rodapé volta a dizer que ainda não foi salvo, mas o outro aparelho já vê')
   await pc.shot('40-pc-recebeu-do-celular')
 
   await pc.abrir('Sangrias')

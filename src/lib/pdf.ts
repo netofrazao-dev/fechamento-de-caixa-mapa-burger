@@ -1507,9 +1507,13 @@ async function montarPdfWhatsApp(params: ParamsWhatsApp): Promise<{ doc: jsPDF; 
   }
 
   const estoque = rel.estoqueQuente.itens.filter((i) => i.quantidade > 0)
-  if (estoque.length > 0) {
+  /** Contados com zero: é o que acabou. */
+  const acabou = rel.estoqueQuente.itens.filter((i) => i.quantidade === 0 && i.contado).map((i) => i.produto)
+  if (estoque.length > 0 || acabou.length > 0) {
     garantir(25)
     y = tituloSecaoPdf(doc, 'Estoque de bebidas (contagem)', y, margem, larguraUtil)
+  }
+  if (estoque.length > 0) {
     const pares: string[][] = []
     for (let i = 0; i < estoque.length; i += 2) {
       const a = estoque[i]
@@ -1527,6 +1531,7 @@ async function montarPdfWhatsApp(params: ParamsWhatsApp): Promise<{ doc: jsPDF; 
     })
     y = finalY(doc) + 6
   }
+  if (acabou.length > 0) y = listaComMarcadores(doc, [`Acabou (contado zero): ${acabou.join(', ')}.`], margem, y + 1, larguraUtil, quebra) + 4
 
   // ---------- Anexos (prints) ----------
   for (const { nome, dataUrl } of imagens) {

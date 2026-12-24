@@ -5,11 +5,12 @@ import AbasNoite from '../components/AbasNoite'
 import BlocoLugar from '../components/BlocoLugar'
 import CamposFechamento from '../components/CamposFechamento'
 import CamposRelatorio from '../components/CamposRelatorio'
+import ContagemEstoque from '../components/ContagemEstoque'
 import DadosDoFechamento from '../components/DadosDoFechamento'
 import EnviarNoite, { type AcaoNoite } from '../components/EnviarNoite'
 import EscolhaResponsavel from '../components/EscolhaResponsavel'
 import NotaMadrugada from '../components/NotaMadrugada'
-import { AvisosSincronia } from '../components/StatusSincronia'
+import { AvisoConflitos, AvisosSincronia, LinhaChegou } from '../components/StatusSincronia'
 import { baixarArquivo, compartilharArquivo, podeCompartilharArquivos, tituloDoArquivo } from '../lib/arquivos'
 import { useAuth } from '../lib/auth'
 import { comMarmitasDoRelatorio, formatarMoeda, STATUS_LABEL } from '../lib/calculations'
@@ -20,6 +21,7 @@ import { formatarHoraRascunho } from '../lib/draft'
 import { assinaturaVales, situacaoDoEnvio, type SituacaoEnvio } from '../lib/envioNoite'
 import { ErroAmigavel, mensagemErro } from '../lib/erros'
 import { buscarIdFechamento } from '../lib/fechamentoService'
+import { montarLinhasEstoque } from '../lib/estoque'
 import { enterVaiParaOProximo } from '../lib/foco'
 import { ehReferenciaFoto, textoJuntou, type ConteudoFechamento, type ConteudoRelatorio } from '../lib/mesclagem'
 import {
@@ -30,6 +32,7 @@ import {
   pendenciasDaNoite,
   relatorioDoConteudo,
   relatorioVazio,
+  ROTA_ESTOQUE,
   ROTAS_NOITE,
   semFechamento,
   situacaoDaParte,
@@ -45,7 +48,11 @@ import { diaDoTurno, hojeDaLoja } from '../lib/turno'
 import { useAtualizarAoVoltar } from '../lib/useAtualizarAoVoltar'
 import { useEnvioNoite } from '../lib/useEnvioNoite'
 import { useFormFechamento, type FormFechamento } from '../lib/useFormFechamento'
+import { useChegou } from '../lib/useChegou'
 import { useFormRelatorio, type FormRelatorio } from '../lib/useFormRelatorio'
+import { useOnline } from '../lib/useOnline'
+import { useProdutosEstoque } from '../lib/useProdutosEstoque'
+import { useToque } from '../lib/useToque'
 import { dataValida } from '../lib/vales'
 import type { ResultadoCalculado } from '../types/fechamento'
 
@@ -68,7 +75,12 @@ const CINZA = 'bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray
 export default function Noite() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const aba = abaDaRota(useLocation().pathname)
+  const { pathname } = useLocation()
+  // A contagem do estoque abre por cima: por baixo continua a aba em que a pessoa estava.
+  const contando = pathname === ROTA_ESTOQUE
+  const [abaPorBaixo, setAbaPorBaixo] = useState<AbaNoite>('relatorio')
+  const aba = contando ? abaPorBaixo : abaDaRota(pathname)
+  if (aba !== abaPorBaixo) setAbaPorBaixo(aba)
   // Muda sozinho quando o dia vira, mas só se não há nada sem salvar na tela (senão ela esvaziaria).
   const [diaPadrao, setDiaPadrao] = useState(() => diaDoTurno(TURNO))
   const doLink = params.get('data')
@@ -84,10 +96,10 @@ export default function Noite() {
     // Estava na noite que acabou: a nova começa pelo fechamento. (Um dia aberto de propósito continua aberto.)
     if (dia === diaPadrao) navigate(ROTAS_NOITE.fechamento, { replace: true })
   }, 15_000)
-  return <NoiteDoDia key={dia} dia={dia} aba={aba} onSemSalvar={marcarSemSalvar} />
+  return <NoiteDoDia key={dia} dia={dia} aba={aba} contando={contando} onSemSalvar={marcarSemSalvar} />
 }
 
-function NoiteDoDia({ dia, aba, onSemSalvar }: { dia: string; aba: AbaNoite; onSemSalvar: (sim: boolean) => void }) {
+function NoiteDoDia({ dia, aba, contando, onSemSalvar }: { dia: string; aba: AbaNoite; contando: boolean; onSemSalvar: (sim: boolean) => void }) {
   const f = useFormFechamento({ dia, turno: TURNO })
   const r = useFormRelatorio({ dia, turno: TURNO })
   // Começou a preencher um vale e ainda não tocou em "Lançar vale".
@@ -102,7 +114,7 @@ function NoiteDoDia({ dia, aba, onSemSalvar }: { dia: string; aba: AbaNoite; onS
       </div>
     )
   }
-  return <NoiteAberta dia={dia} aba={aba} f={f} r={r} valePelaMetade={valePelaMetade} setValePelaMetade={setValePelaMetade} />
+  return <NoiteAberta dia={dia} aba={aba} contando={contando} f={f} r={r} valePelaMetade={valePelaMetade} setValePelaMetade={setValePelaMetade} />
 }
 
 /** A primeira conferência com a nuvem ainda não voltou (sem internet, não fica esperando). */
@@ -135,16 +147,21 @@ interface PdfPronto {
 interface PropsAberta {
   dia: string
   aba: AbaNoite
+  /** A contagem do estoque está aberta, por cima da noite. */
+  contando: boolean
   f: FormFechamento
   r: FormRelatorio
   valePelaMetade: boolean
   setValePelaMetade: (sim: boolean) => void
 }
 
-function NoiteAberta({ dia, aba, f, r, valePelaMetade, setValePelaMetade }: PropsAberta) {
+function NoiteAberta({ dia, aba, contando, f, r, valePelaMetade, setValePelaMetade }: PropsAberta) {
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
   const { papel } = useAuth()
+  const toque = useToque()
+  const internet = useOnline()
+  const produtos = useProdutosEstoque()
   const { envio, conferido: envioConferido, registrar } = useEnvioNoite(dia, 30_000)
 
   const [etapa, setEtapa] = useState<'salvando' | 'gerando' | null>(null)
@@ -202,6 +219,7 @@ function NoiteAberta({ dia, aba, f, r, valePelaMetade, setValePelaMetade }: Prop
     valePelaMetade,
     hoje,
     recentes: f.recentes,
+    produtosEstoque: produtos.nomes,
   }).filter((i) => i.tipo === 'falta' || !aceitos.includes(i.texto))
   const itensDe = (acao: AcaoNoite | null) => (acao === 'salvar' ? itens.filter((i) => !i.soNoEnvio) : itens)
 
@@ -223,6 +241,15 @@ function NoiteAberta({ dia, aba, f, r, valePelaMetade, setValePelaMetade }: Prop
     const t = setTimeout(() => setPulo(null), 2500)
     return () => clearTimeout(t)
   }, [pulo, aba])
+
+  const contarEstoque = useCallback(() => navigate({ pathname: ROTA_ESTOQUE, search }), [navigate, search])
+  /** Na lista da aba Enviar: no celular, contar o estoque já abre a contagem. */
+  const irOuContar = (destino: AbaNoite, lugar: Lugar) => (lugar === 'estoque' && toque ? contarEstoque() : irPara(destino, lugar))
+  /** Volta para onde a pessoa estava, igual ao "voltar" do celular (aberta direto pelo atalho, vai para o relatório). */
+  const fecharContagem = () => {
+    if ((window.history.state as { idx?: number } | null)?.idx) navigate(-1)
+    else irPara('relatorio')
+  }
 
   // O nome de quem está no caixa é pedido na aba em que estiver faltando, e a pergunta fica até sair
   // dela (não some no meio de um nome que está sendo escrito).
@@ -498,8 +525,8 @@ function NoiteAberta({ dia, aba, f, r, valePelaMetade, setValePelaMetade }: Prop
         <div ref={abaVista} aria-hidden className="!mt-1 h-0" />
         <AbasNoite atual={aba} busca={search} fechamento={situacaoFechamento} relatorio={situacaoRelatorio} envio={envio || envioConferido ? situacaoEnvio : 'buscando'} antiga={antiga} />
 
-        <AvisosSincronia estado={{ ...f.sinc.estado, restaurado: null }} nome="fechamento" onFecharChegou={f.sinc.limparAviso} onDescartar={descartar} />
-        <AvisosSincronia estado={{ ...r.sinc.estado, restaurado: null }} nome="relatório" onFecharChegou={r.sinc.limparAviso} onDescartar={descartar} />
+        <AvisosSincronia estado={f.sinc.estado} nome="fechamento" />
+        <AvisosSincronia estado={r.sinc.estado} nome="relatório" />
 
         <div role="region" aria-label="Fechamento" hidden={aba !== 'fechamento'} className="space-y-3">
           <BlocoLugar lugar="quem">
@@ -554,6 +581,8 @@ function NoiteAberta({ dia, aba, f, r, valePelaMetade, setValePelaMetade }: Prop
             erroVales={r.erroVales}
             onValesMudou={r.onValesMudou}
             onValePelaMetade={setValePelaMetade}
+            produtos={produtos}
+            onContarEstoque={contarEstoque}
           />
         </div>
 
@@ -579,7 +608,8 @@ function NoiteAberta({ dia, aba, f, r, valePelaMetade, setValePelaMetade }: Prop
               erro={erro}
               aviso={aviso}
               dono={papel !== 'noite'}
-              onIr={irPara}
+              produtosEstoque={produtos.nomes}
+              onIr={irOuContar}
               onNome={trocarQuemFechou}
               onSalvar={() => void entregar('salvar')}
               onImprimir={() => void imprimir('tudo')}
@@ -590,6 +620,7 @@ function NoiteAberta({ dia, aba, f, r, valePelaMetade, setValePelaMetade }: Prop
 
         <div className="fixed bottom-[calc(3.5rem+env(safe-area-inset-bottom))] left-0 right-0 z-10 bg-white/95 dark:bg-gray-900/95 backdrop-blur border-t border-gray-100 dark:border-gray-800 py-3">
           <div className="max-w-2xl mx-auto px-4 space-y-2">
+            <AvisoConflitos sincs={[f.sinc, r.sinc]} />
             {!(aba === 'enviar' && confirmar) && (
               <LinhaDaNoite f={f} r={r} tudoSalvo={tudoSalvo} ocupado={etapa !== null} naoSalvou={erro !== null && aba !== 'enviar'} />
             )}
@@ -660,6 +691,19 @@ function NoiteAberta({ dia, aba, f, r, valePelaMetade, setValePelaMetade }: Prop
           </div>
         </div>
       </div>
+      {contando && (
+        <ContagemEstoque
+          dia={dia}
+          linkDeHoje={antiga ? ROTA_ESTOQUE : null}
+          linhas={produtos.nomes && montarLinhasEstoque(r.c.estoqueQuente.itens, produtos.nomes)}
+          avisoProdutos={produtos.aviso}
+          onContar={(estoqueQuente) => r.mudar({ estoqueQuente })}
+          online={internet && r.sinc.estado.online}
+          aEnviar={r.sinc.estado.aEnviar}
+          conflitos={r.sinc.estado.chegou?.conflitos ?? []}
+          onFechar={fecharContagem}
+        />
+      )}
     </DestinoContext>
   )
 }
@@ -787,6 +831,7 @@ interface PropsLinha {
 /** Uma linha só para as duas partes: tudo salvo, guardado sozinho ou sem internet. */
 function LinhaDaNoite({ f, r, tudoSalvo, ocupado, naoSalvou }: PropsLinha) {
   const online = f.sinc.estado.online && r.sinc.estado.online
+  const chegou = useChegou(f.sinc.estado, r.sinc.estado)
   const classe = 'flex items-center gap-1.5 px-1 min-h-4 text-[11px]'
   if (ocupado) {
     return (
@@ -807,6 +852,13 @@ function LinhaDaNoite({ f, r, tudoSalvo, ocupado, naoSalvou }: PropsLinha) {
       <p role="status" className={`${classe} text-amber-700 dark:text-amber-400`}>
         <CloudOff size={12} className="shrink-0" aria-hidden /> Sem internet · o que você preencher fica guardado neste aparelho
       </p>
+    )
+  }
+  if (chegou.length > 0) {
+    return (
+      <div className="px-1">
+        <LinhaChegou campos={chegou} />
+      </div>
     )
   }
   if (f.pendente || r.pendente) {

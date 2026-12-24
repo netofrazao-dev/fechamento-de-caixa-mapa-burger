@@ -158,6 +158,8 @@ export interface ConsumoItem {
 export interface EstoqueItem {
   produto: string
   quantidade: number
+  /** Só com quantidade 0: contaram e não tem nenhum (sem isso, 0 é "ainda não contado"). */
+  contado?: true
 }
 
 /** Uma contagem de estoque — usada só no "Estoque quente". */

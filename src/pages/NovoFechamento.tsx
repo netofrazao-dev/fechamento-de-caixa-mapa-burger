@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } 
 import { Info } from 'lucide-react'
 import CamposFechamento from '../components/CamposFechamento'
 import { CaixaErro, PainelAvisos } from '../components/Avisos'
-import { AvisosSincronia, LinhaSincronia } from '../components/StatusSincronia'
+import { AvisoConflitos, AvisosSincronia, LinhaSincronia } from '../components/StatusSincronia'
 import EscolhaResponsavel from '../components/EscolhaResponsavel'
 import NotaMadrugada from '../components/NotaMadrugada'
 import { SeloManha } from '../components/ui'
@@ -223,7 +223,7 @@ export default function NovoFechamento() {
         )}
       </header>
 
-      <AvisosSincronia estado={sinc.estado} nome="fechamento" onFecharChegou={sinc.limparAviso} onDescartar={descartarAlteracoes} />
+      <AvisosSincronia estado={sinc.estado} nome="fechamento" onDescartar={descartarAlteracoes} />
 
       <section className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-3">
         {turno === 'manha' && <SeloManha />}
@@ -292,6 +292,7 @@ export default function NovoFechamento() {
 
       <div className="fixed bottom-[calc(3.5rem+env(safe-area-inset-bottom))] left-0 right-0 z-10 bg-white/95 dark:bg-gray-900/95 backdrop-blur border-t border-gray-100 dark:border-gray-800 p-3">
         <div className="max-w-2xl mx-auto space-y-2">
+          <AvisoConflitos sincs={[sinc]} />
           <div className="px-1 min-h-[1rem]">
             <LinhaSincronia estado={sinc.estado} />
           </div>

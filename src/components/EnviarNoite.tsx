@@ -49,6 +49,8 @@ interface Props {
   aviso: string | null
   /** O dono também abre o relatório salvo (onde dá para excluir). */
   dono: boolean
+  /** Produtos que entram na contagem do estoque (null = ainda buscando). */
+  produtosEstoque: string[] | null
   onIr: (aba: AbaNoite, lugar: Lugar) => void
   onNome: (nome: string) => void
   onSalvar: () => void
@@ -80,7 +82,7 @@ export default function EnviarNoite(p: Props) {
       )}
 
       <ResumoFechamento f={f} semCaixa={semCaixa} buscando={p.buscando} faltaSistema={p.faltaSistema} onMudar={() => p.onIr('fechamento', 'lc')} />
-      <ResumoRelatorio r={r} quemFechou={nome} onIr={(lugar) => p.onIr('relatorio', lugar)} />
+      <ResumoRelatorio r={r} quemFechou={nome} produtosEstoque={p.produtosEstoque} onIr={(lugar) => p.onIr('relatorio', lugar)} />
 
       {!vazia && (
         <>
@@ -331,8 +333,9 @@ function ResumoFechamento({ f, semCaixa, buscando, faltaSistema, onMudar }: Pick
   )
 }
 
-function ResumoRelatorio({ r, quemFechou, onIr }: { r: FormRelatorio; quemFechou: string; onIr: (lugar: Lugar) => void }) {
+function ResumoRelatorio({ r, quemFechou, produtosEstoque, onIr }: { r: FormRelatorio; quemFechou: string; produtosEstoque: string[] | null; onIr: (lugar: Lugar) => void }) {
   const { c } = r
+  const estoque = resumoEstoque(c.estoqueQuente, produtosEstoque)
   const outro = c.responsavel.trim() && c.responsavel.trim() !== quemFechou ? c.responsavel.trim() : ''
   const partes: { lugar: Lugar; titulo: string; resumo: string; vazio: boolean; alerta?: boolean }[] = [
     { lugar: 'consumo', titulo: 'Consumo de funcionários', resumo: resumoConsumo(c.consumoLojaMensal, 'Nenhum'), vazio: c.consumoLojaMensal.length === 0 },
@@ -345,7 +348,7 @@ function ResumoRelatorio({ r, quemFechou, onIr }: { r: FormRelatorio; quemFechou
       vazio: c.sangrias.length === 0 && !r.vales?.length,
       alerta: sangriaSemMotivo(c.sangrias),
     },
-    { lugar: 'estoque', titulo: 'Estoque quente', resumo: resumoEstoque(c.estoqueQuente), vazio: !c.estoqueQuente.itens.some((i) => i.quantidade > 0) },
+    { lugar: 'estoque', titulo: 'Estoque quente', resumo: estoque, vazio: estoque === 'Nada contado' },
   ]
   return (
     <section className="cartao p-4 space-y-2" aria-label="Resumo do relatório">

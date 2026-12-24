@@ -16,7 +16,7 @@ import {
   Wallet,
   WifiOff,
 } from 'lucide-react'
-import { ROTAS_NOITE } from './lib/noite'
+import { ROTA_ESTOQUE, ROTAS_NOITE } from './lib/noite'
 import { aplicarTema, lerTemaSalvo } from './lib/theme'
 import { turnoDoFormulario } from './lib/turno'
 import { useAuth } from './lib/auth'
@@ -46,7 +46,8 @@ const Ajuda = lazy(() => import('./pages/Ajuda'))
 
 /**
  * /novo, /relatorios/novo e /enviar são as três abas da mesma tela (a noite), que continua montada
- * ao trocar de uma para outra: nada do que foi preenchido some.
+ * ao trocar de uma para outra: nada do que foi preenchido some. /estoque é a contagem das bebidas,
+ * que abre por cima dela.
  * O dono ainda abre dias antigos da manhã (?turno=manha), nas telas separadas: cada dia é uma tela
  * nova, sem levar valores nem rascunho de um dia para o outro.
  */
@@ -68,7 +69,8 @@ function EditarFechamentoDoRegistro() {
   return <NovoFechamento key={`editar-${id}`} />
 }
 
-const ABAS_DA_NOITE = Object.values(ROTAS_NOITE)
+/** As três abas e a contagem do estoque, que abre por cima delas. */
+const TELAS_DA_NOITE = [...Object.values(ROTAS_NOITE), ROTA_ESTOQUE]
 
 const abasDono = [
   { to: '/hoje', label: 'Hoje', icon: Home },
@@ -250,7 +252,7 @@ function Sistema() {
             <Route path="/" element={<Navigate to="/hoje" replace />} />
             <Route path="/hoje" element={noite ? <HojeNoite /> : <Hoje />} />
             <Route element={<FormularioDoDia />}>
-              {ABAS_DA_NOITE.map((p) => (
+              {TELAS_DA_NOITE.map((p) => (
                 <Route key={p} path={p} element={null} />
               ))}
             </Route>
@@ -290,7 +292,7 @@ function Sistema() {
         <div className="flex max-w-2xl mx-auto px-1">
           {abas.map(({ to, label, icon: Icon }) => {
             // As três abas da noite são o "Fechar" (mesmo a do relatório).
-            const ativa = ABAS_DA_NOITE.includes(pathname)
+            const ativa = TELAS_DA_NOITE.includes(pathname)
               ? to === '/novo'
               : pathname === to ||
                 pathname.startsWith(`${to}/`) ||

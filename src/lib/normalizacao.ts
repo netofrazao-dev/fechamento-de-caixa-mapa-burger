@@ -1,4 +1,5 @@
 import type { ConsumoItem, MarmitaItem, NovoFechamentoInput, RelatorioDiarioInput } from '../types/fechamento'
+import { itemContado, quantidadeContada } from './estoque'
 import { arredondarCentavos } from './moeda'
 import { tipoDaSangria } from './sangrias'
 
@@ -50,8 +51,12 @@ export function normalizarRelatorio(input: RelatorioDiarioInput): RelatorioDiari
     sangrias: input.sangrias
       .map((s) => ({ valor: dinheiro(s.valor), motivo: texto(s.motivo, 200), tipo: tipoDaSangria(s) }))
       .filter((s) => s.valor > 0 || s.motivo),
+    // Só o que foi contado (com zero também); relatórios antigos guardavam todos os produtos com 0.
     estoqueQuente: {
-      itens: input.estoqueQuente.itens.map((i) => ({ produto: i.produto, quantidade: inteiro(i.quantidade) })),
+      itens: input.estoqueQuente.itens.flatMap((i) => {
+        const q = quantidadeContada({ ...i, quantidade: inteiro(i.quantidade) })
+        return q === null ? [] : [itemContado(i.produto, q)]
+      }),
     },
     responsavel: nomePessoa(input.responsavel),
   }

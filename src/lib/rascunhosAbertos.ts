@@ -3,7 +3,7 @@ import { lerRascunho, limparRascunho } from './draft'
 import { dataValida } from './vales'
 import { calcularResultado } from './calculations'
 import { parametroTurno } from './turno'
-import type { Ajuste, DadosBrendi, DadosLC } from '../types/fechamento'
+import type { Ajuste, DadosBrendi, DadosLC, EstoqueItem } from '../types/fechamento'
 
 /**
  * Rascunhos de fechamento e relatório que ainda não foram salvos — deste
@@ -204,4 +204,13 @@ export function caixaDoRascunho(dados: Record<string, unknown>): number {
     totalLCSistema: num(dados.totalLCSistema),
     ajuste: { tipo: null, valor: 0 } as Ajuste,
   }).totalCaixa
+}
+
+/** O que já foi contado do estoque num rascunho de relatório (para mostrar "8 de 15 contados"). */
+export function estoqueDoRascunho(dados: Record<string, unknown>): EstoqueItem[] {
+  const itens = (dados.estoqueQuente as { itens?: unknown } | null | undefined)?.itens
+  if (!Array.isArray(itens)) return []
+  return (itens as Partial<EstoqueItem>[]).flatMap((i) =>
+    typeof i?.produto === 'string' ? [{ produto: i.produto, quantidade: num(i.quantidade), ...(i.contado ? { contado: true as const } : {}) }] : [],
+  )
 }

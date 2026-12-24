@@ -8,7 +8,7 @@ import MiniaturasPrints from '../components/MiniaturasPrints'
 import NotaMadrugada from '../components/NotaMadrugada'
 import Secao from '../components/Secao'
 import { BotaoExcluir, CaixaErro } from '../components/Avisos'
-import { AvisosSincronia, LinhaSincronia } from '../components/StatusSincronia'
+import { AvisoConflitos, AvisosSincronia, LinhaSincronia } from '../components/StatusSincronia'
 import { SeloManha } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { comMarmitasDoRelatorio, formatarMoeda, totalMarmitas } from '../lib/calculations'
@@ -28,6 +28,7 @@ import { diaDoTurno, DO_TURNO, hojeDaLoja, parametroTurno, turnoDoFormulario } f
 import { useAtualizarAoVoltar, useEsquecerAvisoDaNavegacao } from '../lib/useAtualizarAoVoltar'
 import { useFormRelatorio } from '../lib/useFormRelatorio'
 import { usePrintsDoFechamento } from '../lib/usePrintsDoFechamento'
+import { useProdutosEstoque } from '../lib/useProdutosEstoque'
 import { dataValida } from '../lib/vales'
 import type { Fechamento } from '../types/fechamento'
 
@@ -58,6 +59,7 @@ export default function RelatorioForm() {
   const { c, mudar, turno, registro, dataDocumento, sinc, jaSalvo, pronto, erroCarregar } = form
   const { data, marmitas, sangrias, responsavel, imagem1, imagem2, aberturaCaixa, fechamentoCaixa, quantidadeVendida } = c
   const noite = turno === 'noite'
+  const produtos = useProdutosEstoque()
   const idRegistro = id ?? sinc.estado.banco?.id ?? null
 
   // Mexeu no nome aqui: não volta sozinho para o de quem fechou o caixa enquanto escreve outro.
@@ -340,7 +342,7 @@ export default function RelatorioForm() {
         </div>
       )}
 
-      <AvisosSincronia estado={sinc.estado} nome="relatório" onFecharChegou={sinc.limparAviso} onDescartar={descartarAlteracoes} />
+      <AvisosSincronia estado={sinc.estado} nome="relatório" onDescartar={descartarAlteracoes} />
 
       <section className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-3">
         {turno === 'manha' && <SeloManha />}
@@ -456,6 +458,7 @@ export default function RelatorioForm() {
         erroVales={form.erroVales}
         onValesMudou={form.onValesMudou}
         marmitasNoFechamento={marmitasNoFechamento}
+        produtos={produtos}
         prints={
           <Secao
             titulo="Prints (PDF WhatsApp)"
@@ -524,7 +527,8 @@ export default function RelatorioForm() {
       )}
 
       <div className="fixed bottom-[calc(3.5rem+env(safe-area-inset-bottom))] left-0 right-0 z-10 bg-white/95 dark:bg-gray-900/95 backdrop-blur border-t border-gray-100 dark:border-gray-800 p-3">
-        <div className="max-w-2xl mx-auto px-1 pb-1.5 min-h-[1rem]">
+        <div className="max-w-2xl mx-auto px-1 pb-1.5 min-h-[1rem] space-y-1.5">
+          <AvisoConflitos sincs={[sinc]} />
           <LinhaSincronia estado={sinc.estado} />
         </div>
         <div className="max-w-2xl mx-auto flex gap-2">
