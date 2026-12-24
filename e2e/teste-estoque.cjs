@@ -98,6 +98,7 @@ const BEBIDAS = ['Coca KS', 'Mini energético', 'Coca Normal 350ml', 'Coca Zero 
   await pc.noite.abas.waitFor()
   await pc.page.getByRole('button', { name: /^Estoque quente/ }).click()
   const campo = (bebida) => pc.page.getByLabel(`Quantidade de ${bebida}`)
+  await esperarAte(async () => await campo('Coca KS').inputValue() === '24', 'a contagem aparecer no PC')
   ok(await campo('Coca KS').inputValue() === '24' && await campo('Coca Normal 350ml').inputValue() === '0' && await campo('Coca Zero 350ml').inputValue() === '', 'PC mostra o contado, o zero e o que ainda falta contar')
   // O PC vai preenchendo outra coisa enquanto o celular continua contando.
   await pc.page.getByRole('button', { name: /^Cortesia a clientes/ }).click()

@@ -128,6 +128,7 @@ const relat = (extra = {}) => ({ id: uid(), data: NOITE, turno: 'noite', created
     await n.page.waitForTimeout(1800) // manda o rascunho para a nuvem
     await n.page.reload()
     await n.esperar('Continuando de onde você parou')
+    await n.tela.esperarSituacao('Enviar', 'Falta enviar')
     v((await n.tela.aqui()) === 'Relatório' && (await n.situacoes()) === 'Preenchendo | Preenchendo | Falta enviar' && db.fechamentos.length + db.relatorios.length === 0, 'recarregar a página no meio não perde nada, nem a aba (e nada foi salvo ainda)')
 
     await n.tela.ir('Enviar')
@@ -155,6 +156,7 @@ const relat = (extra = {}) => ({ id: uid(), data: NOITE, turno: 'noite', created
     const pc = await aparelho(db, { viewport: { width: 1280, height: 900 } })
     await pc.page.goto(`${BASE}/enviar`)
     await pc.esperar('Noite entregue')
+    for (const parte of ['Fechamento', 'Relatório']) await pc.tela.esperarSituacao(parte, 'Salvo')
     v((await pc.situacoes()) === 'Salvo | Salvo | Enviado', 'no outro aparelho a noite também aparece enviada')
     await pc.tela.ir('Relatório')
     await pc.estoque('Coca KS', 15)

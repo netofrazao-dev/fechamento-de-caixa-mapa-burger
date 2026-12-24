@@ -37,7 +37,7 @@ const vale = (f, data, valor) => ({ id: uid(), funcionario: f.nome, funcionario_
   page.on('pageerror', (e) => erros.push(e.message))
   page.on('console', (m) => { if (/Content Security Policy|Refused to/i.test(m.text())) csp.push(m.text()) })
   await context.route(`${BASE}/**`, async (route) => {
-    const resp = await route.fetch(); const headers = { ...resp.headers() }
+    const resp = await route.fetch({ maxRetries: 3 }); const headers = { ...resp.headers() }
     if ((headers['content-type'] || '').includes('text/html')) headers['content-security-policy'] = CSP
     await route.fulfill({ response: resp, headers })
   })
@@ -160,6 +160,7 @@ const vale = (f, data, valor) => ({ id: uid(), funcionario: f.nome, funcionario_
 
     await page.goto(`${BASE}/hoje`)
     await esperar('Preenchendo · caixa até agora')
+    await esperar('Falta conferir, salvar e enviar.')
     const t = await texto()
     ok(/Fechamento\s+Preenchendo · caixa até agora R\$ 400\.000,00/.test(t), 'Hoje: fechamento começado aparece com o caixa até agora')
     ok(/Relatório\s+Preenchendo · guardado/.test(t) && t.includes('Falta conferir, salvar e enviar.'), 'Hoje: relatório começado também, e o cartão diz o que falta')

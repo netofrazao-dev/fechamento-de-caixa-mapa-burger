@@ -124,7 +124,9 @@ const relat = (extra = {}) => ({ id: uid(), data: HOJE, turno: 'noite', created_
     v(true, 'PC: as duas fotos tiradas no celular chegam sozinhas (na aba Enviar, sem sair dela)')
     await pc.tela.soSalvar('Fechamento salvo.')
     const f = db.fechamentos[0]
-    v(db.fechamentos.length === 1 && jpeg(f.imagem1) && jpeg(f.imagem2) && f.imagem1 !== f.imagem2 && !db.rascunhos.some((r) => r.chave.startsWith('mapa-burger-foto-')),
+    const copias = () => db.rascunhos.filter((r) => r.chave.startsWith('mapa-burger-foto-')).length
+    for (let i = 0; i < 50 && copias() > 0; i++) await pc.page.waitForTimeout(100) // (saem em segundo plano)
+    v(db.fechamentos.length === 1 && jpeg(f.imagem1) && jpeg(f.imagem2) && f.imagem1 !== f.imagem2 && copias() === 0,
       'fechamento salvo com os dois prints (e a cópia que ficava no rascunho sai)')
 
     await cel.page.goto(`${BASE}/fechamento/${f.id}`)

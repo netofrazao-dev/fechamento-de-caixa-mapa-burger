@@ -23,7 +23,7 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   page.on('console', (m) => { if (/Content Security Policy|Refused to/i.test(m.text())) violacoesCsp.push(m.text()) })
 
   await context.route(`${BASE}/**`, async (route) => {
-    const resp = await route.fetch()
+    const resp = await route.fetch({ maxRetries: 3 }) // o servidor local às vezes derruba uma conexão parada
     const headers = { ...resp.headers() }
     if ((headers['content-type'] || '').includes('text/html')) headers['content-security-policy'] = CSP
     await route.fulfill({ response: resp, headers })
@@ -210,7 +210,7 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   ok((await campo('PIX').first().inputValue()) === '7,00', 'e o rascunho de 02/11 fica separado')
   await page.getByRole('button', { name: 'Começar do zero' }).click()
   await Promise.all([page.waitForEvent('load'), page.getByRole('alertdialog').getByRole('button', { name: 'Sim, apagar' }).click()])
-  await tela.parte('Fechamento').waitFor()
+  await tela.esperarSituacao('Fechamento', 'Falta preencher')
   ok(!(await texto()).includes('Continuando de onde') && (await campo('PIX').first().inputValue()) === '' && (await tela.situacao('Fechamento')) === 'Falta preencher' && !db.rascunhos.some((r) => r.chave.includes('fechamento-do-dia-2026-11-02')),
     '"Começar do zero" (com confirmação) apaga o rascunho daquela noite, aqui e na nuvem')
 
