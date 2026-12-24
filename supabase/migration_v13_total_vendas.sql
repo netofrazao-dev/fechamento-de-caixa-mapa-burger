@@ -4,7 +4,8 @@
 --  O LC mostra um "Total de vendas" que já desconta a abertura do
 --  caixa e o resto. O fechamento passa a guardar esse valor, e o
 --  sistema calcula:
---      Total de vendas do dia = Total de vendas do LC + Total Brendi
+--      Total de vendas do dia = Total de vendas do LC + tudo do Brendi
+--      (PIX, cartões e dinheiro)
 --  (no Brendi tudo é venda: não tem abertura de caixa).
 --  Fechamentos antigos ficam com 0 (= não informado).
 --

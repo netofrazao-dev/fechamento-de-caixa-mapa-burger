@@ -382,7 +382,7 @@ export default function NovoFechamento() {
         observacoes={observacoes}
         onObservacoesChange={setObservacoes}
       />
-      <VendasDiaCard totalVendasLC={totalVendasLC} onTotalVendasLCChange={setTotalVendasLC} totalBrendi={resultado.totalBrendi} />
+      <VendasDiaCard totalVendasLC={totalVendasLC} onTotalVendasLCChange={setTotalVendasLC} brendi={brendi} />
 
       <div ref={alertasRef} className="space-y-3 scroll-mb-44">
         {erro && (

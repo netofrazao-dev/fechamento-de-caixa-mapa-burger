@@ -61,7 +61,7 @@ login da cozinha foi descontinuada; essa migração tira a tabela de estragos da
 
 **K. Total de vendas:** rode `migration_v13_total_vendas.sql` (depois da v10). O fechamento ganha o campo
 **Total de vendas (LC)**: o valor "Total de vendas" que o LC mostra (ele já desconta a abertura do caixa).
-O sistema calcula **Total de vendas do dia = Total de vendas do LC + Total Brendi** e mostra isso no
+O sistema calcula **Total de vendas do dia = Total de vendas do LC + todos os valores do Brendi (com o dinheiro)** e mostra isso no
 fechamento, nos PDFs e nos resumos da semana e do mês. **Precisa dessa migração** para salvar fechamentos
 nesta versão. Fechamentos antigos ficam sem o total de vendas (aparece "—").
 

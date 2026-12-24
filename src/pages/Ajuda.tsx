@@ -126,7 +126,7 @@ export default function Ajuda() {
         <div className="space-y-1.5">
           <p className="titulo-bloco">4. Total de vendas</p>
           <ul className="space-y-1.5 list-disc pl-5">
-            <Campo nome="Total de vendas (LC)">o valor "Total de vendas" que o LC mostra. O sistema soma com o Brendi.</Campo>
+            <Campo nome="Total de vendas (LC)">o valor "Total de vendas" que o LC mostra. O sistema soma com tudo do Brendi, inclusive o dinheiro.</Campo>
           </ul>
         </div>
         <Dica>

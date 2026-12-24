@@ -64,14 +64,20 @@ const DIA = '2026-11-03'
   ok((await n.texto()).includes('Turno da noite') && (await n.page.getByRole('radio', { name: 'Manhã' }).count()) === 0, 'turno da noite fixo (sem escolher manhã)')
   await n.preencher(n.campo('Dinheiro no fechamento'), '300')
   await n.preencher(n.campo('PIX').first(), '200')
-  await n.preencher(n.campo('Total LC Sistema'), '500')
+  await n.page.getByRole('button', { name: /^2\. Brendi/ }).click()
+  await n.preencher(n.campo('PIX').nth(1), '60')
+  await n.preencher(n.campo('Dinheiro'), '40')
+  await n.preencher(n.campo('Total LC Sistema'), '460')
   await n.preencher(n.campo('Total de vendas (LC)'), '450')
   await n.esperar('CAIXA FECHOU')
+  ok(/Vendas LC R\$ 450,00 \+ Brendi R\$ 100,00\s+R\$ 550,00/.test(await n.texto()), 'total de vendas = LC 450 + tudo do Brendi (PIX 60 + dinheiro 40) = R$ 550,00')
   const [recibo] = await Promise.all([n.page.waitForEvent('download'), n.page.getByRole('button', { name: 'Salvar e gerar PDF' }).click()])
   ok(recibo.suggestedFilename() === `fechamento_${DIA}_noite.pdf`, 'recibo da noite baixado: ' + recibo.suggestedFilename())
   await n.esperar('Fechamento salvo.')
   const f = db.fechamentos.find((x) => x.data === DIA)
   ok(f && f.turno === 'noite' && f.total_lc === 500 && f.total_vendas_lc === 450, 'gravado como turno da noite (LC 500, vendas 450)')
+  ok(f && f.total_brendi === 60 && f.total_caixa === 560 && f.total_sistema === 560, 'a conta do caixa não mudou: dinheiro do Brendi só no sistema (560 = 560)')
+  ok(/\+ Brendi \(com o dinheiro\)\s+R\$ 100,00/.test(await n.texto()) && /= Total de vendas do dia\s+R\$ 550,00/.test(await n.texto()), 'detalhe: vendas do Brendi R$ 100,00 e total de vendas R$ 550,00')
   ok((await n.texto()).includes('Noite') && (await n.page.getByRole('button', { name: 'Excluir fechamento' }).count()) === 0 &&
     !(await n.texto()).includes('Histórico de alterações'), 'detalhe: selo "Noite", sem excluir e sem auditoria (são do dono)')
 
@@ -106,7 +112,7 @@ const DIA = '2026-11-03'
   ok(pdf.suggestedFilename().startsWith('Mapa-Burger_relatorio-da-noite_'), 'PDF da noite: ' + pdf.suggestedFilename())
   await pdf.saveAs(`${SHOTS}/noite.pdf`)
   const tPdf = execSync(`pdftotext -layout ${SHOTS}/noite.pdf -`).toString().replace(/ /g, ' ')
-  ok(/Relatório da noite/.test(tPdf) && /TOTAL DE VENDAS DA NOITE/.test(tPdf) && /R\$ 450,00/.test(tPdf) && !/MARMITAS VENDIDAS/.test(tPdf) && /Neto/.test(tPdf),
+  ok(/Relatório da noite/.test(tPdf) && /TOTAL DE VENDAS DA NOITE/.test(tPdf) && /= Total de vendas do dia\s+R\$ 550,00/.test(tPdf) && !/MARMITAS VENDIDAS/.test(tPdf) && /Neto/.test(tPdf),
     'PDF: "Relatório da noite", total de vendas da noite, vale do Neto e sem marmitas')
 
   console.log('4. Ajuda')

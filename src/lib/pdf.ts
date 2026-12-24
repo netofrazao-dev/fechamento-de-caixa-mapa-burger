@@ -1,7 +1,7 @@
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import type { ConsumoItem, Fechamento, RelatorioDiario, Sangria, StatusFechamento } from '../types/fechamento'
-import { agregarVendasPorPrato, formatarMoeda, STATUS_LABEL, totalMarmitas, totalVendasDoDia } from './calculations'
+import { agregarVendasPorPrato, formatarMoeda, STATUS_LABEL, totalMarmitas, totalVendasDoDia, vendasDoBrendi } from './calculations'
 import { semAcento } from './texto'
 import { descricaoVale, infoTipoSangria, resumoSangrias, tipoDaSangria, type RetiradasPeriodo, type ValeDaSangria } from './sangrias'
 import { centralizar, COLUNAS_RECIBO, linhaComValor, quebrarTexto, separadorTexto } from './reciboTexto'
@@ -171,7 +171,7 @@ function escreverFechamento(r: ReciboTermico, f: Fechamento) {
   if (vendas !== null) {
     r.linha('VENDAS DO DIA', { negrito: true })
     r.linhaValor('Total vendas LC', f.totalVendasLC)
-    r.linhaValor('Total Brendi', f.resultado.totalBrendi)
+    r.linhaValor('Brendi (com dinheiro)', vendasDoBrendi(f.brendi))
     r.espaco(1)
     r.linhaTexto('TOTAL DE VENDAS', formatarMoeda(vendas), { negrito: true })
     r.separador()
@@ -427,7 +427,7 @@ export async function gerarPdfMensal(params: {
   y = faixaSituacao(doc, margem, y, larguraUtil, linhas.length ? `${textos.prefixo}: ${situacao.titulo}` : 'SEM FECHAMENTOS NO PERÍODO', linhas.length ? situacao.status : null)
 
   // Cards
-  // Total de vendas = soma, dia a dia, do "Total de vendas" do LC + Total Brendi.
+  // Total de vendas = soma, dia a dia, do "Total de vendas" do LC + vendas do Brendi (com o dinheiro).
   // (O total do caixa não é somado: o dinheiro contado na gaveta tem o troco de abertura dentro.)
   const vendas = vendasDoPeriodo(fechamentos)
   const cards = [
@@ -1114,7 +1114,7 @@ export async function gerarPdfWhatsApp(params: {
   }
 
   // Os totais do caixa e do sistema ficam só na conferência (página 2), do jeito que foram preenchidos.
-  // Total de vendas do dia = "Total de vendas" do LC + Total Brendi (só quando o do LC foi informado).
+  // Total de vendas do dia = "Total de vendas" do LC + vendas do Brendi (só quando o do LC foi informado).
   const vendasDoDia = vendasDosFechamentos(fechamentos)
   const cards = [
     ...(vendasDoDia !== null ? [{ label: noite ? 'Total de vendas da noite' : 'Total de vendas do dia', valor: formatarMoeda(vendasDoDia) }] : []),
@@ -1258,7 +1258,7 @@ export async function gerarPdfWhatsApp(params: {
       y = tituloSecaoPdf(doc, `Total de vendas do dia${sufixo}`, y, margem, larguraUtil)
       const vendasLinhas: [string, string][] = [
         linha('Total de vendas no LC (já sem a abertura do caixa)', f.totalVendasLC),
-        linha('+ Total Brendi', f.resultado.totalBrendi),
+        linha('+ Brendi (PIX, cartões e dinheiro)', vendasDoBrendi(f.brendi)),
         linha('= Total de vendas do dia', vendasF),
       ]
       autoTable(doc, {
@@ -1342,7 +1342,7 @@ export async function gerarPdfWhatsApp(params: {
       f.resultado.totalBrendi,
       margem + meia + 6,
       [
-        f.brendi.dinheiro ? `Dinheiro do Brendi: ${formatarMoeda(f.brendi.dinheiro)} (vai só para o sistema).` : '',
+        f.brendi.dinheiro ? `Dinheiro do Brendi: ${formatarMoeda(f.brendi.dinheiro)} (não entra neste total).` : '',
         f.brendiObs ? `Observação: ${f.brendiObs}` : '',
       ]
         .filter(Boolean)

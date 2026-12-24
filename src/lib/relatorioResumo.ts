@@ -55,7 +55,7 @@ export function notaDinheiroGaveta(fechamentos: Fechamento[]): string | null {
 }
 
 /**
- * Total de vendas de um período: soma, dia a dia, "Total de vendas" do LC + Total Brendi.
+ * Total de vendas de um período: soma, dia a dia, "Total de vendas" do LC + vendas do Brendi (com o dinheiro).
  * Dia sem o total de vendas do LC (fechamentos antigos) fica de fora e é contado em diasSem.
  */
 export function vendasDoPeriodo(fechamentos: Fechamento[]): { total: number; diasCom: number; diasSem: number } {
