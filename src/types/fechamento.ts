@@ -105,6 +105,12 @@ export interface Fechamento {
   brendiObs: string
   /** Quem fechou o caixa ('' nos fechamentos antigos, de antes de marcar o nome). */
   responsavel: string
+  /**
+   * Prints (base64): 1 = monitor LC, 2 = resumo Brendi. Pesados: só vêm ao abrir o fechamento para editar;
+   * nas listas ficam de fora (use buscarPrintsDoFechamento).
+   */
+  imagem1?: string | null
+  imagem2?: string | null
 
   resultado: ResultadoCalculado
 }
@@ -127,6 +133,9 @@ export interface NovoFechamentoInput {
   brendiObs?: string
   /** Quem está fechando o caixa. */
   responsavel?: string
+  /** Prints (base64): 1 = monitor LC, 2 = resumo Brendi. */
+  imagem1?: string | null
+  imagem2?: string | null
 }
 
 // ============================================================
@@ -181,7 +190,7 @@ export interface RelatorioDiario {
 
   estoqueQuente: EstoqueSnapshot
 
-  /** Prints/imagens anexadas (base64) — só entram no PDF de envio, não na impressão. */
+  /** Prints dos relatórios antigos (base64). Agora os prints são colocados no fechamento. */
   imagem1?: string | null
   imagem2?: string | null
 

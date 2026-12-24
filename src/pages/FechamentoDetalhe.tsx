@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { Banknote, CheckCircle2, ChevronDown, FileDown, FileText, History, Pencil, PieChart, Scale, Smartphone, Store, TrendingUp, UtensilsCrossed, type LucideIcon } from 'lucide-react'
+import { Banknote, CheckCircle2, ChevronDown, FileDown, FileText, History, Image as ImageIcon, Pencil, PieChart, Scale, Smartphone, Store, TrendingUp, UtensilsCrossed, type LucideIcon } from 'lucide-react'
 import { buscarFechamentoPorId, excluirFechamento } from '../lib/fechamentoService'
 import { buscarRelatorioDoDia } from '../lib/relatorioService'
 import { listarValesDoDia } from '../lib/valeService'
@@ -18,6 +18,8 @@ import { DO_TURNO, parametroTurno } from '../lib/turno'
 import { BotaoExcluir, CaixaErro } from '../components/Avisos'
 import BarrasHorizontais from '../components/graficos/BarrasHorizontais'
 import { IconeBloco, SeloManha } from '../components/ui'
+import MiniaturasPrints from '../components/MiniaturasPrints'
+import { listaDePrints, usePrintsDoFechamento } from '../lib/usePrintsDoFechamento'
 import { formasDePagamento, notaDinheiroGaveta } from '../lib/relatorioResumo'
 import type { Fechamento, MarmitaItem, RegistroAuditoria, Sangria, Vale } from '../types/fechamento'
 
@@ -32,6 +34,7 @@ export default function FechamentoDetalhe() {
   useEsquecerAvisoDaNavegacao(Boolean(salvo))
 
   const [f, setF] = useState<Fechamento | null>(null)
+  const prints = listaDePrints(usePrintsDoFechamento(f).prints)
   const [erro, setErro] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   // Fechamento novo já baixa o recibo ao salvar: mostra a dica do papel junto.
@@ -270,6 +273,12 @@ export default function FechamentoDetalhe() {
         )}
       </Bloco>
 
+      {prints.length > 0 && (
+        <Bloco icone={ImageIcon} titulo="Prints">
+          <MiniaturasPrints prints={prints} />
+        </Bloco>
+      )}
+
       {/* Marmitas: só nos dias antigos da manhã. */}
       {marmitasDoDia.length > 0 && (
         <Bloco icone={UtensilsCrossed} titulo={`Marmitas vendidas · ${totalMarmitas(marmitasDoDia)}`}>
@@ -329,7 +338,7 @@ export default function FechamentoDetalhe() {
         <div className="pt-2 flex">
           <BotaoExcluir
             rotulo="Excluir fechamento"
-            descricao={`Excluir o fechamento de ${formatarDataBr(f.data)}? Ele some do histórico e dos relatórios (fica só uma cópia na auditoria).`}
+            descricao={`Excluir o fechamento de ${formatarDataBr(f.data)}? Ele some do histórico e dos relatórios, e os prints são apagados (fica só uma cópia dos valores na auditoria).`}
             onExcluir={async () => {
               try {
                 await excluirFechamento(f.id)

@@ -71,7 +71,13 @@ export interface ConteudoFechamento {
   brendiObs: string
   /** Quem está fechando o caixa. */
   responsavel: string
+  /** Prints: data URL no aparelho, ou "foto:<assinatura>" no rascunho da nuvem. */
+  imagem1: string | null
+  imagem2: string | null
 }
+
+/** Os dois prints do fechamento (vão no PDF do WhatsApp do relatório). */
+export const NOMES_PRINTS = { imagem1: 'Print monitor LC', imagem2: 'Print resumo Brendi' } as const
 
 /**
  * idempotente = os dois lados podem já conter as mesmas contagens (rascunho
@@ -135,6 +141,8 @@ export const FECHAMENTO_VAZIO = (data: string): ConteudoFechamento => ({
   suprimentoObs: '',
   brendiObs: '',
   responsavel: '',
+  imagem1: null,
+  imagem2: null,
 })
 
 // ─── Comparação ───────────────────────────────────────────────
@@ -437,6 +445,8 @@ export function completarFechamento(c: Partial<ConteudoFechamento> | null | unde
     suprimentoObs: typeof x.suprimentoObs === 'string' ? x.suprimentoObs : '',
     brendiObs: typeof x.brendiObs === 'string' ? x.brendiObs : '',
     responsavel: typeof x.responsavel === 'string' ? x.responsavel : '',
+    imagem1: typeof x.imagem1 === 'string' && x.imagem1 ? x.imagem1 : null,
+    imagem2: typeof x.imagem2 === 'string' && x.imagem2 ? x.imagem2 : null,
   }
 }
 
@@ -488,6 +498,8 @@ export function mesclarFechamento(
       mesclarValor(base.brendiObs, meu.brendiObs, deles.brendiObs, (x, y) => x.trim() === y.trim()),
     ),
     responsavel: a.campo('Quem fechou o caixa', mesclarValor(base.responsavel, meu.responsavel, deles.responsavel)),
+    imagem1: a.campo(NOMES_PRINTS.imagem1, mesclarFoto(base.imagem1, meu.imagem1, deles.imagem1)),
+    imagem2: a.campo(NOMES_PRINTS.imagem2, mesclarFoto(base.imagem2, meu.imagem2, deles.imagem2)),
   }
   return { resultado, deFora: a.deFora, conflitos: a.conflitos }
 }

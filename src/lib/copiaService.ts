@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { baixarArquivo } from './arquivos'
+import { COLUNAS_FECHAMENTO } from './fechamentoService'
 import { COLUNAS_LISTA } from './relatorioService'
 
 export interface CopiaAutomatica {
@@ -15,7 +16,7 @@ export interface CopiaAutomatica {
  * A ordem precisa ser única por linha: com empate, uma linha pode sumir na troca de página.
  */
 export const TABELAS: { nome: string; ordem: string[]; colunasSemImagens?: string }[] = [
-  { nome: 'fechamentos', ordem: ['data', 'id'] },
+  { nome: 'fechamentos', ordem: ['data', 'id'], colunasSemImagens: COLUNAS_FECHAMENTO },
   { nome: 'sangrias', ordem: ['created_at', 'id'] },
   { nome: 'relatorios', ordem: ['data', 'id'], colunasSemImagens: COLUNAS_LISTA },
   { nome: 'vales', ordem: ['data', 'id'] },

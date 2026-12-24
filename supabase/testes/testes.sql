@@ -276,6 +276,8 @@ with d as (delete from fechamentos where data = '2026-10-26' returning 1)
 select public.t_confere((select count(*) = 0 from d), 'noite não exclui fechamento');
 update fechamentos set responsavel = 'Brenner' where data = '2026-10-26' and turno = 'noite';
 select public.t_confere((select responsavel = 'Brenner' from fechamentos where data = '2026-10-26' and turno = 'noite'), 'noite marca quem fechou o caixa');
+update fechamentos set imagem1 = 'data:image/jpeg;base64,PRINTLC', imagem2 = 'data:image/jpeg;base64,PRINTBRENDI' where data = '2026-10-26' and turno = 'noite';
+select public.t_confere((select imagem1 like '%PRINTLC' and imagem2 like '%PRINTBRENDI' from fechamentos where data = '2026-10-26' and turno = 'noite'), 'noite coloca os dois prints no fechamento');
 select public.t_confere((select string_agg(nome, ', ' order by nome) = 'Brenner, Diogo, Luciano, Neto' from funcionarios where fecha_caixa and ativo),
   'noite vê os nomes de quem fecha o caixa (e a migração já marcou os quatro)');
 insert into relatorios (data, turno, consumo_loja_motoboys) values ('2026-10-26', 'noite', '[{"pessoa": "Motoboy", "item": "Coca", "valor": 6}]');
@@ -325,6 +327,21 @@ select public.t_confere((select string_agg(nome, ', ' order by lower(nome)) = 'B
 update funcionarios set fecha_caixa = false where nome = 'Diogo';
 \i migration_v16_quem_fechou.sql
 select public.t_confere((select not fecha_caixa from funcionarios where nome = 'Diogo'), 'rodar de novo não desfaz o que foi mudado em Cadastros');
+rollback;
+
+-- ---------------- Prints no fechamento (v17) ----------------
+begin;
+insert into fechamentos (data, turno, total_lc, total_brendi, total_caixa, total_sistema, diferenca_original, diferenca_final, status, imagem1)
+  values ('2026-10-27', 'noite', 0, 0, 0, 0, 0, 0, 'fechou', 'data:image/jpeg;base64,PRINTLC');
+select public.t_confere((select count(*) = 1 from auditoria where tabela = 'fechamentos' and operacao = 'insert' and depois ->> 'data' = '2026-10-27' and not depois ? 'imagem1' and not depois ? 'imagem2'),
+  'auditoria do fechamento não copia os prints');
+update fechamentos set imagem2 = 'data:image/jpeg;base64,PRINTBRENDI' where data = '2026-10-27';
+select public.t_confere((select depois ->> 'imagens_alteradas' = 'true' and not depois ? 'imagem2' from auditoria where tabela = 'fechamentos' and operacao = 'update' order by id desc limit 1),
+  'trocar só o print fica registrado (sem copiar a imagem)');
+select public.t_deve_falhar($$update fechamentos set imagem1 = repeat('x', 4000001) where data = '2026-10-27'$$, 'fechamentos_imagens_tamanho', 'print grande demais não entra');
+select gerar_copia_seguranca('teste');
+select public.t_confere((select dados::text not like '%PRINTLC%' and dados::text not like '%PRINTBRENDI%' and dados -> 'fechamentos' @> '[{"data": "2026-10-27"}]' from copias_seguranca order by id desc limit 1),
+  'cópia automática leva o fechamento sem os prints');
 rollback;
 
 -- ---------------- Cópias de segurança (v6) ----------------

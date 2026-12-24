@@ -52,6 +52,8 @@ export function mudancasFechamento(r: RegistroAuditoria): string[] {
     const igual = CAMPOS_TEXTO.has(campo) ? JSON.stringify(a ?? null) === JSON.stringify(d ?? null) : Number(a) === Number(d)
     if (!igual) mudancas.push(`${rotulo}: ${valorLegivel(campo, a)} → ${valorLegivel(campo, d)}`)
   }
+  // A auditoria não guarda a imagem, só que ela mudou.
+  if (r.depois.imagens_alteradas) mudancas.push('Prints alterados')
   return mudancas
 }
 

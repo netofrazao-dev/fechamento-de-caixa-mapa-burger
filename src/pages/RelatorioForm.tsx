@@ -1,22 +1,17 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   Banknote,
   Bike,
-  Camera,
   CheckCircle2,
   Coffee,
   CupSoda,
   Gift,
   Image as ImageIcon,
-  ImagePlus,
-  Images,
   Info,
-  Loader2,
   Printer,
   Users,
   UtensilsCrossed,
-  X,
 } from 'lucide-react'
 import {
   adaptadorRelatorio,
@@ -24,9 +19,11 @@ import {
   buscarRegistroRelatorio,
   excluirRelatorio,
 } from '../lib/relatorioService'
-import { listarFechamentos } from '../lib/fechamentoService'
+import { buscarPrintsDoFechamento, listarFechamentos } from '../lib/fechamentoService'
+import { listaDePrints, usePrintsDoFechamento, type PrintSalvo } from '../lib/usePrintsDoFechamento'
+import MiniaturasPrints from '../components/MiniaturasPrints'
 import { carregarPdf, DICA_PAPEL_80MM } from '../lib/pdfSobDemanda'
-import { mensagemErro } from '../lib/erros'
+import { ErroAmigavel, mensagemErro } from '../lib/erros'
 import { comMarmitasDoRelatorio, formatarMoeda, totalMarmitas } from '../lib/calculations'
 import ContadorPratos from '../components/ContadorPratos'
 import { BotaoExcluir, CaixaErro } from '../components/Avisos'
@@ -59,8 +56,12 @@ import { SeloManha } from '../components/ui'
 
 const ESTOQUE_VAZIO: EstoqueSnapshot = { itens: [] }
 
-/** Foto pronta para o PDF (a que ainda está chegando do outro aparelho fica de fora). */
-const fotoParaPdf = (v: string | null) => (v && !ehReferenciaFoto(v) ? v : null)
+/** Relatórios antigos têm os prints neles mesmos (agora são colocados no fechamento). */
+const NOMES_ANTIGOS = { imagem1: 'Print 1', imagem2: 'Print 2' }
+/** Foto que já está neste aparelho (a que ainda está chegando do outro fica de fora). */
+const fotoPronta = (v: string | null) => (v && !ehReferenciaFoto(v) ? v : null)
+const printsAntigos = (c: { imagem1: string | null; imagem2: string | null }): PrintSalvo[] =>
+  listaDePrints({ imagem1: fotoPronta(c.imagem1), imagem2: fotoPronta(c.imagem2) }, NOMES_ANTIGOS)
 
 export default function RelatorioForm() {
   const { id } = useParams<{ id: string }>()
@@ -221,6 +222,11 @@ export default function RelatorioForm() {
   }, [data, versaoDia, turno])
   const fechamentoAtual = fechamentoDoDia?.data === data ? fechamentoDoDia : undefined
   const fDia = fechamentoAtual?.f ?? null
+  // Os prints ficam no fechamento; os relatórios antigos têm os deles.
+  const printsDia = usePrintsDoFechamento(fDia)
+  const printsDoDia = listaDePrints(printsDia.prints)
+  const antigos = printsAntigos({ imagem1, imagem2 })
+  const totalPrints = printsDoDia.length + antigos.length
   // Com fechamento no dia, vale o dele. Sem fechamento, fica o que já estava salvo no relatório (relatórios antigos).
   const aberturaDoDia = fDia ? fDia.lc.dinheiroAbertura : aberturaCaixa
   const fechamentoDoDiaValor = fDia ? fDia.lc.dinheiroFechamento : fechamentoCaixa
@@ -365,7 +371,18 @@ export default function RelatorioForm() {
   /** Relatório do jeito que está agora (já com o que chegou do outro aparelho), para PDF e impressão. */
   async function relatorioAtual() {
     const c = comValoresDoFechamento(await sinc.conteudoAtualizado())
-    return { c, relatorio: { id: idRegistro ?? '', turno, ...c, imagem1: fotoParaPdf(c.imagem1), imagem2: fotoParaPdf(c.imagem2), createdAt: '', updatedAt: '' } }
+    return { c, relatorio: { id: idRegistro ?? '', turno, ...c, imagem1: fotoPronta(c.imagem1), imagem2: fotoPronta(c.imagem2), createdAt: '', updatedAt: '' } }
+  }
+
+  /** Prints do fechamento na hora do PDF (busca de novo: podem ter sido trocados agora há pouco). */
+  async function printsParaPdf(f: Fechamento | undefined): Promise<PrintSalvo[]> {
+    if (!f) return []
+    try {
+      return listaDePrints(await buscarPrintsDoFechamento(f.id))
+    } catch {
+      if (f.id === fDia?.id && printsDia.prints) return printsDoDia
+      throw new ErroAmigavel('Não consegui buscar os prints do fechamento. Confira a internet e toque em PDF WhatsApp de novo.')
+    }
   }
 
   async function imprimir() {
@@ -393,18 +410,18 @@ export default function RelatorioForm() {
       const { c, relatorio } = await relatorioAtual()
       // Foto tirada no outro aparelho que ainda está chegando: não gera o PDF sem ela.
       if ([c.imagem1, c.imagem2].some((v) => v && ehReferenciaFoto(v))) {
-        setErro('Uma foto que veio do outro aparelho ainda está chegando. Espere uns segundos (até ela aparecer em Anexos) e toque em PDF WhatsApp de novo.')
+        setErro('Uma foto que veio do outro aparelho ainda está chegando. Espere uns segundos (até ela aparecer em Prints) e toque em PDF WhatsApp de novo.')
         mostrarAlertas()
         return
       }
       const [doDia, pdf] = await Promise.all([buscarFechamentosDoDia(c.data), carregarPdf()])
       const fechamentos = comMarmitasDoRelatorio(doDia, [c])
-      const vales = await valesParaPdf(c.data)
+      const [vales, prints] = await Promise.all([valesParaPdf(c.data), printsParaPdf(fechamentos[0])])
       const resultado = await pdf.gerarPdfWhatsApp({
         relatorio,
         fechamentos,
         vales,
-        imagens: [relatorio.imagem1, relatorio.imagem2],
+        imagens: [...prints, ...printsAntigos(c)],
         compartilhar: true,
       })
       if (resultado === 'baixado') setInfo('PDF baixado. Agora é só anexar no WhatsApp.')
@@ -441,6 +458,12 @@ export default function RelatorioForm() {
   const estadoNavegacao = location.state as { salvo?: boolean; aviso?: string } | null
   const recemCriado = Boolean(estadoNavegacao?.salvo)
   const semana = diaDaSemana(data)
+  const resumoPrints =
+    totalPrints > 0
+      ? `${totalPrints} print${totalPrints > 1 ? 's' : ''}`
+      : !fechamentoAtual || (fDia && !printsDia.prints && !printsDia.erro)
+        ? 'Buscando...'
+        : 'Nenhum print'
 
   return (
     <div className="max-w-2xl mx-auto p-4 space-y-3 pb-44">
@@ -683,15 +706,29 @@ export default function RelatorioForm() {
       </Secao>
 
       <Secao
-        titulo="Anexos (PDF WhatsApp)"
+        titulo="Prints (PDF WhatsApp)"
         icone={ImageIcon}
-        resumo={[imagem1, imagem2].some(Boolean) ? `${[imagem1, imagem2].filter(Boolean).length} de 2 fotos` : 'Nenhuma foto'}
-        ajuda="Os 2 prints ou fotos que você manda por fora todo dia: tire a foto na hora ou escolha da galeria. Entram como páginas extras só no PDF para WhatsApp."
+        resumo={resumoPrints}
+        ajuda="Os prints são colocados no fechamento do caixa e aparecem aqui sozinhos. Entram como páginas extras só no PDF para WhatsApp."
       >
-        <div className="grid grid-cols-2 gap-3">
-          <AnexoImagem valor={imagem1} onChange={setImagem1} label="Print 1" onErro={setErro} />
-          <AnexoImagem valor={imagem2} onChange={setImagem2} label="Print 2" onErro={setErro} />
-        </div>
+        {totalPrints > 0 && (
+          <MiniaturasPrints
+            prints={[...printsDoDia, ...antigos]}
+            podeRemover={(nome) => antigos.some((p) => p.nome === nome)}
+            onRemover={(nome) => (nome === NOMES_ANTIGOS.imagem1 ? setImagem1(null) : setImagem2(null))}
+          />
+        )}
+        {printsDia.erro && <p className="text-sm text-amber-700 dark:text-amber-400">Não consegui carregar os prints agora (sem internet?).</p>}
+        <p className="text-sm text-gray-600 dark:text-gray-300">
+          {fDia ? 'Para colocar ou trocar um print, ' : `Ainda não há fechamento ${DO_TURNO[turno]} neste dia. Os prints são colocados lá: `}
+          <Link
+            to={fDia ? `/fechamento/${fDia.id}/editar` : `/novo?data=${data}${parametroTurno(turno)}`}
+            className="font-semibold underline"
+          >
+            {fDia ? 'edite o fechamento' : `fazer o fechamento ${DO_TURNO[turno]}`}
+          </Link>
+          .
+        </p>
       </Secao>
 
       <div ref={alertasRef} className="space-y-3 scroll-mb-44">
@@ -717,7 +754,7 @@ export default function RelatorioForm() {
         <div className="pt-2 flex">
           <BotaoExcluir
             rotulo="Excluir relatório"
-            descricao={`Excluir o relatório de ${formatarDataBr(data)}? Os prints anexados também são apagados.`}
+            descricao={`Excluir o relatório de ${formatarDataBr(data)}?${antigos.length > 0 ? ' Os prints que estão nele também são apagados.' : ''}`}
             onExcluir={async () => {
               try {
                 await excluirRelatorio(idRegistro)
@@ -765,153 +802,6 @@ export default function RelatorioForm() {
           </button>
         </div>
       </div>
-    </div>
-  )
-}
-
-function lerComoBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(reader.result as string)
-    reader.onerror = reject
-    reader.readAsDataURL(file)
-  })
-}
-
-/** Redimensiona/comprime a imagem (canvas) antes de guardar, pra não pesar no banco. */
-function comprimirImagem(dataUrl: string, larguraMaxima = 1400, qualidade = 0.82): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const img = new Image()
-    img.onload = () => {
-      // Limita a largura e também a altura (foto de celular em pé é bem alta).
-      const alturaMaxima = Math.round(larguraMaxima * 1.45)
-      const escala = Math.min(larguraMaxima / img.naturalWidth, alturaMaxima / img.naturalHeight, 1)
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.round(img.naturalWidth * escala)
-      canvas.height = Math.round(img.naturalHeight * escala)
-      const ctx = canvas.getContext('2d')
-      if (!ctx) {
-        resolve(dataUrl)
-        return
-      }
-      // JPEG não tem transparência: sem fundo branco, partes transparentes do print ficariam pretas.
-      ctx.fillStyle = '#ffffff'
-      ctx.fillRect(0, 0, canvas.width, canvas.height)
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-      resolve(canvas.toDataURL('image/jpeg', qualidade))
-    }
-    img.onerror = reject
-    img.src = dataUrl
-  })
-}
-
-const LIMITE_IMAGEM = 3_500_000 // caracteres do base64 (~2,6 MB)
-
-function AnexoImagem({
-  valor,
-  onChange,
-  label,
-  onErro,
-}: {
-  valor: string | null
-  onChange: (dataUrl: string | null) => void
-  label: string
-  onErro: (mensagem: string) => void
-}) {
-  const [carregando, setCarregando] = useState(false)
-
-  async function selecionar(file: File | undefined) {
-    if (!file) return
-    if (!file.type.startsWith('image/')) {
-      onErro('Escolha um arquivo de imagem (foto ou print).')
-      return
-    }
-    setCarregando(true)
-    try {
-      const dataUrl = await lerComoBase64(file)
-      let comprimida = await comprimirImagem(dataUrl)
-      if (comprimida.length > LIMITE_IMAGEM) comprimida = await comprimirImagem(dataUrl, 1000, 0.7)
-      if (comprimida.length > LIMITE_IMAGEM) {
-        onErro('Imagem grande demais mesmo depois de comprimir. Tire um print menor.')
-        return
-      }
-      onChange(comprimida)
-    } catch {
-      onErro('Não consegui abrir essa imagem. Tente outro formato (JPG ou PNG) ou tire um print da tela.')
-    } finally {
-      setCarregando(false)
-    }
-  }
-
-  if (valor && ehReferenciaFoto(valor)) {
-    return (
-      <div className="relative flex flex-col items-center justify-center gap-1.5 rounded-lg border border-gray-200 dark:border-gray-700 aspect-square p-2 text-center text-xs text-gray-500 dark:text-gray-400">
-        <Loader2 size={18} className="animate-spin" />
-        Recebendo a foto do outro aparelho...
-        <button
-          type="button"
-          onClick={() => onChange(null)}
-          className="absolute top-1.5 right-1.5 rounded-full bg-black/70 p-1.5 text-white"
-          aria-label={`Remover ${label}`}
-        >
-          <X size={14} />
-        </button>
-      </div>
-    )
-  }
-
-  if (valor) {
-    return (
-      <div className="relative rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700 aspect-square">
-        <img src={valor} alt={label} className="w-full h-full object-cover" />
-        <button
-          type="button"
-          onClick={() => onChange(null)}
-          className="absolute top-1.5 right-1.5 rounded-full bg-black/70 p-1.5 text-white"
-          aria-label={`Remover ${label}`}
-        >
-          <X size={14} />
-        </button>
-      </div>
-    )
-  }
-
-  const aoEscolher = (e: ChangeEvent<HTMLInputElement>) => {
-    selecionar(e.target.files?.[0])
-    e.target.value = '' // permite escolher a mesma foto de novo
-  }
-  const botao =
-    'flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-semibold cursor-pointer select-none has-[:disabled]:opacity-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-gray-400'
-
-  return (
-    <div className="flex flex-col justify-center gap-2 aspect-square rounded-lg border border-dashed border-gray-300 dark:border-gray-700 p-2.5">
-      <p className="flex items-center justify-center gap-1 text-xs text-gray-400 dark:text-gray-500">
-        <ImagePlus size={14} /> {carregando ? 'Preparando a foto...' : label}
-      </p>
-      {/* No celular, "capture" abre a câmera direto (câmera de trás). */}
-      <label className={`${botao} bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 text-white`}>
-        <Camera size={15} /> Tirar foto
-        <input
-          type="file"
-          accept="image/*"
-          capture="environment"
-          className="sr-only"
-          disabled={carregando}
-          aria-label={`Tirar foto para o ${label}`}
-          onChange={aoEscolher}
-        />
-      </label>
-      <label className={`${botao} bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300`}>
-        <Images size={15} /> Da galeria
-        <input
-          type="file"
-          accept="image/*"
-          className="sr-only"
-          disabled={carregando}
-          aria-label={`Escolher ${label} da galeria`}
-          onChange={aoEscolher}
-        />
-      </label>
     </div>
   )
 }

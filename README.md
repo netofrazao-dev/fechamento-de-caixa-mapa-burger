@@ -87,6 +87,11 @@ fechamento e o relatório passam a pedir **quem está fazendo**: um toque no nom
 já deixa marcados Brenner, Neto, Diogo e Luciano; para mudar, **Cadastros → Funcionários → botão Caixa**. Os fechamentos
 antigos ficam sem nome. O resumo do mês (tela e PDF, só do dono) mostra quanto sobrou e faltou com cada pessoa.
 
+**O. Prints no fechamento:** rode `migration_v17_prints_fechamento.sql` (depois da v16) **antes** de publicar esta versão: sem
+ela o app novo não salva o fechamento. (A versão que está no ar continua funcionando com ela rodada.) Os dois prints do dia,
+**Print monitor LC** e **Print resumo Brendi**, passam a ser colocados no fechamento e vão sozinhos para o relatório e o PDF do
+WhatsApp. Os relatórios antigos continuam com os prints deles.
+
 Todos podem usar o mesmo login (o nome é escolhido a cada fechamento) ou cada um pode ter o seu: crie um login da noite
 para cada pessoa, como no passo L. Aí o "Histórico de alterações" do fechamento também mostra o e-mail de quem mexeu.
 
@@ -177,13 +182,13 @@ pagamento, pratos, dia a dia e PDF (botão Enviar no celular).
 
 ## 4. Usar
 - `npm run dev` e abra http://localhost:5173
-- **Fechamento**: o caixa do dia (Caixa LC com abertura e suprimento, Brendi e conferência); o resultado aparece ao vivo no rodapé e o
+- **Fechamento**: o caixa do dia (Caixa LC com abertura e suprimento, Brendi, conferência e os dois prints); o resultado aparece ao vivo no rodapé e o
   sistema avisa antes de salvar se algo parecer errado (Total LC Sistema zerado, data de outro dia,
   diferença grande sem observação). Valores aceitam vírgula ("12,50").
 - **Histórico**: dias com fechamento/relatório, atalhos de período e dias sem fechamento.
 - **Mensal**: totais do mês, dias sem fechamento, pratos mais vendidos e PDF.
 - **Relatórios**: relatório escrito do dia (um por data): marmitas por prato, estragos, consumo, sangrias e
-  vales, estoque e prints. Abertura, suprimento e fechamento do dinheiro vêm sozinhos do fechamento do dia.
+  vales e estoque. Abertura, suprimento, fechamento do dinheiro e os prints vêm sozinhos do fechamento do dia.
 - **Vales**: adiantamentos por funcionário (veja abaixo).
 - **Menu (ícone de pessoa)**: Cadastros (funcionários e pratos: renomear/desativar), trocar senha,
   tema e Sair.

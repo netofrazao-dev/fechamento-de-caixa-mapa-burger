@@ -64,15 +64,15 @@ export default function Ajuda() {
         <ol className="space-y-4">
           <Passo n={1} titulo="Faça o fechamento do caixa">
             <p>
-              Toque em <strong>Fechar</strong>, toque no <strong>seu nome</strong>, preencha os valores do LC e do Brendi e toque em{' '}
-              <strong>Salvar e gerar PDF</strong>.
+              Toque em <strong>Fechar</strong>, toque no <strong>seu nome</strong>, preencha os valores do LC e do Brendi, coloque
+              os <strong>dois prints</strong> e toque em <strong>Salvar e gerar PDF</strong>.
               O recibo é baixado na hora.
             </p>
           </Passo>
           <Passo n={2} titulo="Faça o relatório da noite">
             <p>
               Toque em <strong>Relatórios</strong> → <strong>Novo</strong> (ou no cartão da tela inicial). Lance só o que aconteceu:
-              consumo, cortesias, sangrias, vales, estoque e prints. Toque em <strong>Salvar</strong>.
+              consumo, cortesias, sangrias, vales e estoque. Toque em <strong>Salvar</strong>.
             </p>
           </Passo>
           <Passo n={3} titulo="Mande o PDF">
@@ -138,6 +138,13 @@ export default function Ajuda() {
             <Campo nome="Total de vendas (LC)">o valor "Total de vendas" que o LC mostra. O sistema soma com tudo do Brendi, inclusive o dinheiro.</Campo>
           </ul>
         </div>
+        <div className="space-y-1.5">
+          <p className="titulo-bloco">5. Prints</p>
+          <ul className="space-y-1.5 list-disc pl-5">
+            <Campo nome="Print monitor LC">a foto ou o print da tela do LC com os totais.</Campo>
+            <Campo nome="Print resumo Brendi">a foto ou o print do resumo do Brendi. Os dois vão sozinhos para o relatório e saem no PDF do WhatsApp.</Campo>
+          </ul>
+        </div>
         <Dica>
           Se aparecer <strong>Confira antes de salvar</strong>, leia os avisos: corrija o que estiver errado ou toque em{' '}
           <strong>Está certo, salvar</strong>.
@@ -163,7 +170,7 @@ export default function Ajuda() {
             caixa).
           </Campo>
           <Campo nome="Estoque quente">a contagem das bebidas.</Campo>
-          <Campo nome="Anexos">prints que vão junto no PDF do WhatsApp.</Campo>
+          <Campo nome="Prints">vêm sozinhos do fechamento. Para colocar ou trocar, edite o fechamento.</Campo>
         </ul>
         <p className="text-sm text-gray-700 dark:text-gray-300">
           Embaixo ficam os botões: <strong>Salvar</strong>, <strong>PDF WhatsApp</strong> (para enviar) e{' '}

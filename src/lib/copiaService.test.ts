@@ -7,17 +7,21 @@ const SQL = import.meta.glob<string>('../../supabase/*.sql', { query: '?raw', im
 const arquivos = Object.values(SQL)
 
 describe('cópia de segurança baixada', () => {
-  it('relatórios sem prints levam todas as colunas do banco, menos as imagens', () => {
-    const criacao = arquivos.map((s) => s.match(/create table if not exists public\.relatorios \(([\s\S]*?)\n\);/)?.[1]).find(Boolean) ?? ''
+  it.each([
+    ['relatorios', 'estoque_quente'],
+    ['fechamentos', 'dinheiro_fechamento'],
+  ])('%s sem prints levam todas as colunas do banco, menos as imagens', (tabela, umaColuna) => {
+    const criacao = arquivos.map((s) => s.match(new RegExp(`create table if not exists public\\.${tabela} \\(([\\s\\S]*?)\\n\\);`))?.[1]).find(Boolean) ?? ''
     const doBanco = new Set([...criacao.matchAll(/^\s+([a-z_0-9]+) (?:uuid|date|numeric|integer|jsonb|text|timestamptz)/gm)].map((m) => m[1]))
     for (const s of arquivos) {
-      for (const m of s.matchAll(/alter table public\.relatorios\s+add column if not exists ([a-z_0-9]+)/g)) doBanco.add(m[1])
+      for (const m of s.matchAll(new RegExp(`alter table public\\.${tabela}\\s+add column if not exists ([a-z_0-9]+)`, 'g'))) doBanco.add(m[1])
     }
-    expect(doBanco).toContain('estoque_quente')
+    expect(doBanco).toContain(umaColuna)
     expect(doBanco).toContain('turno')
+    expect(doBanco).toContain('responsavel')
     expect(doBanco.delete('imagem1') && doBanco.delete('imagem2')).toBe(true)
 
-    const naCopia = TABELAS.find((t) => t.nome === 'relatorios')?.colunasSemImagens?.split(',').map((c) => c.trim()) ?? []
+    const naCopia = TABELAS.find((t) => t.nome === tabela)?.colunasSemImagens?.split(',').map((c) => c.trim()) ?? []
     expect([...naCopia].sort()).toEqual([...doBanco].sort())
   })
 
