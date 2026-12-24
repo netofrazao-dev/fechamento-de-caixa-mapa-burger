@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Lightbulb, ListChecks, Moon, ScrollText, Store, Wrench } from 'lucide-react'
 import Secao from '../components/Secao'
 import { useAuth } from '../lib/auth'
+import { HORA_FIM_DA_NOITE } from '../lib/turno'
 
 /** Passo numerado. */
 function Passo({ n, titulo, children }: { n: number; titulo: string; children: ReactNode }) {
@@ -86,7 +87,8 @@ export default function Ajuda() {
 
       <Secao titulo="Fechamento da noite, campo por campo" icone={Store}>
         <Dica>
-          Confira a <strong>data</strong> no topo. Se fechar depois da meia-noite, volte a data para o dia em que a noite começou.
+          Confira a <strong>data</strong> no topo. Se fechar depois da meia-noite, não precisa mudar: até as {HORA_FIM_DA_NOITE}h o
+          sistema já usa o dia em que a noite começou.
         </Dica>
         <div className="space-y-1.5">
           <p className="titulo-bloco">1. Caixa LC</p>
