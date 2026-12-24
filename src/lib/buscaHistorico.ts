@@ -14,6 +14,7 @@ export interface Achado {
 export function itensDoDia(dia: { fechamentos: Fechamento[]; relatorio?: RelatorioDiario; vales: Vale[] }): Achado[] {
   const itens: Achado[] = []
   for (const f of dia.fechamentos) {
+    if (f.responsavel) itens.push({ rotulo: 'Quem fechou o caixa', texto: f.responsavel })
     if (f.observacoes.trim()) itens.push({ rotulo: 'Observação do caixa', texto: f.observacoes.trim() })
     if (f.suprimento > 0) itens.push({ rotulo: 'Suprimento', texto: f.suprimentoObs?.trim() || 'Suprimento', valor: f.suprimento })
     if (f.brendiObs?.trim()) itens.push({ rotulo: 'Observação do Brendi', texto: f.brendiObs.trim() })
@@ -23,6 +24,7 @@ export function itensDoDia(dia: { fechamentos: Fechamento[]; relatorio?: Relator
   }
   const r = dia.relatorio
   if (r) {
+    if (r.responsavel) itens.push({ rotulo: 'Quem fez o relatório', texto: r.responsavel })
     for (const m of r.marmitas ?? []) itens.push({ rotulo: 'Prato vendido', texto: `${m.prato} (${m.quantidade})` })
     for (const s of r.sangrias) {
       itens.push({ rotulo: `Sangria — ${infoTipoSangria(tipoDaSangria(s)).rotulo}`, texto: s.motivo || '—', valor: s.valor })

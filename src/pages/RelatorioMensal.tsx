@@ -13,7 +13,8 @@ import { useAtualizacaoAutomatica, veioDaAtualizacao } from '../lib/useAtualizar
 import { mesValido, nomeMes, rotuloMes, somarMeses, somarValores } from '../lib/vales'
 import { CaixaErro } from '../components/Avisos'
 import type { Fechamento, RelatorioDiario } from '../types/fechamento'
-import { datasEntre, formatarDiaMes, hojeLocal, limitesDoMes, mesLocal } from '../lib/datas'
+import { datasEntre, formatarDiaMes, limitesDoMes } from '../lib/datas'
+import { hojeDaLoja, mesDaLoja, parametroTurno } from '../lib/turno'
 import { compararMeses, fraseComparacao, variacao, type Variacao } from '../lib/comparacao'
 import GraficoVendasDia, { type DiaGrafico } from '../components/GraficoVendasDia'
 import GraficoSobraFalta from '../components/graficos/GraficoSobraFalta'
@@ -73,7 +74,7 @@ export default function RelatorioMensal() {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const mesUrl = params.get('mes')
-  const mes = mesUrl && mesValido(mesUrl) ? mesUrl : mesLocal()
+  const mes = mesUrl && mesValido(mesUrl) ? mesUrl : mesDaLoja()
 
   const [dados, setDados] = useState<DadosMes | null>(null)
   const [erro, setErro] = useState<{ mes: string; mensagem: string } | null>(null)
@@ -141,7 +142,7 @@ export default function RelatorioMensal() {
   const vendas = useMemo(() => vendasDoPeriodo(atual?.fechamentos ?? []), [atual])
   const resumo = useMemo(() => {
     const { inicio, fim } = limitesDoMes(mes)
-    const hoje = hojeLocal()
+    const hoje = hojeDaLoja()
     const ate = fim < hoje ? fim : hoje
     const comFechamento = new Set(linhas.map((l) => l.data))
     return {
@@ -159,11 +160,14 @@ export default function RelatorioMensal() {
   }, [linhas, vendasPorPrato, mes, atual])
 
   const nomeAnterior = nomeMes(somarMeses(mes, -1)).split(' de ')[0]
-  const hoje = hojeLocal()
+  const hoje = hojeDaLoja()
   const comparacao = useMemo(
     () => (atual ? compararMeses({ mes, fechamentos: atual.fechamentos, fechamentosAnterior: atual.fechamentosAnterior, hoje }) : null),
     [atual, mes, hoje],
   )
+  const mediaAtual = linhas.length ? Math.round((resumo.caixa / linhas.length) * 100) / 100 : 0
+  // Marmitas eram da manhã: só aparecem quando um dos meses teve.
+  const comMarmitas = Boolean(comparacao && comparacao.atual.marmitas + comparacao.anterior.marmitas > 0)
   const diasGrafico = useMemo<DiaGrafico[]>(() => {
     const { inicio, fim } = limitesDoMes(mes)
     const ate = fim < hoje ? fim : hoje
@@ -187,7 +191,6 @@ export default function RelatorioMensal() {
     setErroPdf(null)
     try {
       const pdf = await carregarPdf()
-      const mediaAtual = linhas.length ? Math.round((resumo.caixa / linhas.length) * 100) / 100 : 0
       await pdf.gerarPdfMensal({
         compartilhar,
         grafico: { dias: diasGrafico, mediaAtual, mediaAnterior: comparacao?.mediaDiaAnteriorMesInteiro || null, rotuloAnterior: nomeAnterior },
@@ -201,7 +204,9 @@ export default function RelatorioMensal() {
                   ['Média por dia', formatarMoeda(comparacao.atual.mediaDia), formatarMoeda(comparacao.anterior.mediaDia), variacao(comparacao.atual.mediaDia, comparacao.anterior.mediaDia).texto],
                   ['Diferença (sobra/falta)', formatarMoeda(comparacao.atual.diferenca), formatarMoeda(comparacao.anterior.diferenca), ''],
                   ['Dias que faltou', String(comparacao.atual.diasFaltou), String(comparacao.anterior.diasFaltou), variacao(comparacao.atual.diasFaltou, comparacao.anterior.diasFaltou).texto],
-                  ['Marmitas vendidas', String(comparacao.atual.marmitas), String(comparacao.anterior.marmitas), variacao(comparacao.atual.marmitas, comparacao.anterior.marmitas).texto],
+                  ...(comMarmitas
+                    ? [['Marmitas vendidas', String(comparacao.atual.marmitas), String(comparacao.anterior.marmitas), variacao(comparacao.atual.marmitas, comparacao.anterior.marmitas).texto] as [string, string, string, string]]
+                    : []),
                 ],
               }
             : null,
@@ -280,8 +285,8 @@ export default function RelatorioMensal() {
                 <p className="font-semibold tabular-nums">{formatarMoeda(resumo.caixa)}</p>
               </div>
               <div>
-                <p className="text-xs text-white/70">Marmitas vendidas</p>
-                <p className="font-semibold tabular-nums">{resumo.marmitas}</p>
+                <p className="text-xs text-white/70">{resumo.marmitas > 0 ? 'Marmitas vendidas' : 'Média por dia'}</p>
+                <p className="font-semibold tabular-nums">{resumo.marmitas > 0 ? resumo.marmitas : formatarMoeda(mediaAtual)}</p>
               </div>
             </div>
             <p className="text-xs text-white/70">
@@ -312,7 +317,9 @@ export default function RelatorioMensal() {
                 {[
                   { rotulo: 'Total do caixa', atual: formatarMoeda(comparacao.atual.vendas), antes: formatarMoeda(comparacao.anterior.vendas), v: variacao(comparacao.atual.vendas, comparacao.anterior.vendas) },
                   { rotulo: 'Média por dia', atual: formatarMoeda(comparacao.atual.mediaDia), antes: formatarMoeda(comparacao.anterior.mediaDia), v: variacao(comparacao.atual.mediaDia, comparacao.anterior.mediaDia) },
-                  { rotulo: 'Marmitas', atual: String(comparacao.atual.marmitas), antes: String(comparacao.anterior.marmitas), v: variacao(comparacao.atual.marmitas, comparacao.anterior.marmitas) },
+                  ...(comMarmitas
+                    ? [{ rotulo: 'Marmitas', atual: String(comparacao.atual.marmitas), antes: String(comparacao.anterior.marmitas), v: variacao(comparacao.atual.marmitas, comparacao.anterior.marmitas) }]
+                    : []),
                   { rotulo: 'Dias que faltou', atual: String(comparacao.atual.diasFaltou), antes: String(comparacao.anterior.diasFaltou), v: variacao(comparacao.atual.diasFaltou, comparacao.anterior.diasFaltou), menor: true },
                 ].map((k) => (
                   <div key={k.rotulo} className="rounded-xl bg-gray-50 dark:bg-gray-800 p-3">
@@ -335,7 +342,7 @@ export default function RelatorioMensal() {
               <p className="text-xs text-gray-500 dark:text-gray-400 -mt-1">Toque numa coluna para ver o valor do dia.</p>
               <GraficoVendasDia
                 dias={diasGrafico}
-                mediaAtual={resumo.caixa && linhas.length ? Math.round((resumo.caixa / linhas.length) * 100) / 100 : 0}
+                mediaAtual={mediaAtual}
                 mediaAnterior={comparacao?.mediaDiaAnteriorMesInteiro || null}
                 rotuloAnterior={`de ${nomeAnterior}`}
               />
@@ -410,7 +417,7 @@ export default function RelatorioMensal() {
                         </td>
                         <td className="px-2 py-2.5 text-center">
                           <Link
-                            to={rel ? `/relatorios/${rel.id}` : `/relatorios/novo?data=${l.data}`}
+                            to={rel ? `/relatorios/${rel.id}` : `/relatorios/novo?data=${l.data}${parametroTurno(l.noite ? 'noite' : 'manha')}`}
                             onClick={(e) => e.stopPropagation()}
                             className={`inline-block p-1 ${rel ? 'text-gray-900 dark:text-gray-100' : 'text-gray-300 dark:text-gray-600'}`}
                             aria-label={rel ? `Ver relatório de ${formatarDiaMes(l.data)}` : `Criar relatório de ${formatarDiaMes(l.data)}`}

@@ -23,7 +23,8 @@ import { podeCompartilharArquivos } from '../lib/arquivos'
 import { mensagemErro } from '../lib/erros'
 import { useAtualizacaoAutomatica, veioDaAtualizacao } from '../lib/useAtualizarAoVoltar'
 import { somarValores } from '../lib/vales'
-import { diaDaSemana, formatarDiaMes, hojeLocal } from '../lib/datas'
+import { diaDaSemana, formatarDiaMes } from '../lib/datas'
+import { hojeDaLoja, parametroTurno } from '../lib/turno'
 import type { Fechamento, RelatorioDiario } from '../types/fechamento'
 import type { LinhaRelatorioMensal } from '../lib/pdf'
 
@@ -51,7 +52,7 @@ const caixa = 'rounded-2xl bg-white dark:bg-gray-900 shadow-sm'
 
 export default function RelatorioSemanal() {
   const [params, setParams] = useSearchParams()
-  const hoje = hojeLocal()
+  const hoje = hojeDaLoja()
   const inicio = semanaDe(params.get('inicio'), hoje)
   const fim = fimDaSemana(inicio)
   const inicioAnt = somarSemanas(inicio, -1)
@@ -154,6 +155,8 @@ export default function RelatorioSemanal() {
   const mediaDia = linhas.length ? Math.round((total / linhas.length) * 100) / 100 : 0
   const vendas = vendasDoPeriodo(atual?.fechamentos ?? [])
   const comparacao = atual ? compararSemanas({ inicio, fechamentos: atual.fechamentos, fechamentosAnterior: atual.anterior, hoje }) : null
+  // Marmitas eram da manhã: só aparecem quando uma das semanas teve.
+  const comMarmitas = Boolean(comparacao && comparacao.atual.marmitas + comparacao.anterior.marmitas > 0)
   // Relatório de cada dia na tabela: o da manhã (sem ele, o da noite).
   const relatorioPorData = relatorioPrincipalPorDia(atual?.relatorios ?? [])
 
@@ -192,7 +195,9 @@ export default function RelatorioSemanal() {
                   ['Média por dia', formatarMoeda(comparacao.atual.mediaDia), formatarMoeda(comparacao.anterior.mediaDia), variacao(comparacao.atual.mediaDia, comparacao.anterior.mediaDia).texto],
                   ['Diferença (sobra/falta)', formatarMoeda(comparacao.atual.diferenca), formatarMoeda(comparacao.anterior.diferenca), ''],
                   ['Dias que faltou', String(comparacao.atual.diasFaltou), String(comparacao.anterior.diasFaltou), variacao(comparacao.atual.diasFaltou, comparacao.anterior.diasFaltou).texto],
-                  ['Marmitas vendidas', String(comparacao.atual.marmitas), String(comparacao.anterior.marmitas), variacao(comparacao.atual.marmitas, comparacao.anterior.marmitas).texto],
+                  ...(comMarmitas
+                    ? [['Marmitas vendidas', String(comparacao.atual.marmitas), String(comparacao.anterior.marmitas), variacao(comparacao.atual.marmitas, comparacao.anterior.marmitas).texto] as [string, string, string, string]]
+                    : []),
                 ],
               }
             : null,
@@ -271,12 +276,12 @@ export default function RelatorioSemanal() {
                 <p className="font-semibold tabular-nums">{formatarMoeda(total)}</p>
               </div>
               <div>
-                <p className="text-xs text-white/70">Marmitas vendidas</p>
-                <p className="font-semibold tabular-nums">{totalMarmitas}</p>
+                <p className="text-xs text-white/70">{totalMarmitas > 0 ? 'Marmitas vendidas' : 'Média por dia'}</p>
+                <p className="font-semibold tabular-nums">{totalMarmitas > 0 ? totalMarmitas : formatarMoeda(mediaDia)}</p>
               </div>
             </div>
             <p className="text-xs text-white/70">
-              {linhas.length} de 7 dia(s) com fechamento · média {formatarMoeda(mediaDia)} por dia
+              {linhas.length} de 7 dia(s) com fechamento{totalMarmitas > 0 ? ` · média ${formatarMoeda(mediaDia)} por dia` : ''}
               {atual.totalVales ? ` · vales ${formatarMoeda(atual.totalVales)}` : ''}
             </p>
             {vendas.diasSem > 0 && (
@@ -311,7 +316,9 @@ export default function RelatorioSemanal() {
                     {[
                       { r: 'Total do caixa', a: formatarMoeda(comparacao.atual.vendas), b: formatarMoeda(comparacao.anterior.vendas), v: variacao(comparacao.atual.vendas, comparacao.anterior.vendas) },
                       { r: 'Média por dia', a: formatarMoeda(comparacao.atual.mediaDia), b: formatarMoeda(comparacao.anterior.mediaDia), v: variacao(comparacao.atual.mediaDia, comparacao.anterior.mediaDia) },
-                      { r: 'Marmitas', a: String(comparacao.atual.marmitas), b: String(comparacao.anterior.marmitas), v: variacao(comparacao.atual.marmitas, comparacao.anterior.marmitas) },
+                      ...(comMarmitas
+                        ? [{ r: 'Marmitas', a: String(comparacao.atual.marmitas), b: String(comparacao.anterior.marmitas), v: variacao(comparacao.atual.marmitas, comparacao.anterior.marmitas) }]
+                        : []),
                       { r: 'Dias que faltou', a: String(comparacao.atual.diasFaltou), b: String(comparacao.anterior.diasFaltou), v: variacao(comparacao.atual.diasFaltou, comparacao.anterior.diasFaltou), menor: true },
                     ].map((k) => (
                       <div key={k.r} className="rounded-xl bg-gray-50 dark:bg-gray-800 p-3">
@@ -401,7 +408,7 @@ export default function RelatorioSemanal() {
                         </td>
                         <td className="px-2 py-2.5 text-center">
                           <Link
-                            to={rel ? `/relatorios/${rel.id}` : `/relatorios/novo?data=${l.data}`}
+                            to={rel ? `/relatorios/${rel.id}` : `/relatorios/novo?data=${l.data}${parametroTurno(l.noite ? 'noite' : 'manha')}`}
                             className={`inline-block p-1 ${rel ? 'text-gray-900 dark:text-gray-100' : 'text-gray-300 dark:text-gray-600'}`}
                             aria-label={rel ? 'Ver relatório do dia' : 'Criar relatório do dia'}
                           >

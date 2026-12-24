@@ -15,7 +15,7 @@ interface Props {
   /** Dia do relatório: é a data do vale. */
   data: string
   /** Turno do relatório: o vale sai do caixa deste turno. */
-  turno?: Turno
+  turno: Turno
   /** Vales já lançados nesse dia (null = carregando). */
   vales: Vale[] | null
   erroCarregar?: string | null
@@ -28,7 +28,7 @@ interface Props {
  * (conta como sangria do dia) e é lançado na hora na tabela de vales, então já
  * aparece na tela Vales e no acerto do mês da pessoa — sem lançar duas vezes.
  */
-export default function ValesNaSangria({ data, turno = 'manha', vales, erroCarregar, onMudou }: Props) {
+export default function ValesNaSangria({ data, turno, vales, erroCarregar, onMudou }: Props) {
   // A tela de vales é só do dono.
   const { papel } = useAuth()
   const [abrindo, setAbrindo] = useState(false)
@@ -165,7 +165,7 @@ export default function ValesNaSangria({ data, turno = 'manha', vales, erroCarre
 
       {abrindo ? (
         <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-3 space-y-3">
-          <div className="space-y-1.5">
+          <div className="space-y-1.5" role="group" aria-label="Para quem é o vale?">
             <p className="text-[13px] font-medium text-gray-600 dark:text-gray-300">Para quem?</p>
             <SeletorFuncionarios
               value={funcionario}

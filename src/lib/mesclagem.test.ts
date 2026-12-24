@@ -178,6 +178,17 @@ describe('mesclagem entre aparelhos', () => {
     expect(deFora).toEqual(['Observação do Brendi'])
   })
 
+  it('quem fechou: o nome escolhido num aparelho chega no outro; nomes diferentes nos dois avisam', () => {
+    const base = FECHAMENTO_VAZIO('2026-11-07')
+    const chegou = mesclarFechamento(base, { ...base, lc: { ...base.lc, pix: 10 } }, { ...base, responsavel: 'Brenner' })
+    expect(chegou.resultado).toMatchObject({ responsavel: 'Brenner', lc: { pix: 10 } })
+    expect(chegou.deFora).toEqual(['Quem fechou o caixa'])
+    const dois = mesclarFechamento(base, { ...base, responsavel: 'Neto' }, { ...base, responsavel: 'Brenner' })
+    expect(dois.resultado.responsavel).toBe('Neto')
+    expect(dois.conflitos).toEqual(['Quem fechou o caixa'])
+    expect(mesclarRelatorio(rel(), rel(), rel({ responsavel: 'Diogo' }))).toMatchObject({ resultado: { responsavel: 'Diogo' }, deFora: ['Quem fez o relatório'] })
+  })
+
   it('rascunho e registro salvo da mesma contagem (idempotente): fica a maior, sem somar duas vezes', () => {
     const vazio = rel()
     const rascunho = rel({ marmitas: [{ prato: 'Estrogonofe', quantidade: 5 }] })

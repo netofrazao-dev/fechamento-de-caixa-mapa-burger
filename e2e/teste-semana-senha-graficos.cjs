@@ -76,7 +76,7 @@ function fech(data, caixa, dif = 0) {
   await esperar('Senha alterada')
   ok(db.usuarios['dono@teste.com'] === 'MapaBurger2026!', 'senha nova gravada')
   await page.getByRole('link', { name: 'Ir para o sistema' }).click()
-  await esperar('Fazer o fechamento de hoje').catch(() => {})
+  await esperar('Fazer o fechamento da noite')
   await esperar('Últimos 7 dias')
   ok(true, 'entra no sistema depois de trocar a senha')
   const novaAba = await context.newPage()

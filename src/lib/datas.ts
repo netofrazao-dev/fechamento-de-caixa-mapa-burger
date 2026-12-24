@@ -14,15 +14,6 @@ export function hojeLocal(): string {
   return dataLocal(new Date())
 }
 
-export function inicioDoMesLocal(d: Date = new Date()): string {
-  return dataLocal(new Date(d.getFullYear(), d.getMonth(), 1))
-}
-
-/** Mês no formato YYYY-MM (valor do <input type="month">). */
-export function mesLocal(d: Date = new Date()): string {
-  return dataLocal(d).slice(0, 7)
-}
-
 /** Primeiro e último dia de um mês YYYY-MM. */
 export function limitesDoMes(mes: string): { inicio: string; fim: string } {
   const [ano, m] = mes.split('-').map(Number)

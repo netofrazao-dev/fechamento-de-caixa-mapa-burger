@@ -14,10 +14,10 @@ import { useAtualizacaoAutomatica, useEsquecerAvisoDaNavegacao, veioDaAtualizaca
 import { diaDaSemana, formatarDataBr, formatarDataHora } from '../lib/datas'
 import { somarValores } from '../lib/vales'
 import { useAuth } from '../lib/auth'
-import { parametroTurno } from '../lib/turno'
+import { DO_TURNO, parametroTurno } from '../lib/turno'
 import { BotaoExcluir, CaixaErro } from '../components/Avisos'
 import BarrasHorizontais from '../components/graficos/BarrasHorizontais'
-import { IconeBloco, SeloNoite } from '../components/ui'
+import { IconeBloco, SeloManha } from '../components/ui'
 import { formasDePagamento, notaDinheiroGaveta } from '../lib/relatorioResumo'
 import type { Fechamento, MarmitaItem, RegistroAuditoria, Sangria, Vale } from '../types/fechamento'
 
@@ -125,12 +125,17 @@ export default function FechamentoDetalhe() {
           <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">{formatarDataBr(f.data)}</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400">
             {diaDaSemana(f.data).charAt(0).toUpperCase() + diaDaSemana(f.data).slice(1)}
-            {f.turno === 'noite' && (
+            {f.turno === 'manha' && (
               <span className="ml-2 align-middle">
-                <SeloNoite />
+                <SeloManha />
               </span>
             )}
           </p>
+          {f.responsavel && (
+            <p className="text-sm text-gray-700 dark:text-gray-200">
+              Quem fechou: <strong>{f.responsavel}</strong>
+            </p>
+          )}
         </div>
       </header>
 
@@ -181,7 +186,7 @@ export default function FechamentoDetalhe() {
           to={relatorioId ? `/relatorios/${relatorioId}` : `/relatorios/novo?data=${f.data}${parametroTurno(f.turno)}`}
           className="flex flex-col items-center gap-1 rounded-xl bg-white dark:bg-gray-900 shadow-sm py-2.5 text-xs font-semibold text-gray-800 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-800"
         >
-          <FileText size={18} /> {relatorioId ? (f.turno === 'noite' ? 'Relatório da noite' : 'Relatório do dia') : 'Criar relatório'}
+          <FileText size={18} /> {relatorioId ? `Relatório ${DO_TURNO[f.turno]}` : 'Criar relatório'}
         </Link>
       </div>
       {dica && (
@@ -265,19 +270,19 @@ export default function FechamentoDetalhe() {
         )}
       </Bloco>
 
-      <Bloco icone={UtensilsCrossed} titulo={`Marmitas vendidas · ${totalMarmitas(marmitasDoDia)}`}>
-        {marmitasDoDia.length === 0 && (
-          <p className="text-sm text-gray-400">Nenhuma marmita contada (a contagem fica no relatório do dia).</p>
-        )}
-        {[...marmitasDoDia]
-          .sort((a, b) => b.quantidade - a.quantidade)
-          .map((m) => (
-            <div key={m.prato} className="flex justify-between text-sm py-1">
-              <span className="text-gray-600 dark:text-gray-300">{m.prato}</span>
-              <span className="tabular-nums text-gray-900 dark:text-gray-100">{m.quantidade}</span>
-            </div>
-          ))}
-      </Bloco>
+      {/* Marmitas: só nos dias antigos da manhã. */}
+      {marmitasDoDia.length > 0 && (
+        <Bloco icone={UtensilsCrossed} titulo={`Marmitas vendidas · ${totalMarmitas(marmitasDoDia)}`}>
+          {[...marmitasDoDia]
+            .sort((a, b) => b.quantidade - a.quantidade)
+            .map((m) => (
+              <div key={m.prato} className="flex justify-between text-sm py-1">
+                <span className="text-gray-600 dark:text-gray-300">{m.prato}</span>
+                <span className="tabular-nums text-gray-900 dark:text-gray-100">{m.quantidade}</span>
+              </div>
+            ))}
+        </Bloco>
+      )}
 
       {/* Histórico de alterações (a auditoria é só do dono) */}
       {papel !== 'noite' && (

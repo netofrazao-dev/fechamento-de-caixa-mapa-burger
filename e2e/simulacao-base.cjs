@@ -6,8 +6,9 @@ const uid = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`
 
 function criarDb() {
   const db = { funcionarios: [], vales: [], fechados: [], historico: [] }
-  for (const nome of ['Neto', 'Pâmela', 'Oneide', 'Diogo', 'Luciano'])
-    db.funcionarios.push({ id: uid(), nome, created_at: new Date().toISOString() })
+  // Quem fecha o caixa já vem marcado (migração v16).
+  for (const nome of ['Neto', 'Pâmela', 'Oneide', 'Diogo', 'Luciano', 'Brenner'])
+    db.funcionarios.push({ id: uid(), nome, fecha_caixa: ['Neto', 'Diogo', 'Luciano', 'Brenner'].includes(nome), created_at: new Date().toISOString() })
   return db
 }
 function fechado(db, data) { return db.fechados.some((f) => f.mes === data.slice(0, 7) + '-01') }
@@ -17,7 +18,7 @@ function erroMesFechado(data) {
 }
 function resolverFunc(db, nome) {
   let f = db.funcionarios.find((x) => norm(x.nome) === norm(nome))
-  if (!f) { f = { id: uid(), nome: nome.trim().replace(/\s+/g, ' '), created_at: new Date().toISOString() }; db.funcionarios.push(f) }
+  if (!f) { f = { id: uid(), nome: nome.trim().replace(/\s+/g, ' '), fecha_caixa: false, created_at: new Date().toISOString() }; db.funcionarios.push(f) }
   return f
 }
 function hist(db, operacao, antes, depois, detalhe, mesData) {

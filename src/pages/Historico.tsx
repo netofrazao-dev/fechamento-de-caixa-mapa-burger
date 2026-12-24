@@ -12,22 +12,14 @@ import GraficoVendasDia from '../components/GraficoVendasDia'
 import GraficoSobraFalta from '../components/graficos/GraficoSobraFalta'
 import BarraResultados from '../components/graficos/BarraResultados'
 import { statusPorDiferenca } from '../lib/relatorioResumo'
-import { useAuth } from '../lib/auth'
-import { SeloNoite } from '../components/ui'
-import { parametroTurno } from '../lib/turno'
+import { SeloManha } from '../components/ui'
+import { hojeDaLoja as hoje, mesDaLoja, parametroTurno } from '../lib/turno'
 import PainelDiasSemFechamento from '../components/PainelDiasSemFechamento'
 import { listarDiasLojaFechada, semDiasFechados, type DiaLojaFechada } from '../lib/lojaFechadaService'
 import type { Fechamento, RelatorioDiario, Turno, Vale } from '../types/fechamento'
 import { listarValesDoPeriodo } from '../lib/valeService'
 import { resultadosDaBusca } from '../lib/buscaHistorico'
-import {
-  dataLocal,
-  datasEntre,
-  diaDaSemana,
-  formatarDataBr,
-  hojeLocal as hoje,
-  inicioDoMesLocal as inicioDoMes,
-} from '../lib/datas'
+import { datasEntre, diaAnterior, diaDaSemana, formatarDataBr, limitesDoMes, somarDias } from '../lib/datas'
 
 interface TurnoDoDia {
   fechamento?: Fechamento
@@ -40,20 +32,19 @@ interface DiaAgrupado {
   noite: TurnoDoDia
 }
 
+/** Primeiro dia do mês em que a loja está. */
+const inicioDoMes = () => limitesDoMes(mesDaLoja()).inicio
+
 function atalhos() {
-  const agora = new Date()
-  const mesPassadoInicio = new Date(agora.getFullYear(), agora.getMonth() - 1, 1)
-  const mesPassadoFim = new Date(agora.getFullYear(), agora.getMonth(), 0)
-  const seteDias = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - 6)
+  const mesPassadoFim = diaAnterior(inicioDoMes())
   return [
-    { rotulo: 'Últimos 7 dias', inicio: dataLocal(seteDias), fim: hoje() },
+    { rotulo: 'Últimos 7 dias', inicio: somarDias(hoje(), -6), fim: hoje() },
     { rotulo: 'Este mês', inicio: inicioDoMes(), fim: hoje() },
-    { rotulo: 'Mês passado', inicio: dataLocal(mesPassadoInicio), fim: dataLocal(mesPassadoFim) },
+    { rotulo: 'Mês passado', inicio: limitesDoMes(mesPassadoFim.slice(0, 7)).inicio, fim: mesPassadoFim },
   ]
 }
 
 export default function Historico() {
-  const { papel } = useAuth()
   const [params, setParams] = useSearchParams()
   const dataInicio = params.get('de') && dataValida(params.get('de')!) ? params.get('de')! : inicioDoMes()
   const dataFim = params.get('ate') && dataValida(params.get('ate')!) ? params.get('ate')! : hoje()
@@ -270,7 +261,7 @@ export default function Historico() {
             <div key={`${r.data}|${r.turno}`} className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-2">
               <p className="font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-1.5 flex-wrap">
                 {formatarDataBr(r.data)} <span className="text-xs font-normal text-gray-400">{diaDaSemana(r.data)}</span>
-                {r.turno === 'noite' && <SeloNoite />}
+                {r.turno === 'manha' && <SeloManha />}
               </p>
               <ul className="space-y-1.5">
                 {r.achados.map((a, i) => (
@@ -353,16 +344,16 @@ export default function Historico() {
                 {formatarDataBr(dia.data)} <span className="text-xs font-normal text-gray-400">{diaDaSemana(dia.data)}</span>
               </p>
 
-              {(papel === 'noite' ? (['noite'] as const) : (['manha', 'noite'] as const))
-                // A noite só aparece para o dono quando teve fechamento ou relatório da noite nesse dia.
-                .filter((t) => papel === 'noite' || t === 'manha' || dia.noite.fechamento || dia.noite.relatorio)
+              {/* O nome do turno só aparece nos dias que tiveram a manhã (antigos). */}
+              {(['manha', 'noite'] as const)
+                .filter((t) => dia[t].fechamento || dia[t].relatorio)
                 .map((t) => (
                   <LinhaTurno
                     key={t}
                     data={dia.data}
                     turno={t}
                     doTurno={dia[t]}
-                    rotulo={papel !== 'noite' && Boolean(dia.noite.fechamento || dia.noite.relatorio)}
+                    rotulo={Boolean(dia.manha.fechamento || dia.manha.relatorio)}
                   />
                 ))}
             </div>
@@ -395,6 +386,7 @@ function LinhaTurno({ data, turno, doTurno, rotulo }: { data: string; turno: Tur
             {STATUS_LABEL[f.resultado.status]}
             {f.resultado.status !== 'fechou' && ` ${formatarMoeda(Math.abs(f.resultado.diferencaFinal))}`}
           </span>
+          {f.responsavel && <span className="text-xs text-gray-600 dark:text-gray-300">{f.responsavel}</span>}
         </Link>
       ) : (
         <Link

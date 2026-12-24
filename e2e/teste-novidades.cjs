@@ -20,7 +20,9 @@ const vale = (f, data, valor) => ({ id: uid(), funcionario: f.nome, funcionario_
 ;(async () => {
   const db = criarDb2()
   const neto = db.funcionarios.find((f) => f.nome === 'Neto'), pam = db.funcionarios.find((f) => f.nome === 'Pâmela')
-  db.fechamentos.push(fech('2026-11-01', 4000), fech('2026-11-02', 4300, -10), fech('2026-10-01', 3800), fech('2026-10-02', 3900), fech('2026-10-15', 5000, 5))
+  // 01/11 é um dia da manhã (de antes de ela fechar); os outros são da noite.
+  const noite = { turno: 'noite', marmitas: [] }
+  db.fechamentos.push(fech('2026-11-01', 4000), fech('2026-11-02', 4300, -10, { turno: 'noite', responsavel: 'Brenner', marmitas: [] }), fech('2026-10-01', 3800, 0, noite), fech('2026-10-02', 3900, 0, noite), fech('2026-10-15', 5000, 5, noite), fech('2026-09-28', 3700, 0, noite))
   db.vales.push(vale(neto, '2026-11-01', 100), vale(pam, '2026-11-02', 50), vale(neto, '2026-10-10', 80))
   const rid = uid()
   db.relatorios.push({ id: rid, data: '2026-11-01', created_at: '', updated_at: '', abertura_caixa: 0, fechamento_caixa: 0, quantidade_vendida: 0, estragou: [], funcionarios_que_comeram: [],
@@ -58,7 +60,7 @@ const vale = (f, data, valor) => ({ id: uid(), funcionario: f.nome, funcionario_
   await page.goto(`${BASE}/`)
   await page.getByLabel('E-mail').fill('dono@teste.com'); await page.getByLabel('Senha', { exact: true }).fill('senha-forte-123')
   await page.getByRole('button', { name: /Entrar/ }).click()
-  await esperar('Fazer o fechamento de hoje')
+  await esperar('Fazer o fechamento da noite')
   ok(page.url().endsWith('/hoje'), 'depois do login abre a tela Hoje')
   await esperar('Precisa de atenção')
   const th = await texto()
@@ -131,7 +133,8 @@ const vale = (f, data, valor) => ({ id: uid(), funcionario: f.nome, funcionario_
   {
     const campoN = (nome) => page.getByRole('textbox', { name: nome, exact: true })
     await page.goto(`${BASE}/novo`)
-    await page.getByRole('heading', { name: 'Fechamento do caixa' }).waitFor()
+    await page.getByRole('heading', { name: 'Fechamento da noite' }).waitFor()
+    await page.getByRole('group', { name: 'Quem está fechando o caixa?' }).getByRole('button', { name: 'Neto', exact: true }).click()
     await campoN('Dinheiro no fechamento').fill('400000')
     await campoN('Dinheiro no fechamento').press('Tab')
     await campoN('Total LC Sistema').fill('400000')
@@ -145,7 +148,7 @@ const vale = (f, data, valor) => ({ id: uid(), funcionario: f.nome, funcionario_
 
     // relatório começado e não salvo
     await page.goto(`${BASE}/relatorios/novo`)
-    await page.getByRole('heading', { name: 'Novo relatório do dia' }).waitFor()
+    await page.getByRole('heading', { name: 'Novo relatório da noite' }).waitFor()
     await page.getByRole('button', { name: /^Cortesia a clientes/ }).click()
     await page.getByRole('button', { name: /Adicionar/ }).first().click()
     await page.getByLabel('Cliente da linha 1').fill('Maria')
@@ -164,13 +167,13 @@ const vale = (f, data, valor) => ({ id: uid(), funcionario: f.nome, funcionario_
     ok(true, 'tocar em "em andamento" continua o relatório de onde parou')
 
     await page.goto(`${BASE}/relatorios?mes=2026-11`)
-    await esperar('Relatório de 03/11/2026 em andamento')
+    await esperar('Relatório da noite de 03/11/2026 em andamento')
     ok(await page.getByRole('link', { name: 'Continuar' }).getAttribute('href') === '/relatorios/novo?data=2026-11-03', 'Relatórios: rascunho visível com "Continuar"')
     await page.getByRole('button', { name: 'Descartar' }).click()
     await page.getByRole('button', { name: 'Sim, descartar' }).click()
     await page.waitForFunction(() => !document.body.innerText.includes('em andamento'))
-    ok(await page.evaluate(() => localStorage.getItem('mapa-burger-rascunho-relatorio-do-dia-2026-11-03')) === null &&
-      !db.rascunhos.some((r) => r.chave === 'mapa-burger-rascunho-relatorio-do-dia-2026-11-03'), 'descartar apaga o rascunho do relatório (aqui e na nuvem)')
+    ok(await page.evaluate(() => localStorage.getItem('mapa-burger-rascunho-relatorio-do-dia-2026-11-03-noite')) === null &&
+      !db.rascunhos.some((r) => r.chave === 'mapa-burger-rascunho-relatorio-do-dia-2026-11-03-noite'), 'descartar apaga o rascunho do relatório (aqui e na nuvem)')
   }
 
   console.log('5. App instalável')

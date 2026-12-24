@@ -9,12 +9,11 @@ interface PratoRow {
 
 const paraPrato = (r: PratoRow): Prato => ({ id: r.id, nome: r.nome, ativo: r.ativo !== false })
 
-/** Pratos em ordem alfabética. Por padrão só os ativos. */
-export async function listarPratos(opts?: { incluirInativos?: boolean }): Promise<Prato[]> {
+/** Pratos ativos, em ordem alfabética (só nos relatórios antigos da manhã). */
+export async function listarPratos(): Promise<Prato[]> {
   const { data, error } = await supabase.from('pratos').select('*').order('nome')
   if (error) throw error
-  const todos = (data as PratoRow[]).map(paraPrato)
-  return opts?.incluirInativos ? todos : todos.filter((p) => p.ativo)
+  return (data as PratoRow[]).map(paraPrato).filter((p) => p.ativo)
 }
 
 export async function criarPrato(nome: string): Promise<Prato> {
@@ -23,15 +22,6 @@ export async function criarPrato(nome: string): Promise<Prato> {
     .insert({ nome: nome.trim().replace(/\s+/g, ' ') })
     .select('*')
     .single()
-  if (error) throw error
-  return paraPrato(data as PratoRow)
-}
-
-export async function atualizarPrato(id: string, campos: { nome?: string; ativo?: boolean }): Promise<Prato> {
-  const linha: Record<string, unknown> = {}
-  if (campos.nome !== undefined) linha.nome = campos.nome.trim().replace(/\s+/g, ' ')
-  if (campos.ativo !== undefined) linha.ativo = campos.ativo
-  const { data, error } = await supabase.from('pratos').update(linha).eq('id', id).select('*').single()
   if (error) throw error
   return paraPrato(data as PratoRow)
 }

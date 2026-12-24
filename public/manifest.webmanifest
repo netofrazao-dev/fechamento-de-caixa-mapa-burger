@@ -17,7 +17,7 @@
   ],
   "shortcuts": [
     { "name": "Fechar o caixa", "short_name": "Fechar caixa", "url": "/novo", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Relatório do dia", "short_name": "Relatório", "url": "/relatorios/novo", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Relatório da noite", "short_name": "Relatório", "url": "/relatorios/novo", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
     { "name": "Lançar vale", "short_name": "Vale", "url": "/vales/novo", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
   ]
 }

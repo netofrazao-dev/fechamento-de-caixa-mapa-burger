@@ -52,7 +52,7 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   ok(true, 'senha errada: "E-mail ou senha incorretos"')
   await page.getByLabel('Senha', { exact: true }).fill('senha-forte-123')
   await page.getByRole('button', { name: /Entrar/ }).click()
-  await page.getByRole('heading', { name: 'Fechamento do caixa' }).waitFor()
+  await page.getByRole('heading', { name: 'Fechamento da noite' }).waitFor()
   ok(true, 'login certo abre o fechamento')
 
   console.log('2. Fechamento: vírgula, sem sangrias (ficam no relatório), avisos, salvar + PDF')
@@ -89,6 +89,7 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   await page.keyboard.press('Backspace')
   await campo('Débito').first().press('Tab')
   ok((await campo('Débito').first().inputValue()) === '', 'apagar o campo deixa R$ 0,00')
+  await page.getByRole('group', { name: 'Quem está fechando o caixa?' }).getByRole('button', { name: 'Luciano', exact: true }).click()
   await preencher(campo('Dinheiro no fechamento'), '150,50', '150,50')
   await preencher(campo('PIX').first(), '200', '200,00')
   await esperarTexto('SOBROU DINHEIRO R$ 350,50')
@@ -119,7 +120,7 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   await esperarTexto('CAIXA FECHOU')
   ok(true, 'observação do Brendi não mexe no resultado do caixa')
   const [pdf] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Salvar e gerar PDF' }).click()])
-  ok(/^fechamento_\d{4}-\d{2}-\d{2}_manha\.pdf$/.test(pdf.suggestedFilename()), 'PDF do fechamento baixado: ' + pdf.suggestedFilename())
+  ok(/^fechamento_\d{4}-\d{2}-\d{2}_noite\.pdf$/.test(pdf.suggestedFilename()), 'PDF do fechamento baixado: ' + pdf.suggestedFilename())
   await pdf.saveAs(`${SHOTS}/recibo-fechamento.pdf`)
   {
     const bruto = fs.readFileSync(`${SHOTS}/recibo-fechamento.pdf`).toString('latin1')
@@ -134,6 +135,7 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   await page.getByText('Fechamento salvo.').waitFor()
   const f = db.fechamentos[0]
   ok(f && f.dinheiro_fechamento === 150.5 && f.total_lc === 350.5 && f.status === 'fechou', 'gravado: 150,50 + 200 = 350,50, CAIXA FECHOU')
+  ok(f && f.turno === 'noite' && f.responsavel === 'Luciano', 'gravado: noite, fechada por Luciano')
   ok(f && f.total_vendas_lc === 300, 'gravado: total de vendas do LC R$ 300,00')
   ok(f && f.brendi_obs === 'comanda 1234 fechada no Brendi, paga no balcão' && !f.ajuste_tipo, 'gravado: observação do Brendi (sem ajuste)')
   ok(/observação do brendi/i.test(await texto()) && (await texto()).includes('comanda 1234 fechada no Brendi'), 'detalhe do fechamento mostra a observação do Brendi')
@@ -152,7 +154,7 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
 
   console.log('3. Dia que já tem fechamento: "Novo" abre o salvo para continuar (não duplica)')
   await page.goto(`${BASE}/novo`)
-  await page.getByRole('heading', { name: `Fechamento de ${f.data.split('-').reverse().join('/')}` }).waitFor()
+  await page.getByRole('heading', { name: `Fechamento da noite de ${f.data.split('-').reverse().join('/')}` }).waitFor()
   ok((await texto()).includes('Este dia já tem fechamento salvo') &&
     await page.getByRole('link', { name: 'Ver o fechamento salvo' }).getAttribute('href') === `/fechamento/${f.id}`,
   'abrir "Novo" num dia que já tem fechamento mostra o salvo para continuar (com link), em vez de começar outro')
@@ -163,13 +165,13 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
 
   console.log('3b. Rascunho de outro dia não se mistura com o de hoje')
   await page.goto(`${BASE}/novo?data=2026-11-02`)
-  await page.getByRole('heading', { name: 'Fechamento do caixa' }).waitFor()
+  await page.getByRole('heading', { name: 'Fechamento da noite' }).waitFor()
   await page.waitForTimeout(400) // tempo de restaurar, se fosse restaurar
   ok(!(await texto()).includes('Rascunho restaurado') && (await campo('PIX').first().inputValue()) === '' &&
     (await page.locator('input[type="date"]').inputValue()) === '2026-11-02',
     'fechamento de 02/11 (pelo link) abre limpo e com a data certa, sem pegar o rascunho de hoje')
   await preencher(campo('PIX').first(), '7', '7,00')
-  ok(await page.evaluate((dia) => JSON.parse(localStorage.getItem(`mapa-burger-rascunho-fechamento-do-dia-${dia}`) || 'null')?.conteudo?.lc?.pix, f.data) === 10,
+  ok(await page.evaluate((dia) => JSON.parse(localStorage.getItem(`mapa-burger-rascunho-fechamento-do-dia-${dia}-noite`) || 'null')?.conteudo?.lc?.pix, f.data) === 10,
     'rascunho de hoje continua guardado (não foi sobrescrito)')
   await page.goto(`${BASE}/novo`)
   await esperarTexto('Rascunho restaurado')
@@ -224,12 +226,8 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   ok(/Fechamento\s*R\$ 150,50/.test(dinheiroDia) && /Abertura\s*R\$ 0,00/.test(dinheiroDia) && /Suprimento\s*R\$ 50,00/.test(dinheiroDia) &&
     dinheiroDia.includes('troco trazido pelo patrão'),
   'relatório mostra abertura, suprimento (com a observação) e fechamento do fechamento do dia')
-  // Marmitas agora são contadas aqui no relatório.
-  await page.getByRole('button', { name: /^Marmitas vendidas/ }).click()
-  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Aumentar Estrogonofe' }).click()
-  await page.getByRole('button', { name: 'Aumentar Frango Grelhado' }).click()
   ok(await page.getByRole('textbox', { name: 'Fechamento do caixa', exact: true }).count() === 0 &&
-    await page.getByRole('textbox', { name: 'Quantidade vendida' }).count() === 0, 'relatório não pede de novo abertura/fechamento nem marmitas')
+    await page.getByRole('textbox', { name: 'Quantidade vendida' }).count() === 0, 'relatório não pede de novo abertura/fechamento')
   await page.getByRole('button', { name: /^Sangrias/ }).click()
   // Pagamento sem motivo: não salva.
   await page.getByRole('button', { name: 'Adicionar pagamento' }).click()
@@ -248,7 +246,7 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   // Vale tirado do caixa: lançado pelas sangrias, já vai para os vales da pessoa.
   const lancarVale = async (nome, valor, formatado) => {
     await page.getByRole('button', { name: 'Lançar vale', exact: true }).click()
-    await page.getByRole('button', { name: nome, exact: true }).click()
+    await page.getByRole('group', { name: 'Para quem é o vale?' }).getByRole('button', { name: nome, exact: true }).click()
     await preencher(page.getByRole('textbox', { name: 'Valor do vale' }), valor, formatado)
     await page.getByRole('button', { name: 'Lançar vale', exact: true }).click()
     await esperarTexto(`Vale de ${nome} (R$ ${formatado}) lançado`)
@@ -276,14 +274,14 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   await page.getByRole('button', { name: 'Salvar', exact: true }).click()
   await page.getByText('Relatório salvo.').waitFor()
   ok(db.relatorios.length === 1 && db.relatorios[0].fechamento_caixa === 150.5, 'relatório gravado')
-  ok(db.relatorios[0].marmitas?.length === 2 && db.relatorios[0].quantidade_vendida === 3, 'marmitas contadas no relatório gravadas (2 Estrogonofe + 1 Frango = 3)')
+  ok(db.relatorios[0].turno === 'noite' && db.relatorios[0].responsavel === 'Luciano', 'relatório da noite no nome de quem fechou o caixa (Luciano), sem escolher de novo')
   const gravadas = db.relatorios[0].sangrias.map((x) => `${x.tipo}:${x.motivo}:${x.valor}`).sort().join(' | ')
   ok(gravadas === 'compra:pão:12.5 | pagamento:pagamento do gás:30 | pix:carne no açougue:80', 'sangrias gravadas com o tipo: ' + gravadas)
   await shot('15-relatorio')
   const [pdfDia] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'PDF WhatsApp', exact: true }).click()])
   await pdfDia.saveAs(`${SHOTS}/dia.pdf`)
   const textoDia = require('child_process').execSync(`pdftotext -layout ${SHOTS}/dia.pdf -`).toString().replace(/\u00a0/g, ' ')
-  ok(/TOTAL DE VENDAS DO DIA/i.test(textoDia) && /= Total de vendas do dia\s+R\$ 300,00/.test(textoDia), 'PDF do dia: total de vendas do dia (LC + Brendi)')
+  ok(/TOTAL DE VENDAS DA NOITE/i.test(textoDia) && /= Total de vendas do dia\s+R\$ 300,00/.test(textoDia), 'PDF do dia: total de vendas do dia (LC + Brendi)')
   ok(textoDia.includes('Observação do Brendi: comanda 1234'), 'PDF do dia: observação do Brendi nos destaques')
   ok(db.relatorios[0].imagem1?.startsWith('data:image/jpeg') && /Pages:\s+3\b/.test(require('child_process').execSync(`pdfinfo ${SHOTS}/dia.pdf`).toString()),
     'foto anexada salva no relatório e vira página extra no PDF do WhatsApp')
@@ -296,11 +294,10 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   ok(textoDia.includes('Caixa LC') && textoDia.includes('150,50'), 'PDF do dia: fechamento completo junto')
   ok(!/VENDAS NO CAIXA|REGISTRADO NO SISTEMA/.test(textoDia) && /Total do caixa \(Caixa LC \+ Brendi\)/.test(textoDia) && textoDia.includes('Dinheiro em espécie'),
     'PDF do dia: sem "vendas no caixa"/"registrado no sistema"; totais só na conferência e "dinheiro na gaveta"')
-  ok(/MARMITAS VENDIDAS POR PRATO/i.test(textoDia) && /Frango Grelhado\s+1/.test(textoDia) && textoDia.includes('Suprimento no caixa: R$ 50,00'),
-    'PDF do dia: marmitas contadas no relatório (por prato) e o suprimento nos destaques')
+  ok(!/MARMITAS/i.test(textoDia) && textoDia.includes('Suprimento no caixa: R$ 50,00'), 'PDF da noite: sem marmitas e com o suprimento nos destaques')
   await page.goto(`${BASE}/relatorios/novo?data=${f.data}`)
-  await esperarTexto('Este dia já tem relatório salvo')
-  ok(await page.getByRole('heading', { name: `Relatório de ${f.data.split('-').reverse().join('/')}` }).count() === 1,
+  await esperarTexto('Este dia já tem relatório da noite salvo')
+  ok(await page.getByRole('heading', { name: `Relatório da noite de ${f.data.split('-').reverse().join('/')}` }).count() === 1,
     'relatório: "novo" num dia que já tem relatório abre o salvo para continuar')
   await page.getByRole('button', { name: 'Salvar', exact: true }).click()
   await page.getByText('Relatório salvo.').waitFor()
@@ -378,12 +375,13 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   await secaoProdutos.getByRole('button', { name: /Ver desativados \(1\)/ }).waitFor()
   ok(db.produtos_estoque.find((p) => p.nome === 'Monster Azul').ativo === false, 'Monster Azul desativado')
   await page.goto(`${BASE}/relatorios/novo?data=2026-11-02`)
-  await esperarTexto('Ainda não há fechamento do caixa em 02/11/2026')
-  ok(await page.getByRole('link', { name: 'Fazer o fechamento do caixa' }).getAttribute('href') === '/novo?data=2026-11-02', 'dia sem fechamento: avisa e leva para fazer o fechamento')
+  await esperarTexto('Ainda não há fechamento da noite em 02/11/2026')
+  ok(await page.getByRole('link', { name: 'Fazer o fechamento da noite' }).getAttribute('href') === '/novo?data=2026-11-02', 'dia sem fechamento: avisa e leva para fazer o fechamento')
   await page.getByRole('button', { name: /Estoque quente/ }).click()
   await page.getByLabel('Quantidade de Pepsi Lata').waitFor()
   ok(await page.getByLabel('Quantidade de Monster Azul').count() === 0, 'relatório novo: desativado não aparece, novo aparece')
   await page.getByLabel('Quantidade de Pepsi Lata').fill('7')
+  await page.getByRole('group', { name: 'Quem está fazendo o relatório?' }).getByRole('button', { name: 'Brenner', exact: true }).click()
   await page.getByRole('button', { name: 'Salvar', exact: true }).click()
   await page.getByText('Relatório salvo.').waitFor().catch(() => {})
   await page.waitForURL(/\/relatorios\/(?!novo)/)
@@ -438,7 +436,7 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   await page.getByRole('menuitem', { name: /Tema escuro/ }).click()
   ok(await page.evaluate(() => document.documentElement.classList.contains('dark')), 'tema escuro aplicado')
   await page.goto(`${BASE}/novo`)
-  await page.getByRole('heading', { name: 'Fechamento do caixa' }).waitFor()
+  await page.getByRole('heading', { name: 'Fechamento da noite' }).waitFor()
   await shot('17-fechamento-escuro')
   await page.getByRole('button', { name: 'Menu da conta' }).click()
   await page.getByRole('menuitem', { name: 'Sair' }).click()

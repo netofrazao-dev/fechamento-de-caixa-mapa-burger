@@ -5,24 +5,24 @@ const id = '11111111-2222-4333-8444-555555555555'
 
 describe('rascunhos abertos', () => {
   it('entende as chaves dos formulários e sabe onde continuar', () => {
-    expect(interpretarChave('mapa-burger-rascunho-fechamento')).toMatchObject({ tipo: 'fechamento', link: '/novo', edicao: false })
-    expect(interpretarChave('mapa-burger-rascunho-fechamento-dia-2026-11-02')).toMatchObject({ link: '/novo?data=2026-11-02', edicao: false })
+    expect(interpretarChave('mapa-burger-rascunho-fechamento')).toMatchObject({ tipo: 'fechamento', link: '/novo?turno=manha', edicao: false })
+    expect(interpretarChave('mapa-burger-rascunho-fechamento-dia-2026-11-02')).toMatchObject({ link: '/novo?data=2026-11-02&turno=manha', edicao: false })
     expect(interpretarChave(`mapa-burger-rascunho-fechamento-${id}`)).toMatchObject({ link: `/fechamento/${id}/editar`, edicao: true, registroId: id })
-    expect(interpretarChave('mapa-burger-rascunho-relatorio-novo')).toMatchObject({ tipo: 'relatorio', link: '/relatorios/novo', edicao: false })
-    expect(interpretarChave('mapa-burger-rascunho-relatorio-novo-2026-11-02')).toMatchObject({ link: '/relatorios/novo?data=2026-11-02' })
+    expect(interpretarChave('mapa-burger-rascunho-relatorio-novo')).toMatchObject({ tipo: 'relatorio', link: '/relatorios/novo?turno=manha', edicao: false })
+    expect(interpretarChave('mapa-burger-rascunho-relatorio-novo-2026-11-02')).toMatchObject({ link: '/relatorios/novo?data=2026-11-02&turno=manha' })
     expect(interpretarChave(`mapa-burger-rascunho-relatorio-${id}`)).toMatchObject({ link: `/relatorios/${id}`, edicao: true })
     expect(interpretarChave('mapa-burger-rascunho-relatorio-do-dia-2026-11-07')).toMatchObject({
       tipo: 'relatorio',
-      link: '/relatorios/novo?data=2026-11-07',
+      link: '/relatorios/novo?data=2026-11-07&turno=manha',
       dia: '2026-11-07',
     })
-    expect(interpretarChave('mapa-burger-rascunho-fechamento-do-dia-2026-11-07')).toMatchObject({ tipo: 'fechamento', link: '/novo?data=2026-11-07' })
-    // turno da noite: chave com "-noite" no fim
+    expect(interpretarChave('mapa-burger-rascunho-fechamento-do-dia-2026-11-07')).toMatchObject({ tipo: 'fechamento', link: '/novo?data=2026-11-07&turno=manha' })
+    // noite: chave com "-noite" no fim; o link não precisa dizer o turno (é o único em uso)
     expect(interpretarChave('mapa-burger-rascunho-fechamento-do-dia-2026-11-07-noite')).toMatchObject({
-      tipo: 'fechamento', link: '/novo?data=2026-11-07&turno=noite', turno: 'noite', dia: '2026-11-07',
+      tipo: 'fechamento', link: '/novo?data=2026-11-07', turno: 'noite', dia: '2026-11-07',
     })
     expect(interpretarChave('mapa-burger-rascunho-relatorio-do-dia-2026-11-07-noite')).toMatchObject({
-      tipo: 'relatorio', link: '/relatorios/novo?data=2026-11-07&turno=noite', turno: 'noite',
+      tipo: 'relatorio', link: '/relatorios/novo?data=2026-11-07', turno: 'noite',
     })
     expect(interpretarChave('mapa-burger-rascunho-relatorio-do-dia-2026-11-07-tarde')).toBeNull()
     expect(interpretarChave('mapa-burger-rascunho-teste')).toBeNull()
@@ -41,6 +41,8 @@ describe('rascunhos abertos', () => {
     expect(temConteudo(vazio)).toBe(false)
     expect(temConteudo({ ...vazio, lc: { dinheiroAbertura: 0, pix: 12.5 } })).toBe(true)
     expect(temConteudo({ ...vazio, funcionariosQueComeram: ['Neto'] })).toBe(true)
+    // Só o nome de quem está fechando ainda não é trabalho para continuar depois.
+    expect(temConteudo({ ...vazio, responsavel: 'Brenner' })).toBe(false)
   })
 
   it('mesma chave no aparelho e na nuvem: fica o mais recente', () => {
@@ -75,7 +77,7 @@ describe('rascunhos abertos', () => {
       dados.set('mapa-burger-rascunho-relatorio-do-dia-2026-11-06', v2(false, { id }, { data: '2026-11-06' }))
       const lista = rascunhosDoAparelho()
       expect(lista).toHaveLength(2)
-      expect(lista.find((r) => r.tipo === 'relatorio')).toMatchObject({ data: '2026-11-07', edicao: false, link: '/relatorios/novo?data=2026-11-07' })
+      expect(lista.find((r) => r.tipo === 'relatorio')).toMatchObject({ data: '2026-11-07', edicao: false, link: '/relatorios/novo?data=2026-11-07&turno=manha' })
       expect(lista.find((r) => r.tipo === 'fechamento')).toMatchObject({ edicao: true, registroId: id, link: `/fechamento/${id}/editar`, dados: { lc: { pix: 10 } } })
     } finally {
       Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: original })

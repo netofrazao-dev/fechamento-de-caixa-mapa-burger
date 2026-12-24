@@ -7,7 +7,9 @@ import ResultadoCard from '../components/ResultadoCard'
 import VendasDiaCard from '../components/VendasDiaCard'
 import { CaixaErro, PainelAvisos } from '../components/Avisos'
 import { AvisosSincronia, LinhaSincronia } from '../components/StatusSincronia'
-import EscolhaTurno, { NotaMadrugada } from '../components/EscolhaTurno'
+import EscolhaResponsavel from '../components/EscolhaResponsavel'
+import NotaMadrugada from '../components/NotaMadrugada'
+import { SeloManha } from '../components/ui'
 import { calcularResultado, comMarmitasDoRelatorio, formatarMoeda, STATUS_LABEL, totalMarmitas } from '../lib/calculations'
 import { buscarRelatorioDoDia } from '../lib/relatorioService'
 import {
@@ -29,7 +31,7 @@ import { avisosFechamento, errosFechamento } from '../lib/conferencia'
 import { dataValida, somarValores } from '../lib/vales'
 import { mensagemErro } from '../lib/erros'
 import { useAuth } from '../lib/auth'
-import { diaAoTrocarTurno, diaDoTurno, parametroTurno, turnoDoFormulario } from '../lib/turno'
+import { diaDoTurno, DO_TURNO, parametroTurno, turnoDoFormulario } from '../lib/turno'
 import { useAtualizarAoVoltar } from '../lib/useAtualizarAoVoltar'
 import type { Ajuste, DadosBrendi, DadosLC, Fechamento, MarmitaItem, NovoFechamentoInput, Sangria, Turno } from '../types/fechamento'
 import { diaDaSemana, formatarDataBr, somarDias } from '../lib/datas'
@@ -47,10 +49,9 @@ export default function NovoFechamento() {
   const editando = Boolean(id)
   const [searchParams] = useSearchParams()
   const dataInicial = searchParams.get('data')
-  // Turno: o login da noite só faz a noite; o dono escolhe (Manhã/Noite). Editando: o do fechamento.
+  // Turno: a noite. O dono ainda abre dias antigos da manhã (pelo link do histórico). Editando: o do fechamento.
   const { papel } = useAuth()
   const [turno, setTurno] = useState<Turno>(() => turnoDoFormulario(papel, searchParams.get('turno')))
-  const noite = turno === 'noite'
   // Muda sozinho quando o dia vira, mas só se não há nada digitado sem salvar (senão a tela esvaziaria).
   const [diaPadrao, setDiaPadrao] = useState(() => diaDoTurno(turno))
   // Fechamento novo: o dia vem do link (ou é o do turno). Cada dia tem um rascunho só, o mesmo no PC e no celular.
@@ -67,6 +68,8 @@ export default function NovoFechamento() {
   const [suprimento, setSuprimento] = useState(0)
   const [suprimentoObs, setSuprimentoObs] = useState('')
   const [brendiObs, setBrendiObs] = useState('')
+  const [responsavel, setResponsavel] = useState('')
+  const [faltaNome, setFaltaNome] = useState(false)
 
   const [registro, setRegistro] = useState<RegistroBanco<ConteudoFechamento> | null>(null)
   const [carregando, setCarregando] = useState(editando)
@@ -78,6 +81,7 @@ export default function NovoFechamento() {
 
   const salvandoRef = useRef(false)
   const alertasRef = useRef<HTMLDivElement>(null)
+  const responsavelRef = useRef<HTMLDivElement>(null)
 
   // Ao editar, carrega o fechamento salvo (para saber o dia e o turno dele).
   useEffect(() => {
@@ -98,7 +102,7 @@ export default function NovoFechamento() {
 
   // Sincronia com o outro aparelho (rascunho do dia na nuvem + fechamento salvo).
   const dataDocumento = editando ? (registro?.data ?? null) : diaDoLink
-  const conteudo: ConteudoFechamento = { data, lc, brendi, sangrias, marmitas, totalLCSistema, totalVendasLC, ajuste, observacoes, suprimento, suprimentoObs, brendiObs }
+  const conteudo: ConteudoFechamento = { data, lc, brendi, sangrias, marmitas, totalLCSistema, totalVendasLC, ajuste, observacoes, suprimento, suprimentoObs, brendiObs, responsavel }
   const aplicar = useCallback((c: ConteudoFechamento) => {
     setData(c.data)
     setLc({ ...LC_VAZIO, ...c.lc })
@@ -112,6 +116,7 @@ export default function NovoFechamento() {
     setSuprimento(c.suprimento ?? 0)
     setSuprimentoObs(c.suprimentoObs ?? '')
     setBrendiObs(c.brendiObs ?? '')
+    setResponsavel(c.responsavel ?? '')
   }, [])
   const sinc = useSincronia<ConteudoFechamento>({
     chave: dataDocumento && !erroCarregar && !carregando ? chaveFechamentoDoDia(dataDocumento, turno) : null,
@@ -153,7 +158,7 @@ export default function NovoFechamento() {
   )
 
   function montarInput(): NovoFechamentoInput {
-    return { data, turno, lc, brendi, sangrias, marmitas, totalLCSistema, totalVendasLC, ajuste, observacoes, suprimento, suprimentoObs, brendiObs }
+    return { data, turno, lc, brendi, sangrias, marmitas, totalLCSistema, totalVendasLC, ajuste, observacoes, suprimento, suprimentoObs, brendiObs, responsavel }
   }
 
   function mostrarAlertas() {
@@ -183,6 +188,13 @@ export default function NovoFechamento() {
     if (salvandoRef.current) return
     setErro(null)
     setDuplicadoId(null)
+
+    // Sem o nome não salva (os fechamentos antigos, já salvos sem nome, continuam podendo ser corrigidos).
+    if (!jaSalvo && !responsavel.trim()) {
+      setFaltaNome(true)
+      requestAnimationFrame(() => responsavelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
+      return
+    }
 
     const input = normalizarFechamento(montarInput())
     const erros = errosFechamento(montarInput())
@@ -282,12 +294,10 @@ export default function NovoFechamento() {
       <header>
         <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">
           {editando
-            ? `Editar fechamento${noite ? ' da noite' : ''}`
+            ? `Editar fechamento ${DO_TURNO[turno]}`
             : jaSalvo
-              ? `Fechamento${noite ? ' da noite' : ''} de ${formatarDataBr(data)}`
-              : noite
-                ? 'Fechamento da noite'
-                : 'Fechamento do caixa'}
+              ? `Fechamento ${DO_TURNO[turno]} de ${formatarDataBr(data)}`
+              : `Fechamento ${DO_TURNO[turno]}`}
         </h1>
         {!editando && (
           <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -299,11 +309,7 @@ export default function NovoFechamento() {
       <AvisosSincronia estado={sinc.estado} nome="fechamento" onFecharChegou={sinc.limparAviso} onDescartar={descartarAlteracoes} />
 
       <section className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-3">
-        <EscolhaTurno
-          turno={turno}
-          fixo={editando || papel === 'noite'}
-          onTrocar={(t) => navigate(`/novo?data=${diaAoTrocarTurno(data, t)}${parametroTurno(t)}`, { replace: true })}
-        />
+        {turno === 'manha' && <SeloManha />}
         <label className="flex flex-col gap-1">
           <span className="text-[13px] font-medium text-gray-600 dark:text-gray-300">Data do fechamento</span>
           <div className="flex items-center gap-3">
@@ -331,6 +337,17 @@ export default function NovoFechamento() {
             </span>
           </p>
         )}
+        <div ref={responsavelRef} className="scroll-mt-24">
+          <EscolhaResponsavel
+            titulo="Quem está fechando o caixa?"
+            value={responsavel}
+            onChange={(nome) => {
+              setResponsavel(nome)
+              setFaltaNome(false)
+            }}
+            erro={faltaNome ? 'Toque no nome de quem está fechando o caixa e salve de novo.' : null}
+          />
+        </div>
       </section>
 
       {marmitas.length > 0 && (

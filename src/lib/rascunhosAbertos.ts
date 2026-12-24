@@ -2,6 +2,7 @@ import { supabase } from './supabase'
 import { lerRascunho, limparRascunho } from './draft'
 import { dataValida } from './vales'
 import { calcularResultado } from './calculations'
+import { parametroTurno } from './turno'
 import type { Ajuste, DadosBrendi, DadosLC } from '../types/fechamento'
 
 /**
@@ -53,28 +54,29 @@ function doDia(chave: string, prefixo: string): { dia: string; turno: 'manha' | 
 export function interpretarChave(chave: string): DestinoRascunho | null {
   const rel = doDia(chave, `${REL}-do-dia-`)
   if (rel) {
-    const link = `/relatorios/novo?data=${rel.dia}${rel.turno === 'noite' ? '&turno=noite' : ''}`
+    const link = `/relatorios/novo?data=${rel.dia}${parametroTurno(rel.turno)}`
     return { tipo: 'relatorio', chave, link, edicao: false, dia: rel.dia, turno: rel.turno }
   }
   const fech = doDia(chave, `${FECH}-do-dia-`)
   if (fech) {
-    const link = `/novo?data=${fech.dia}${fech.turno === 'noite' ? '&turno=noite' : ''}`
+    const link = `/novo?data=${fech.dia}${parametroTurno(fech.turno)}`
     return { tipo: 'fechamento', chave, link, edicao: false, dia: fech.dia, turno: fech.turno }
   }
   if (chave.startsWith(`${REL}-do-dia-`) || chave.startsWith(`${FECH}-do-dia-`)) return null
-  if (chave === FECH) return { tipo: 'fechamento', chave, link: '/novo', edicao: false }
+  // Daqui para baixo: rascunhos do formato antigo, que só existia no turno da manhã.
+  if (chave === FECH) return { tipo: 'fechamento', chave, link: `/novo${parametroTurno('manha', '?')}`, edicao: false }
   if (chave.startsWith(`${FECH}-dia-`)) {
     const dia = chave.slice(`${FECH}-dia-`.length)
-    return dataValida(dia) ? { tipo: 'fechamento', chave, link: `/novo?data=${dia}`, edicao: false } : null
+    return dataValida(dia) ? { tipo: 'fechamento', chave, link: `/novo?data=${dia}${parametroTurno('manha')}`, edicao: false } : null
   }
   if (chave.startsWith(`${FECH}-`)) {
     const id = chave.slice(`${FECH}-`.length)
     return UUID.test(id) ? { tipo: 'fechamento', chave, link: `/fechamento/${id}/editar`, edicao: true, registroId: id } : null
   }
-  if (chave === `${REL}-novo`) return { tipo: 'relatorio', chave, link: '/relatorios/novo', edicao: false }
+  if (chave === `${REL}-novo`) return { tipo: 'relatorio', chave, link: `/relatorios/novo${parametroTurno('manha', '?')}`, edicao: false }
   if (chave.startsWith(`${REL}-novo-`)) {
     const dia = chave.slice(`${REL}-novo-`.length)
-    return dataValida(dia) ? { tipo: 'relatorio', chave, link: `/relatorios/novo?data=${dia}`, edicao: false } : null
+    return dataValida(dia) ? { tipo: 'relatorio', chave, link: `/relatorios/novo?data=${dia}${parametroTurno('manha')}`, edicao: false } : null
   }
   if (chave.startsWith(`${REL}-`)) {
     const id = chave.slice(`${REL}-`.length)
@@ -84,7 +86,7 @@ export function interpretarChave(chave: string): DestinoRascunho | null {
 }
 
 /** Campos que são só rótulos (não algo que a pessoa preencheu). */
-const SO_ROTULO = new Set(['data', 'turno', 'tipo', 'produto'])
+const SO_ROTULO = new Set(['data', 'turno', 'tipo', 'produto', 'responsavel'])
 
 /** true se o rascunho tem algo preenchido além da data (número > 0, texto, lista, foto...). */
 export function temConteudo(valor: unknown, chave?: string): boolean {
