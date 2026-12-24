@@ -140,7 +140,7 @@ const vale = (f, data, valor) => ({ id: uid(), funcionario: f.nome, funcionario_
     await campoN('Total LC Sistema').fill('400000')
     await campoN('Total LC Sistema').press('Tab')
     await page.waitForTimeout(300) // histórico dos últimos dias carregado
-    await page.getByRole('button', { name: 'Salvar e gerar PDF' }).click()
+    await page.getByRole('button', { name: 'Salvar e ir para o relatório' }).click()
     await page.getByText('Confira antes de salvar').waitFor()
     ok((await texto()).includes('Dinheiro no fechamento: R$ 400.000,00 é bem mais que o normal'), 'valor fora do normal (400.000 no dinheiro) pede confirmação antes de salvar')
     ok(db.fechamentos.every((f) => f.data !== '2026-11-03'), 'nada salvo sem confirmar')

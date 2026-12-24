@@ -116,6 +116,12 @@ registra a verificação na tabela `sistema_verificacoes`. Ela não devolve nenh
   longo; aí só a própria Vercel consegue chamar a função.
 - De 3 em 3 dias, e não de 5 em 5: se uma chamada falhar, a seguinte ainda acontece antes dos 7 dias.
 
+## Entrega da noite (fechamento → relatório → enviar)
+A mesma pessoa faz os dois, em seguida, antes de ir embora (a loja vai das 17h às 00h, às vezes até 1h). Por isso o app trata
+como uma tarefa só: salvar o fechamento abre o relatório da mesma noite, já com o nome de quem fechou; o cartão **Entrega da
+noite** mostra em que passo está e o que falta (fechamento, prints, envio); e o botão laranja é sempre o próximo passo. O
+**PDF WhatsApp** salva o relatório antes de gerar, para o que foi enviado estar sempre no sistema.
+
 ## Acerto do mês (vales + consumo)
 Aba **Vales → Acerto do mês**: para cada funcionário, **vales + consumo na loja = total a descontar
 do salário**. O consumo vem da seção "Consumo de funcionários" do relatório do dia, onde o

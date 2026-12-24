@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Image as ImageIcon, Info } from 'lucide-react'
 import LCForm from '../components/LCForm'
 import BrendiForm from '../components/BrendiForm'
@@ -10,6 +10,7 @@ import { CaixaErro, PainelAvisos } from '../components/Avisos'
 import { AvisosSincronia, LinhaSincronia } from '../components/StatusSincronia'
 import EscolhaResponsavel from '../components/EscolhaResponsavel'
 import NotaMadrugada from '../components/NotaMadrugada'
+import PassosNoite from '../components/PassosNoite'
 import { CabecalhoBloco, SeloManha } from '../components/ui'
 import { calcularResultado, comMarmitasDoRelatorio, formatarMoeda, STATUS_LABEL, totalMarmitas } from '../lib/calculations'
 import { buscarRelatorioDoDia } from '../lib/relatorioService'
@@ -48,6 +49,8 @@ export default function NovoFechamento() {
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
   const editando = Boolean(id)
+  // Veio do relatório (para colocar um print, por exemplo): ao salvar ou cancelar, volta para ele.
+  const voltarPara = (useLocation().state as { voltarPara?: string } | null)?.voltarPara
   const [searchParams] = useSearchParams()
   const dataInicial = searchParams.get('data')
   // Turno: a noite. O dono ainda abre dias antigos da manhã (pelo link do histórico). Editando: o do fechamento.
@@ -245,7 +248,8 @@ export default function NovoFechamento() {
       const r = await sinc.salvar()
       const aviso = textoJuntou(r.juntou, r.conflitos)
       if (id) {
-        navigate(`/fechamento/${id}`, { state: { salvo: `Alterações salvas.${aviso ? ` ${aviso}` : ''}` } })
+        if (voltarPara) navigate(voltarPara, { state: { fechamento: `Alterações do fechamento salvas.${aviso ? ` ${aviso}` : ''}` } })
+        else navigate(`/fechamento/${id}`, { state: { salvo: `Alterações salvas.${aviso ? ` ${aviso}` : ''}` } })
         return
       }
       let pdfBaixado = false
@@ -261,7 +265,10 @@ export default function NovoFechamento() {
       } catch {
         // Salvo mesmo sem PDF; dá pra gerar depois na tela do fechamento.
       }
-      navigate(`/fechamento/${r.registro.id}`, { state: { salvo: `Fechamento salvo.${aviso ? ` ${aviso}` : ''}`, pdfBaixado } })
+      const salvo = `Fechamento salvo.${aviso ? ` ${aviso}` : ''}`
+      // À noite a mesma pessoa faz os dois antes de ir embora: do fechamento já vai para o relatório.
+      if (turno === 'noite') navigate(`/relatorios/novo?data=${r.registro.data}`, { state: { fechamento: salvo, pdfBaixado } })
+      else navigate(`/fechamento/${r.registro.id}`, { state: { salvo, pdfBaixado } })
     } catch (e) {
       setErro(mensagemErro(e, 'Erro ao salvar o fechamento.'))
       mostrarAlertas()
@@ -298,7 +305,7 @@ export default function NovoFechamento() {
   return (
     <div className="max-w-2xl mx-auto p-4 space-y-3 pb-44">
       {editando && (
-        <Link to={`/fechamento/${id}`} className="inline-flex items-center gap-1 rounded-full bg-white dark:bg-gray-900 px-3 py-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-800">
+        <Link to={voltarPara ?? `/fechamento/${id}`} className="inline-flex items-center gap-1 rounded-full bg-white dark:bg-gray-900 px-3 py-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-800">
           ← Cancelar edição
         </Link>
       )}
@@ -316,6 +323,12 @@ export default function NovoFechamento() {
           </p>
         )}
       </header>
+
+      {!editando && turno === 'noite' && !jaSalvo && (
+        <PassosNoite atual="Fechamento" feitos={[]}>
+          <p>Ao salvar, o relatório abre sozinho.</p>
+        </PassosNoite>
+      )}
 
       <AvisosSincronia estado={sinc.estado} nome="fechamento" onFecharChegou={sinc.limparAviso} onDescartar={descartarAlteracoes} />
 
@@ -345,6 +358,14 @@ export default function NovoFechamento() {
               <Link to={`/fechamento/${sinc.estado.banco.id}`} className="font-semibold underline">
                 Ver o fechamento salvo
               </Link>
+              {turno === 'noite' && (
+                <>
+                  {' ou '}
+                  <Link to={`/relatorios/novo?data=${data}`} className="font-semibold underline">
+                    ir para o relatório
+                  </Link>
+                </>
+              )}
             </span>
           </p>
         )}
@@ -461,7 +482,7 @@ export default function NovoFechamento() {
             onClick={() => salvar()}
             className="w-full rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 py-3 text-white text-sm font-semibold disabled:opacity-50"
           >
-            {salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Salvar e gerar PDF'}
+            {salvando ? 'Salvando...' : editando ? 'Salvar alterações' : turno === 'noite' ? 'Salvar e ir para o relatório' : 'Salvar e gerar PDF'}
           </button>
         </div>
       </div>
