@@ -1,105 +1,253 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import {
-  AlertTriangle,
-  ChevronDown,
-  FileDown,
-  Lock,
-  LockOpen,
-  Share2,
-  Sheet,
-  UserX,
-} from 'lucide-react'
-import AbasPessoal from '../components/AbasPessoal'
-import BarrasEmpilhadas from '../components/graficos/BarrasEmpilhadas'
+import { FileDown, HandCoins, Share2, Sheet, UserX } from 'lucide-react'
 import { CaixaErro } from '../components/Avisos'
-import { listarValesDoMes } from '../lib/valeService'
-import { listarRelatorios } from '../lib/relatorioService'
-import { listarFuncionarios } from '../lib/funcionarioService'
-import { atribuirConsumo, buscarAcerto, fecharAcerto, reabrirAcerto } from '../lib/acertoService'
+import { Lancamento, LegendaDasPartes, LinhaPessoa, TravaDoMes } from '../components/ContaDoMes'
+import { Abas, CabecalhoPagina, Carregando, NumeroDestaque, Pagina, SeletorMes, Vazio } from '../components/ui'
 import { calcularAcerto, divergenciasAcerto, gerarCsvAcerto, type ConsumoDoMes, type LinhaAcerto } from '../lib/acerto'
-import { formatarMoeda } from '../lib/calculations'
-import { mensagemErro } from '../lib/erros'
-import { useAtualizarAoVoltar } from '../lib/useAtualizarAoVoltar'
-import { carregarPdf } from '../lib/pdfSobDemanda'
+import { atribuirConsumo, buscarAcerto, fecharAcerto, reabrirAcerto } from '../lib/acertoService'
 import { baixarArquivo, podeCompartilharArquivos } from '../lib/arquivos'
-import { mesValido, nomeMes, rotuloMes } from '../lib/vales'
-import { formatarDataHora, formatarDiaMes, limitesDoMes } from '../lib/datas'
+import { formatarMoeda } from '../lib/calculations'
+import { formatarDiaMes, limitesDoMes } from '../lib/datas'
+import { mensagemErro } from '../lib/erros'
+import { listarFuncionarios } from '../lib/funcionarioService'
+import { abasDosFuncionarios } from '../lib/navegacao'
+import { carregarPdf } from '../lib/pdfSobDemanda'
+import { listarRelatorios } from '../lib/relatorioService'
+import { plural } from '../lib/texto'
 import { mesDaLoja } from '../lib/turno'
+import { useDados } from '../lib/useDados'
+import { listarValesDoMes } from '../lib/valeService'
+import { mesValido, nomeMes, rotuloMes } from '../lib/vales'
 import type { AcertoFechado, Funcionario, RelatorioDiario, Vale } from '../types/fechamento'
-import { SeletorMes } from '../components/ui'
 
 interface Dados {
-  mes: string
   vales: Vale[]
   relatorios: RelatorioDiario[]
   funcionarios: Funcionario[]
   acerto: AcertoFechado | null
 }
 
-const caixa = 'rounded-2xl bg-white dark:bg-gray-900 shadow-sm'
-const botaoEscuro = 'rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 px-3.5 py-2 text-sm font-semibold text-white disabled:opacity-40'
-const botaoClaro =
-  'rounded-xl bg-gray-100 dark:bg-gray-800 px-3.5 py-2 text-sm font-semibold text-gray-700 dark:text-gray-300 disabled:opacity-40'
-const campo =
-  'w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-transparent px-3 py-2 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500'
-
-function paraPdf(linhas: LinhaAcerto[]) {
-  return linhas.map((l) => ({
-    funcionario: l.funcionario,
-    totalVales: l.totalVales,
-    totalConsumo: l.totalConsumo,
-    total: l.total,
-    vales: l.vales.map((v) => ({ data: v.data, valor: v.valor, observacao: v.observacao })),
-    consumo: l.consumo.map((c) => ({ data: c.data, item: c.item, valor: c.valor })),
-  }))
+/** Vales + consumo na loja: quanto descontar do salário de cada um. */
+export default function Acerto() {
+  const [params, setParams] = useSearchParams()
+  const mesUrl = params.get('mes')
+  const mes = mesUrl && mesValido(mesUrl) ? mesUrl : mesDaLoja()
+  const { dados, erro, carregando, recarregar } = useDados<Dados>(
+    `acerto|${mes}`,
+    async () => {
+      const { inicio, fim } = limitesDoMes(mes)
+      const [vales, relatorios, funcionarios, acerto] = await Promise.all([
+        listarValesDoMes(mes),
+        listarRelatorios({ dataInicio: inicio, dataFim: fim }),
+        listarFuncionarios({ incluirInativos: true }),
+        buscarAcerto(mes),
+      ])
+      return { vales, relatorios, funcionarios, acerto }
+    },
+    { erro: 'Não consegui carregar o acerto.' },
+  )
+  return (
+    <Pagina larga>
+      <Abas soCelular rotulo="Vales e acerto" abas={abasDosFuncionarios(mes)} atual="/acerto" />
+      <CabecalhoPagina titulo="Acerto do mês" subtitulo="Vales + consumo na loja = quanto descontar do salário de cada um." />
+      <SeletorMes mes={mes} nome={nomeMes(mes)} onTrocar={(novo) => mesValido(novo) && setParams({ mes: novo }, { replace: true })} />
+      {erro && <CaixaErro onTentarDeNovo={recarregar}>{erro}</CaixaErro>}
+      {carregando && <Carregando destaque linhas={5} />}
+      {dados && <DoMes key={mes} mes={mes} dados={dados} onMudou={recarregar} />}
+    </Pagina>
+  )
 }
 
-/** Linha de "consumo sem funcionário" com seletor pra corrigir. */
-function CorrigirConsumo({
-  consumo,
-  funcionarios,
-  aoCorrigir,
-}: {
-  consumo: ConsumoDoMes
-  funcionarios: Funcionario[]
-  aoCorrigir: () => void
-}) {
+function DoMes({ mes, dados, onMudou }: { mes: string; dados: Dados; onMudou: () => void }) {
+  const { acerto, funcionarios } = dados
+  const resultado = useMemo(() => calcularAcerto(dados), [dados])
+  const { linhas, semFuncionario } = resultado
+  const [erro, setErro] = useState<string | null>(null)
+  const nome = nomeMes(mes).split(' de ')[0]
+  const porValor = [...linhas].sort((a, b) => b.total - a.total)
+
+  async function exportarPdf(opcoes: { compartilhar?: boolean; somente?: LinhaAcerto } = {}) {
+    setErro(null)
+    try {
+      const pdf = await carregarPdf()
+      await pdf.gerarPdfAcerto({
+        mes,
+        linhas: (opcoes.somente ? [opcoes.somente] : linhas).map((l) => ({
+          funcionario: l.funcionario,
+          totalVales: l.totalVales,
+          totalConsumo: l.totalConsumo,
+          total: l.total,
+          vales: l.vales.map((v) => ({ data: v.data, valor: v.valor, observacao: v.observacao })),
+          consumo: l.consumo.map((c) => ({ data: c.data, item: c.item, valor: c.valor })),
+        })),
+        fechadoEm: acerto?.fechadoEm ?? null,
+        somenteExtratos: Boolean(opcoes.somente),
+        compartilhar: opcoes.compartilhar,
+      })
+    } catch (e) {
+      setErro(mensagemErro(e, 'Não consegui gerar o PDF.'))
+    }
+  }
+
+  return (
+    <>
+      {erro && <CaixaErro>{erro}</CaixaErro>}
+      {linhas.length > 0 && (
+        <section aria-label="Total do mês" className="cartao-destaque space-y-3.5 p-4 lg:flex lg:items-end lg:justify-between lg:gap-8 lg:space-y-0 lg:p-5">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-3 lg:flex lg:items-end lg:gap-12">
+            <div className="col-span-2">
+              <NumeroDestaque grande rotulo={`Total a descontar em ${nome}`} valor={formatarMoeda(resultado.total)} />
+            </div>
+            <NumeroDestaque rotulo="Vales" valor={formatarMoeda(resultado.totalVales)} />
+            <NumeroDestaque rotulo="+ Consumo na loja" valor={formatarMoeda(resultado.totalConsumo)} />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => exportarPdf()} className="botao-claro">
+              <FileDown size={16} aria-hidden /> PDF com assinaturas
+            </button>
+            {podeCompartilharArquivos() && (
+              <button type="button" onClick={() => exportarPdf({ compartilhar: true })} className="botao-claro">
+                <Share2 size={16} aria-hidden /> Enviar
+              </button>
+            )}
+            <button type="button" onClick={() => baixarArquivo(gerarCsvAcerto(rotuloMes(mes), resultado), `acerto_${mes}.csv`, 'text/csv;charset=utf-8')} className="botao-claro">
+              <Sheet size={16} aria-hidden /> Planilha
+            </button>
+          </div>
+        </section>
+      )}
+
+      {semFuncionario.length > 0 && (
+        <section aria-label="Consumo sem funcionário" className="space-y-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/40">
+          <div className="text-amber-950 dark:text-amber-200">
+            <h2 className="flex items-center gap-1.5 text-sm font-bold">
+              <UserX size={17} className="shrink-0" aria-hidden /> {plural(semFuncionario.length, 'consumo')} sem saber de quem é
+            </h2>
+            <p className="mt-0.5 text-sm">O nome escrito no relatório não está no cadastro. Diga quem foi para entrar na conta da pessoa.</p>
+          </div>
+          <ul className="space-y-3">
+            {semFuncionario.map((c) => (
+              <DizerQuemFoi key={`${c.relatorioId}-${c.indice}`} consumo={c} funcionarios={funcionarios} onCorrigiu={onMudou} />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <div className="space-y-3 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-4 lg:space-y-0">
+        {linhas.length === 0 ? (
+          <Vazio icone={HandCoins} titulo={`Nada para descontar em ${nome}`}>
+            Aqui aparecem os vales e o que cada funcionário consumiu na loja.
+          </Vazio>
+        ) : (
+          <section aria-label="Desconto de cada um" className="cartao overflow-hidden">
+            <LegendaDasPartes />
+            <div className="divide-y divide-gray-100 dark:divide-gray-800">
+              {porValor.map((l) => (
+                <LinhaPessoa
+                  key={l.funcionarioId}
+                  nome={l.funcionario}
+                  selo={!l.ativo && <span className="ml-1 rounded-md bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">desativado</span>}
+                  detalhe={`Vales ${formatarMoeda(l.totalVales)} · Consumo ${formatarMoeda(l.totalConsumo)}`}
+                  partes={[
+                    { nome: 'Vales', valor: l.totalVales },
+                    { nome: 'Consumo na loja', valor: l.totalConsumo },
+                  ]}
+                  maior={porValor[0].total}
+                >
+                  {l.vales.length > 0 && (
+                    <div>
+                      <h3 className="titulo-bloco">Vales</h3>
+                      {l.vales.map((v) => (
+                        <Lancamento key={v.id} data={v.data} texto={v.observacao} valor={v.valor} />
+                      ))}
+                    </div>
+                  )}
+                  {l.consumo.length > 0 && (
+                    <div>
+                      <h3 className="titulo-bloco">Consumo na loja</h3>
+                      {l.consumo.map((c) => (
+                        <Link key={`${c.relatorioId}-${c.indice}`} to={`/relatorios/${c.relatorioId}`} title="Abrir o relatório" className="linha-toque -mx-2 block rounded-lg px-2">
+                          <Lancamento data={c.data} texto={c.item} valor={c.valor} />
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                  <button type="button" onClick={() => exportarPdf({ somente: l })} className="flex min-h-9 items-center gap-1.5 text-[13px] font-semibold text-gray-700 hover:underline dark:text-gray-200">
+                    <FileDown size={15} aria-hidden /> Folha de assinatura de {l.funcionario} (PDF)
+                  </button>
+                </LinhaPessoa>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {(linhas.length > 0 || acerto) && (
+          <TravaDoMes
+            mes={mes}
+            oQue="o acerto"
+            fechado={
+              acerto && {
+                em: acerto.fechadoEm,
+                frase: `${acerto.usuario ? `Por ${acerto.usuario}. ` : ''}Total de ${formatarMoeda(acerto.total)}. Vales e consumo deste mês estão travados.`,
+                observacao: acerto.observacao,
+              }
+            }
+            divergencias={acerto ? divergenciasAcerto(acerto.resumo, linhas) : []}
+            pessoas={linhas.map((l) => ({ nome: l.funcionario, total: l.total }))}
+            impedido={semFuncionario.length > 0 ? 'Antes, diga de quem é cada consumo sem funcionário.' : null}
+            onFechar={(observacao) => fecharAcerto(mes, observacao)}
+            onReabrir={(motivo) => reabrirAcerto(mes, motivo)}
+            onMudou={onMudou}
+          >
+            <ol className="space-y-2.5 text-sm text-gray-700 dark:text-gray-200">
+              {['Confira o valor de cada pessoa na lista.', 'Baixe o PDF e peça a assinatura de cada um.', 'Depois de descontar no salário, feche: vales e consumo do mês ficam travados.'].map(
+                (passo, i) => (
+                  <li key={passo} className="flex gap-2.5">
+                    <span aria-hidden className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-700 dark:bg-gray-800 dark:text-gray-200">
+                      {i + 1}
+                    </span>
+                    <span className="pt-0.5">{passo}</span>
+                  </li>
+                ),
+              )}
+            </ol>
+          </TravaDoMes>
+        )}
+      </div>
+    </>
+  )
+}
+
+/** Consumo com um nome que não está no cadastro: a pessoa certa é escolhida aqui. */
+function DizerQuemFoi({ consumo, funcionarios, onCorrigiu }: { consumo: ConsumoDoMes; funcionarios: Funcionario[]; onCorrigiu: () => void }) {
   const [escolhido, setEscolhido] = useState('')
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
-
-  async function salvar() {
-    const f = funcionarios.find((x) => x.id === escolhido)
-    if (!f) return
+  const pessoa = funcionarios.find((f) => f.id === escolhido)
+  async function confirmar() {
+    if (!pessoa || salvando) return
     setSalvando(true)
     setErro(null)
     try {
-      await atribuirConsumo(consumo, f)
-      aoCorrigir()
+      await atribuirConsumo(consumo, pessoa)
+      onCorrigiu()
     } catch (e) {
       setErro(mensagemErro(e, 'Não consegui corrigir.'))
       setSalvando(false)
     }
   }
-
   return (
-    <li className="py-2 space-y-1.5">
-      <p className="text-sm text-gray-800 dark:text-gray-200">
-        <span className="font-semibold">"{consumo.pessoa || 'sem nome'}"</span> · {consumo.item || 'consumo'} ·{' '}
-        <span className="tabular-nums">{formatarMoeda(consumo.valor)}</span>{' '}
-        <Link to={`/relatorios/${consumo.relatorioId}`} className="text-xs text-gray-500 underline">
+    <li className="space-y-2 border-t border-amber-200/80 pt-3 dark:border-amber-900/60">
+      <p className="text-sm text-gray-900 dark:text-gray-100">
+        <strong>“{consumo.pessoa || 'sem nome'}”</strong> · {consumo.item || 'consumo'} · <span className="tabular-nums">{formatarMoeda(consumo.valor)}</span> ·{' '}
+        <Link to={`/relatorios/${consumo.relatorioId}`} className="underline underline-offset-2">
           relatório de {formatarDiaMes(consumo.data)}
         </Link>
       </p>
-      <div className="flex gap-2">
-        <select
-          aria-label={`Quem consumiu ${consumo.item}`}
-          className={campo}
-          value={escolhido}
-          onChange={(e) => setEscolhido(e.target.value)}
-        >
-          <option value="">Quem foi? Escolha o funcionário</option>
+      <div className="flex gap-2 lg:max-w-lg">
+        <select aria-label={`Quem consumiu ${consumo.item}`} className="campo" value={escolhido} onChange={(e) => setEscolhido(e.target.value)}>
+          <option value="">Quem foi?</option>
           {funcionarios
             .filter((f) => f.ativo)
             .map((f) => (
@@ -108,384 +256,15 @@ function CorrigirConsumo({
               </option>
             ))}
         </select>
-        <button type="button" disabled={!escolhido || salvando} onClick={salvar} className={`shrink-0 ${botaoEscuro}`}>
-          {salvando ? '...' : 'Corrigir'}
+        <button type="button" disabled={!pessoa || salvando} onClick={confirmar} className="botao-primario shrink-0 px-4 text-sm">
+          {salvando ? 'Salvando...' : 'Confirmar'}
         </button>
       </div>
-      {erro && <p className="text-xs text-red-600 dark:text-red-400">{erro}</p>}
+      {erro && (
+        <p role="alert" className="text-sm font-semibold text-red-800 dark:text-red-300">
+          {erro}
+        </p>
+      )}
     </li>
-  )
-}
-
-export default function Acerto() {
-  const [params, setParams] = useSearchParams()
-  const mesUrl = params.get('mes')
-  const mes = mesUrl && mesValido(mesUrl) ? mesUrl : mesDaLoja()
-
-  const [dados, setDados] = useState<Dados | null>(null)
-  const [erro, setErro] = useState<{ mes: string; mensagem: string } | null>(null)
-  const [aviso, setAviso] = useState<string | null>(null)
-  const [abertos, setAbertos] = useState<Set<string>>(new Set())
-  const [painel, setPainel] = useState<'fechar' | 'reabrir' | null>(null)
-  const [texto, setTexto] = useState('')
-  const [ocupado, setOcupado] = useState(false)
-  const ultima = useRef(0)
-
-  /** automatica = atualização ao voltar para a tela: se falhar, a tela fica como estava. */
-  const carregar = useCallback(async (alvo: string, automatica = false) => {
-    const minha = ++ultima.current
-    const { inicio, fim } = limitesDoMes(alvo)
-    try {
-      const [vales, relatorios, funcionarios, acerto] = await Promise.all([
-        listarValesDoMes(alvo),
-        listarRelatorios({ dataInicio: inicio, dataFim: fim }),
-        listarFuncionarios({ incluirInativos: true }),
-        buscarAcerto(alvo),
-      ])
-      if (minha === ultima.current) {
-        setDados({ mes: alvo, vales, relatorios, funcionarios, acerto })
-        setErro(null)
-      }
-    } catch (e) {
-      if (minha === ultima.current && !automatica) setErro({ mes: alvo, mensagem: mensagemErro(e, 'Erro ao carregar o acerto.') })
-    }
-  }, [])
-
-  useEffect(() => {
-    carregar(mes)
-  }, [mes, carregar])
-
-  // Vales e consumo lançados no outro aparelho aparecem ao voltar para a tela.
-  useAtualizarAoVoltar(() => carregar(mes, true), 300_000)
-
-  const atual = dados?.mes === mes ? dados : null
-  const erroAtual = erro?.mes === mes ? erro.mensagem : null
-  const resultado = useMemo(
-    () => (atual ? calcularAcerto({ vales: atual.vales, relatorios: atual.relatorios, funcionarios: atual.funcionarios }) : null),
-    [atual],
-  )
-  const acerto = atual?.acerto ?? null
-  const divergencias = useMemo(
-    () => (acerto && resultado ? divergenciasAcerto(acerto.resumo, resultado.linhas) : []),
-    [acerto, resultado],
-  )
-
-  function trocarMes(novo: string) {
-    if (!mesValido(novo)) return
-    setPainel(null)
-    setAviso(null)
-    setParams({ mes: novo }, { replace: true })
-  }
-
-  function alternar(id: string) {
-    setAbertos((p) => {
-      const n = new Set(p)
-      if (n.has(id)) n.delete(id)
-      else n.add(id)
-      return n
-    })
-  }
-
-  async function executar(acao: () => Promise<void>) {
-    if (ocupado) return
-    setOcupado(true)
-    setAviso(null)
-    try {
-      await acao()
-      setPainel(null)
-      setTexto('')
-      await carregar(mes)
-    } catch (e) {
-      setAviso(mensagemErro(e, 'Não foi possível concluir.'))
-    } finally {
-      setOcupado(false)
-    }
-  }
-
-  async function exportarPdf(opts: { compartilhar?: boolean; somente?: LinhaAcerto } = {}) {
-    if (!resultado) return
-    try {
-      const pdf = await carregarPdf()
-      await pdf.gerarPdfAcerto({
-        mes,
-        linhas: paraPdf(opts.somente ? [opts.somente] : resultado.linhas),
-        fechadoEm: acerto?.fechadoEm ?? null,
-        somenteExtratos: Boolean(opts.somente),
-        compartilhar: opts.compartilhar,
-      })
-    } catch (e) {
-      setAviso(mensagemErro(e, 'Não consegui gerar o PDF.'))
-    }
-  }
-
-  const nome = nomeMes(mes)
-  const pendentes = resultado?.semFuncionario.length ?? 0
-  const podeCompartilhar = podeCompartilharArquivos()
-
-  return (
-    <div className="max-w-2xl mx-auto p-4 space-y-3 pb-24">
-      <AbasPessoal mes={mes} />
-      <header>
-        <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">Acerto do mês</h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400">Vales + consumo na loja = quanto descontar do salário de cada um.</p>
-      </header>
-
-      <SeletorMes mes={mes} nome={nome} onTrocar={trocarMes} className={`${caixa}`} />
-
-      {erroAtual && (
-        <CaixaErro>
-          {erroAtual}{' '}
-          <button type="button" onClick={() => carregar(mes)} className="font-semibold underline">
-            Tentar de novo
-          </button>
-        </CaixaErro>
-      )}
-      {aviso && <CaixaErro>{aviso}</CaixaErro>}
-      {!atual && !erroAtual && <p className="text-sm text-gray-400">Carregando...</p>}
-
-      {atual && resultado && (
-        <>
-          {/* Total */}
-          <section className="cartao-destaque p-4 space-y-3">
-            <div>
-              <p className="text-xs text-white/70">Total a descontar em {rotuloMes(mes)}</p>
-              <p className="text-3xl font-bold tabular-nums">{formatarMoeda(resultado.total)}</p>
-            </div>
-            <div className="grid grid-cols-2 gap-3 text-sm">
-              <div>
-                <p className="text-xs text-white/70">Vales</p>
-                <p className="font-semibold tabular-nums">{formatarMoeda(resultado.totalVales)}</p>
-              </div>
-              <div>
-                <p className="text-xs text-white/70">Consumo na loja</p>
-                <p className="font-semibold tabular-nums">{formatarMoeda(resultado.totalConsumo)}</p>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {podeCompartilhar && (
-                <button type="button" disabled={!resultado.linhas.length} onClick={() => exportarPdf({ compartilhar: true })} className="flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-1.5 text-xs font-semibold disabled:opacity-40">
-                  <Share2 size={14} /> Enviar PDF
-                </button>
-              )}
-              <button type="button" disabled={!resultado.linhas.length} onClick={() => exportarPdf()} className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold disabled:opacity-40">
-                <FileDown size={14} /> PDF com assinaturas
-              </button>
-              <button
-                type="button"
-                disabled={!resultado.linhas.length}
-                onClick={() => baixarArquivo(gerarCsvAcerto(rotuloMes(mes), resultado), `acerto_${mes}.csv`, 'text/csv;charset=utf-8')}
-                className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
-              >
-                <Sheet size={14} /> Planilha
-              </button>
-            </div>
-          </section>
-
-          {resultado.linhas.length > 0 && (
-            <section className={`${caixa} p-4 space-y-3`}>
-              <h2 className="text-[15px] font-semibold text-gray-900 dark:text-gray-100">Desconto de cada um</h2>
-              <BarrasEmpilhadas
-                series={['Vales', 'Consumo na loja']}
-                linhas={[...resultado.linhas]
-                  .sort((a, b) => b.total - a.total)
-                  .map((l) => ({ rotulo: l.funcionario, valores: [l.totalVales, l.totalConsumo] }))}
-                descricao="Total a descontar por funcionário, dividido em vales e consumo"
-              />
-            </section>
-          )}
-
-          {/* Consumo sem funcionário */}
-          {pendentes > 0 && (
-            <section className="rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/70 p-4 space-y-1">
-              <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-900 dark:text-amber-200">
-                <UserX size={16} /> {pendentes} consumo(s) sem funcionário identificado
-              </p>
-              <p className="text-xs text-amber-800 dark:text-amber-300">
-                O nome digitado no relatório não bate com ninguém do cadastro. Escolha quem foi: só dá para fechar o
-                acerto depois de corrigir.
-              </p>
-              <ul className="divide-y divide-amber-200/60 dark:divide-amber-900/60">
-                {resultado.semFuncionario.map((c) => (
-                  <CorrigirConsumo
-                    key={`${c.relatorioId}-${c.indice}`}
-                    consumo={c}
-                    funcionarios={atual.funcionarios}
-                    aoCorrigir={() => carregar(mes)}
-                  />
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {/* Situação */}
-          <section className={`${caixa} p-4 space-y-3`}>
-            {acerto ? (
-              <>
-                <div className="flex items-start gap-2 text-sm">
-                  <Lock size={16} className="mt-0.5 text-green-700 dark:text-green-400 shrink-0" />
-                  <div>
-                    <p className="font-semibold text-gray-900 dark:text-gray-100">Acerto fechado em {formatarDataHora(acerto.fechadoEm)}</p>
-                    <p className="text-gray-500 dark:text-gray-400">
-                      Total fechado: {formatarMoeda(acerto.total)}. Vales e consumo deste mês estão travados.
-                      {acerto.usuario && ` Fechado por ${acerto.usuario}.`}
-                    </p>
-                    {acerto.observacao && <p className="text-gray-500 dark:text-gray-400">Obs.: {acerto.observacao}</p>}
-                  </div>
-                </div>
-                {divergencias.length > 0 && (
-                  <div className="rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/70 p-3 text-xs text-red-800 dark:text-red-300 space-y-1">
-                    <p className="font-semibold flex items-center gap-1">
-                      <AlertTriangle size={14} /> Os valores de hoje não batem com o acerto fechado:
-                    </p>
-                    {divergencias.map((d) => (
-                      <p key={d}>{d}</p>
-                    ))}
-                  </div>
-                )}
-                {painel !== 'reabrir' ? (
-                  <button type="button" onClick={() => setPainel('reabrir')} className={`flex items-center gap-1.5 ${botaoClaro}`}>
-                    <LockOpen size={14} /> Reabrir acerto
-                  </button>
-                ) : (
-                  <div className="space-y-2">
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
-                      Reabre o acerto e os vales deste mês para correção. Fica registrado no histórico.
-                    </p>
-                    <input autoFocus maxLength={300} placeholder="Motivo (obrigatório)" className={campo} value={texto} onChange={(e) => setTexto(e.target.value)} />
-                    <div className="flex gap-2">
-                      <button type="button" onClick={() => setPainel(null)} className={`flex-1 ${botaoClaro}`}>
-                        Cancelar
-                      </button>
-                      <button
-                        type="button"
-                        disabled={ocupado || !texto.trim()}
-                        onClick={() => executar(() => reabrirAcerto(mes, texto))}
-                        className={`flex-1 ${botaoEscuro}`}
-                      >
-                        Reabrir
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </>
-            ) : (
-              <>
-                <div className="flex items-start gap-2">
-                  <LockOpen size={16} className="mt-0.5 text-gray-400 shrink-0" />
-                  <p className="text-sm text-gray-500 dark:text-gray-400">
-                    Acerto em aberto. Depois de descontar na folha, feche o acerto: os vales e o consumo do mês ficam travados.
-                  </p>
-                </div>
-                {painel !== 'fechar' ? (
-                  <button
-                    type="button"
-                    disabled={!resultado.linhas.length || pendentes > 0}
-                    onClick={() => setPainel('fechar')}
-                    className={`flex items-center gap-1.5 ${botaoClaro}`}
-                  >
-                    <Lock size={14} /> Fechar acerto do mês
-                  </button>
-                ) : (
-                  <div className="space-y-2">
-                    <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-3 text-sm space-y-1">
-                      <p className="font-semibold text-gray-900 dark:text-gray-100">Confira antes de fechar {rotuloMes(mes)}:</p>
-                      {resultado.linhas.map((l) => (
-                        <div key={l.funcionarioId} className="flex justify-between text-gray-600 dark:text-gray-300">
-                          <span>{l.funcionario}</span>
-                          <span className="tabular-nums">{formatarMoeda(l.total)}</span>
-                        </div>
-                      ))}
-                      <div className="flex justify-between font-bold text-gray-900 dark:text-gray-100 border-t border-gray-200 dark:border-gray-700 pt-1">
-                        <span>Total</span>
-                        <span className="tabular-nums">{formatarMoeda(resultado.total)}</span>
-                      </div>
-                    </div>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
-                      Fechar também fecha o mês dos vales. Dá para reabrir depois, com motivo.
-                    </p>
-                    <input maxLength={300} placeholder="Observação (opcional). Ex: descontado na folha de 05/11" className={campo} value={texto} onChange={(e) => setTexto(e.target.value)} />
-                    <div className="flex gap-2">
-                      <button type="button" onClick={() => setPainel(null)} className={`flex-1 ${botaoClaro}`}>
-                        Cancelar
-                      </button>
-                      <button type="button" disabled={ocupado} onClick={() => executar(async () => void (await fecharAcerto(mes, texto)))} className={`flex-1 ${botaoEscuro}`}>
-                        {ocupado ? 'Fechando...' : 'Fechar acerto'}
-                      </button>
-                    </div>
-                  </div>
-                )}
-                {pendentes > 0 && <p className="text-xs text-amber-700 dark:text-amber-400">Corrija os consumos sem funcionário (acima) para poder fechar.</p>}
-              </>
-            )}
-          </section>
-
-          {resultado.linhas.length === 0 && (
-            <p className="text-sm text-gray-400 dark:text-gray-500">Nenhum vale ou consumo de funcionário em {rotuloMes(mes)}.</p>
-          )}
-
-          {/* Por funcionário */}
-          <div className="space-y-2">
-            {resultado.linhas.map((l) => {
-              const aberto = abertos.has(l.funcionarioId)
-              return (
-                <section key={l.funcionarioId} className={`${caixa} overflow-hidden`}>
-                  <button type="button" onClick={() => alternar(l.funcionarioId)} aria-expanded={aberto} className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left">
-                    <div className="min-w-0">
-                      <p className="font-semibold text-gray-900 dark:text-gray-100">
-                        {l.funcionario}
-                        {!l.ativo && <span className="ml-1.5 text-[10px] font-medium rounded bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 text-gray-500">desativado</span>}
-                      </p>
-                      <p className="text-xs text-gray-400 dark:text-gray-500 tabular-nums">
-                        Vales {formatarMoeda(l.totalVales)} ({l.vales.length}) · Consumo {formatarMoeda(l.totalConsumo)} ({l.consumo.length})
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-lg font-bold tabular-nums text-gray-900 dark:text-gray-100">{formatarMoeda(l.total)}</span>
-                      <ChevronDown size={18} className={`text-gray-400 transition-transform ${aberto ? 'rotate-180' : ''}`} />
-                    </div>
-                  </button>
-                  {aberto && (
-                    <div className="px-4 pb-3 border-t border-gray-100 dark:border-gray-800 pt-2 space-y-3 text-sm">
-                      <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400 mb-1">Vales</p>
-                        {l.vales.length === 0 && <p className="text-xs text-gray-400">Nenhum vale.</p>}
-                        {l.vales.map((v) => (
-                          <div key={v.id} className="flex items-center gap-2 py-1">
-                            <span className="w-12 shrink-0 text-gray-500 tabular-nums">{formatarDiaMes(v.data)}</span>
-                            <span className="flex-1 min-w-0 truncate text-xs text-gray-400">
-                              {v.turno === 'noite' && (
-                                <span className="mr-1.5 rounded bg-gray-200 dark:bg-gray-700 px-1.5 py-0.5 text-[10px] font-bold text-gray-700 dark:text-gray-200">
-                                  noite
-                                </span>
-                              )}
-                              {v.observacao}
-                            </span>
-                            <span className="tabular-nums font-medium text-gray-900 dark:text-gray-100">{formatarMoeda(v.valor)}</span>
-                          </div>
-                        ))}
-                      </div>
-                      <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400 mb-1">Consumo na loja</p>
-                        {l.consumo.length === 0 && <p className="text-xs text-gray-400">Nenhum consumo.</p>}
-                        {l.consumo.map((c) => (
-                          <Link key={`${c.relatorioId}-${c.indice}`} to={`/relatorios/${c.relatorioId}`} className="flex items-center gap-2 py-1 hover:bg-gray-50 dark:hover:bg-gray-800 rounded">
-                            <span className="w-12 shrink-0 text-gray-500 tabular-nums">{formatarDiaMes(c.data)}</span>
-                            <span className="flex-1 min-w-0 truncate text-xs text-gray-500">{c.item}</span>
-                            <span className="tabular-nums font-medium text-gray-900 dark:text-gray-100">{formatarMoeda(c.valor)}</span>
-                          </Link>
-                        ))}
-                      </div>
-                      <button type="button" onClick={() => exportarPdf({ somente: l })} className="flex items-center gap-1.5 text-xs font-semibold text-gray-500 hover:text-gray-900 dark:hover:text-gray-100">
-                        <FileDown size={14} /> Folha de assinatura de {l.funcionario} (PDF)
-                      </button>
-                    </div>
-                  )}
-                </section>
-              )
-            })}
-          </div>
-        </>
-      )}
-    </div>
   )
 }

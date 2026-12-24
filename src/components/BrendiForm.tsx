@@ -53,11 +53,11 @@ export default function BrendiForm({ value, onChange, observacao, onObservacaoCh
           rows={2}
           maxLength={500}
           placeholder="Ex.: comanda 1234 do Brendi, paga em dinheiro no balcão."
-          className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500"
+          className="campo"
           value={observacao}
           onChange={(e) => onObservacaoChange(e.target.value)}
         />
-        <span className="text-[11px] text-gray-500 dark:text-gray-400">Só para explicar algo do Brendi. Não mexe em nenhuma conta.</span>
+        <span className="text-xs text-gray-600 dark:text-gray-300">Só para explicar algo do Brendi. Não mexe em nenhuma conta.</span>
       </label>
     </Secao>
   )

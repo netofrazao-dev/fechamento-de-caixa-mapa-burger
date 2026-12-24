@@ -1,29 +1,16 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom'
-import {
-  BarChart3,
-  CircleHelp,
-  History,
-  Home,
-  LogOut,
-  Moon,
-  PlusSquare,
-  ScrollText,
-  Settings,
-  Smartphone,
-  Sun,
-  UserCircle2,
-  Wallet,
-  WifiOff,
-} from 'lucide-react'
-import { ROTA_ESTOQUE, ROTAS_NOITE } from './lib/noite'
+import { MapPinOff, WifiOff } from 'lucide-react'
+import { lugarAtual, NOMES, ROTAS, TELAS_DA_NOITE } from './lib/navegacao'
+import { useRolagemDasTelas } from './lib/rolagem'
 import { aplicarTema, lerTemaSalvo } from './lib/theme'
 import { turnoDoFormulario } from './lib/turno'
 import { useAuth } from './lib/auth'
 import { useOnline } from './lib/useOnline'
-import { useInstalarApp } from './lib/instalar'
 import { supabaseConfigurado } from './lib/supabase'
 import ErrorBoundary from './components/ErrorBoundary'
+import { MenuDeBaixo, MenuDoTopo, MenuLateral } from './components/Menu'
+import { Carregando, Pagina, Vazio } from './components/ui'
 import Login from './pages/Login'
 import RedefinirSenha from './pages/RedefinirSenha'
 
@@ -69,140 +56,45 @@ function EditarFechamentoDoRegistro() {
   return <NovoFechamento key={`editar-${id}`} />
 }
 
-/** As três abas e a contagem do estoque, que abre por cima delas. */
-const TELAS_DA_NOITE = [...Object.values(ROTAS_NOITE), ROTA_ESTOQUE]
+/** As abas da noite são uma tela só, que guarda a altura de cada uma. */
+const mesmaTela = (de: string, para: string) => TELAS_DA_NOITE.includes(de) && TELAS_DA_NOITE.includes(para)
 
-const abasDono = [
-  { to: '/hoje', label: 'Hoje', icon: Home },
-  { to: '/novo', label: 'Fechar', icon: PlusSquare },
-  { to: '/historico', label: 'Histórico', icon: History },
-  { to: '/mensal', label: 'Resumos', icon: BarChart3 },
-  { to: '/relatorios', label: 'Relatórios', icon: ScrollText },
-  { to: '/vales', label: 'Vales', icon: Wallet },
-]
-
-// Login da noite: só o que é do turno da noite (o banco também bloqueia o resto).
-const abasNoite = [
-  { to: '/hoje', label: 'Início', icon: Home },
-  { to: '/novo', label: 'Fechar', icon: PlusSquare },
-  { to: '/relatorios', label: 'Relatórios', icon: ScrollText },
-  { to: '/historico', label: 'Histórico', icon: History },
-  { to: '/ajuda', label: 'Ajuda', icon: CircleHelp },
-]
-
-function Carregando() {
+function Abrindo() {
   return (
-    <div className="max-w-2xl mx-auto p-4 text-sm text-gray-400 dark:text-gray-500" role="status">
-      Carregando...
-    </div>
+    <Pagina>
+      <Carregando destaque />
+    </Pagina>
   )
 }
 
 function NaoEncontrado() {
   return (
-    <div className="max-w-2xl mx-auto p-4">
-      <div className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-6 text-center space-y-3">
-        <p className="text-lg font-bold text-gray-900 dark:text-gray-100">Página não encontrada</p>
-        <p className="text-sm text-gray-500 dark:text-gray-400">O endereço pode estar errado ou o item foi removido.</p>
-        <Link to="/hoje" className="inline-block rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 px-4 py-2.5 text-sm font-semibold text-white">
-          Ir para o início
-        </Link>
-      </div>
-    </div>
+    <Pagina>
+      <Vazio
+        icone={MapPinOff}
+        titulo="Página não encontrada"
+        acao={
+          <Link to={ROTAS.inicio} className="botao-primario inline-block px-5 py-3 text-sm">
+            Ir para o início
+          </Link>
+        }
+      >
+        O endereço pode estar errado ou o item foi apagado.
+      </Vazio>
+    </Pagina>
   )
 }
 
 function TelaAviso({ titulo, texto, acao }: { titulo: string; texto: string; acao?: React.ReactNode }) {
   return (
     <main className="min-h-screen flex items-center justify-center p-4">
-      <div role="alert" className="w-full max-w-sm rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-6 space-y-3 text-center">
+      <div role="alert" className="cartao w-full max-w-sm p-6 space-y-3 text-center">
         <img src="/logo-pequeno.jpg" alt="" className="w-14 h-14 rounded-full object-cover mx-auto" />
         <h1 className="text-lg font-bold text-gray-900 dark:text-gray-100">{titulo}</h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400">{texto}</p>
+        <p className="text-sm text-gray-600 dark:text-gray-300">{texto}</p>
         {acao}
       </div>
     </main>
-  )
-}
-
-function MenuConta({ escuro, alternarTema }: { escuro: boolean; alternarTema: () => void }) {
-  const { email, sair, papel } = useAuth()
-  const instalar = useInstalarApp()
-  const [aberto, setAberto] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-
-  // Fecha ao tocar fora ou com Esc
-  useEffect(() => {
-    if (!aberto) return
-    const fora = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setAberto(false)
-    }
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setAberto(false)
-    document.addEventListener('mousedown', fora)
-    document.addEventListener('keydown', esc)
-    return () => {
-      document.removeEventListener('mousedown', fora)
-      document.removeEventListener('keydown', esc)
-    }
-  }, [aberto])
-
-  const item = 'w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800'
-
-  return (
-    <div className="relative" ref={ref}>
-      <button
-        type="button"
-        onClick={() => setAberto((a) => !a)}
-        aria-haspopup="menu"
-        aria-expanded={aberto}
-        aria-label="Menu da conta"
-        className="p-2 rounded-full text-gray-500 dark:text-gray-400 hover:bg-gray-200/60 dark:hover:bg-gray-800"
-      >
-        <UserCircle2 size={24} />
-      </button>
-      {aberto && (
-        <div role="menu" className="absolute right-0 mt-1 w-64 rounded-xl bg-white dark:bg-gray-900 shadow-lg ring-1 ring-black/5 dark:ring-white/10 p-1.5 z-30">
-          <p className="px-3 py-2 text-xs text-gray-400 dark:text-gray-500 truncate" title={email ?? ''}>
-            {email}
-          </p>
-          {papel !== 'noite' && (
-            <Link to="/cadastros" role="menuitem" className={item} onClick={() => setAberto(false)}>
-              <Settings size={16} /> Cadastros, cópias e conta
-            </Link>
-          )}
-          <Link to="/ajuda" role="menuitem" className={item} onClick={() => setAberto(false)}>
-            <CircleHelp size={16} /> Como usar (ajuda)
-          </Link>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              alternarTema()
-              setAberto(false)
-            }}
-            className={item}
-          >
-            {escuro ? <Sun size={16} /> : <Moon size={16} />} {escuro ? 'Tema claro' : 'Tema escuro'}
-          </button>
-          {instalar.podeInstalar && (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setAberto(false)
-                instalar.instalar()
-              }}
-              className={item}
-            >
-              <Smartphone size={16} /> Instalar app no celular
-            </button>
-          )}
-          <button type="button" role="menuitem" onClick={sair} className={`${item} text-red-600 dark:text-red-400`}>
-            <LogOut size={16} /> Sair
-          </button>
-        </div>
-      )}
-    </div>
   )
 }
 
@@ -212,44 +104,51 @@ function Sistema() {
   const { pathname } = useLocation()
   const { papel } = useAuth()
   const noite = papel === 'noite'
-  const abas = noite ? abasNoite : abasDono
+  const lugar = lugarAtual(pathname)
+  // Na tela da noite, o rodapé já diz que está sem internet (e o que fazer).
+  const avisarSemInternet = !online && !TELAS_DA_NOITE.includes(pathname)
+  useRolagemDasTelas(mesmaTela)
+
+  useEffect(() => {
+    document.title = lugar ? `${NOMES[lugar]} · Mapa Burger` : 'Mapa Burger'
+  }, [lugar])
 
   function alternarTema() {
     const novo = escuro ? 'light' : 'dark'
     aplicarTema(novo)
     setEscuro(novo === 'dark')
   }
+  const menu = { lugar, noite, escuro, onTema: alternarTema }
 
   return (
-    <div className="min-h-screen pb-16">
-      <header className="flex items-center gap-2.5 px-4 pt-3 pb-1 max-w-2xl mx-auto">
-        <Link to="/hoje" className="flex items-center gap-2.5 min-w-0 rounded-full">
-          <img src="/logo-pequeno.jpg" alt="" className="w-9 h-9 rounded-full object-cover shrink-0 ring-2 ring-marca-500/70" />
+    <div className="min-h-screen pb-16 lg:pb-0 lg:pl-60">
+      <MenuLateral {...menu} />
+      <header className="mx-auto flex max-w-2xl items-center gap-2.5 px-4 pt-2.5 pb-0.5 lg:hidden">
+        <Link to={ROTAS.inicio} className="flex min-w-0 items-center gap-2.5 rounded-full">
+          <img src="/logo-pequeno.jpg" alt="" className="h-9 w-9 shrink-0 rounded-full object-cover ring-2 ring-marca-500/70" />
           <span className="leading-tight">
-            <span className="block font-extrabold text-gray-900 dark:text-gray-100 tracking-tight">Mapa Burger</span>
-            <span className="block text-[11px] font-medium text-gray-500 dark:text-gray-400">
-              {noite ? 'Turno da noite' : 'Caixa e relatórios'}
-            </span>
+            <span className="block font-extrabold tracking-tight text-gray-900 dark:text-gray-100">Mapa Burger</span>
+            <span className="block text-xs font-medium text-gray-500 dark:text-gray-400">{noite ? 'Turno da noite' : 'Caixa e relatórios'}</span>
           </span>
         </Link>
         <div className="ml-auto">
-          <MenuConta escuro={escuro} alternarTema={alternarTema} />
+          <MenuDoTopo {...menu} />
         </div>
       </header>
 
-      {!online && (
-        <div role="status" className="max-w-2xl mx-auto px-4">
-          <div className="flex items-center gap-2 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-100 dark:bg-amber-950/60 px-3.5 py-2.5 text-sm font-medium text-amber-950 dark:text-amber-200">
-            <WifiOff size={16} className="shrink-0" />
+      {avisarSemInternet && (
+        <div role="status" className="mx-auto max-w-2xl px-4 pt-1 lg:max-w-6xl lg:px-8 lg:pt-4">
+          <div className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-100 px-3.5 py-2.5 text-sm font-medium text-amber-950 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
+            <WifiOff size={16} className="shrink-0" aria-hidden />
             Sem internet. Pode continuar preenchendo: fica guardado neste aparelho. Só dá para salvar e enviar quando a conexão voltar.
           </div>
         </div>
       )}
 
       <ErrorBoundary>
-        <Suspense fallback={<Carregando />}>
+        <Suspense fallback={<Abrindo />}>
           <Routes>
-            <Route path="/" element={<Navigate to="/hoje" replace />} />
+            <Route path="/" element={<Navigate to={ROTAS.inicio} replace />} />
             <Route path="/hoje" element={noite ? <HojeNoite /> : <Hoje />} />
             <Route element={<FormularioDoDia />}>
               {TELAS_DA_NOITE.map((p) => (
@@ -268,7 +167,7 @@ function Sistema() {
               // Telas do dono: o login da noite volta para o início.
               <>
                 {['/mensal', '/semanal', '/vales', '/vales/*', '/cadastros', '/acerto'].map((p) => (
-                  <Route key={p} path={p} element={<Navigate to="/hoje" replace />} />
+                  <Route key={p} path={p} element={<Navigate to={ROTAS.inicio} replace />} />
                 ))}
               </>
             ) : (
@@ -285,42 +184,7 @@ function Sistema() {
         </Suspense>
       </ErrorBoundary>
 
-      <nav
-        aria-label="Navegação principal"
-        className="fixed bottom-0 left-0 right-0 z-20 bg-white/95 dark:bg-gray-900/95 backdrop-blur border-t border-gray-200 dark:border-gray-800 pb-[env(safe-area-inset-bottom)]"
-      >
-        <div className="flex max-w-2xl mx-auto px-1">
-          {abas.map(({ to, label, icon: Icon }) => {
-            // As três abas da noite são o "Fechar" (mesmo a do relatório).
-            const ativa = TELAS_DA_NOITE.includes(pathname)
-              ? to === '/novo'
-              : pathname === to ||
-                pathname.startsWith(`${to}/`) ||
-                (to === '/novo' && pathname.startsWith('/fechamento/')) ||
-                (to === '/vales' && pathname.startsWith('/acerto')) ||
-                (to === '/mensal' && pathname.startsWith('/semanal'))
-            return (
-              <Link
-                key={to}
-                to={to}
-                aria-current={ativa ? 'page' : undefined}
-                className={`flex-1 flex flex-col items-center gap-0.5 pt-1.5 pb-2 text-[10.5px] ${
-                  ativa ? 'font-bold text-marca-800 dark:text-marca-300' : 'font-medium text-gray-500 dark:text-gray-400'
-                }`}
-              >
-                <span
-                  className={`flex items-center justify-center w-12 h-7 rounded-full transition-colors ${
-                    ativa ? 'bg-marca-100 dark:bg-marca-950/70' : ''
-                  }`}
-                >
-                  <Icon size={20} strokeWidth={ativa ? 2.4 : 1.8} />
-                </span>
-                {label}
-              </Link>
-            )
-          })}
-        </div>
-      </nav>
+      <MenuDeBaixo lugar={lugar} noite={noite} />
     </div>
   )
 }
@@ -339,17 +203,17 @@ export default function App() {
   }
   // Link do e-mail "Esqueci minha senha" (também se o Supabase mandar para a raiz do site).
   if (pathname === '/redefinir-senha' || /type=recovery|error_code=/.test(hash)) return <RedefinirSenha />
-  if (carregando) return <Carregando />
+  if (carregando) return <Abrindo />
   if (!sessao) return <Login />
   // Esperando saber o papel (dono ou noite) para mostrar o menu certo.
-  if (autorizado === null) return <Carregando />
+  if (autorizado === null) return <Abrindo />
   if (autorizado === false) {
     return (
       <TelaAviso
         titulo="Acesso não autorizado"
         texto="Seu login funciona, mas este e-mail não está na lista de pessoas autorizadas a usar o sistema. Peça ao responsável para incluir você."
         acao={
-          <button type="button" onClick={sair} className="rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 px-4 py-2.5 text-sm font-semibold text-white">
+          <button type="button" onClick={sair} className="botao-primario px-6 py-3 text-sm">
             Sair
           </button>
         }

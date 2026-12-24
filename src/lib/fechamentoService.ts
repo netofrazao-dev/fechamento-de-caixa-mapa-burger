@@ -300,7 +300,7 @@ export async function buscarIdFechamento(
 export async function excluirFechamento(id: string): Promise<void> {
   const { data, error } = await supabase.from('fechamentos').delete().eq('id', id).select('id')
   if (error) throw error
-  if (!data || data.length === 0) throw new ErroFechamento('Não foi possível excluir (já foi excluído ou sem permissão).')
+  if (!data || data.length === 0) throw new ErroFechamento('Não consegui excluir (já foi excluído ou sem permissão).')
 }
 
 // ─── Sincronia entre aparelhos ────────────────────────────────

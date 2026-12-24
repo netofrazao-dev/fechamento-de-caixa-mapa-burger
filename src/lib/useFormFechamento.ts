@@ -43,7 +43,7 @@ export function useFormFechamento({ id, dia, turno: turnoDoLink }: Opcoes) {
         setTurno(fechamento.turno)
         setRegistro(r)
       })
-      .catch((e) => ativo && setErroCarregar(mensagemErro(e, 'Erro ao carregar o fechamento.')))
+      .catch((e) => ativo && setErroCarregar(mensagemErro(e, 'Não consegui carregar o fechamento.')))
       .finally(() => ativo && setCarregando(false))
     return () => {
       ativo = false

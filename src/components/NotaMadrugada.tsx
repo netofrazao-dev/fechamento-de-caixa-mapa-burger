@@ -6,7 +6,7 @@ import { formatarDataBr } from '../lib/datas'
 export default function NotaMadrugada({ turno, data }: { turno: Turno; data: string }) {
   if (turno !== 'noite' || !noitePassouDaMeiaNoite() || data !== diaDoTurno('noite')) return null
   return (
-    <p className="text-[11px] text-gray-500 dark:text-gray-400">
+    <p className="text-[13px] text-gray-600 dark:text-gray-300">
       Já passou da meia-noite: até as {HORA_FIM_DA_NOITE}h vale a noite que começou em {formatarDataBr(data)}.
     </p>
   )

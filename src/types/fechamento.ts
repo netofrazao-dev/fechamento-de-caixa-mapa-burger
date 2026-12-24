@@ -299,6 +299,8 @@ export type OperacaoHistoricoVale =
   | 'restaurado'
   | 'mes_fechado'
   | 'mes_reaberto'
+  | 'acerto_fechado'
+  | 'acerto_reaberto'
 
 /** Uma linha do histórico de alterações dos vales. */
 export interface HistoricoVale {

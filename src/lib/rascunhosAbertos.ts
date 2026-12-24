@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { lerRascunho, limparRascunho } from './draft'
+import { assinaturaFoto, mesmoConteudo } from './mesclagem'
 import { dataValida } from './vales'
 import { calcularResultado } from './calculations'
 import { parametroTurno } from './turno'
@@ -140,6 +141,17 @@ export function rascunhosDoAparelho(): RascunhoAberto[] {
     // sem acesso ao armazenamento
   }
   return lista
+}
+
+/** O que foi preenchido aqui e ainda não chegou à nuvem (internet falhando): sair do sistema apagaria. */
+export function rascunhosSoDesteAparelho(): RascunhoAberto[] {
+  return rascunhosDoAparelho().filter((r) => {
+    const local = lerRascunho<unknown>(r.chave) as unknown as { v?: number; conteudo?: Record<string, unknown>; base?: unknown } | null
+    if (local?.v !== 2 || !local.conteudo) return true
+    // Na nuvem, no lugar da foto vai só a assinatura dela.
+    const campos = Object.entries(local.conteudo).map(([k, v]) => [k, typeof v === 'string' && v.startsWith('data:') ? assinaturaFoto(v) : v])
+    return !mesmoConteudo(Object.fromEntries(campos), local.base)
+  })
 }
 
 /** Rascunhos guardados na nuvem (de qualquer aparelho). Sem internet ou sem a tabela: lista vazia. */

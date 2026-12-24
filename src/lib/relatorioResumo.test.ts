@@ -98,7 +98,7 @@ describe('resumoDoMes', () => {
       diasSemFechamento: 0,
       totalMarmitas: 128,
     }).map(sem)
-    expect(frases[0]).toBe('3 dia(s) com fechamento: o caixa fechou certinho em 1, sobrou em 1 e faltou em 1.')
+    expect(frases[0]).toBe('3 dias com fechamento: o caixa fechou certinho em 1, sobrou em 1 e faltou em 1.')
     expect(frases[1]).toBe('Somando o mês, faltaram R$ 18,80 no total.')
     expect(frases[2]).toBe('Maior total no caixa: 03/11 (R$ 4.674,30). Menor: 02/11 (R$ 3.890,00).')
     expect(frases[3]).toBe('Marmitas vendidas: 128 (média de 43 por dia).')

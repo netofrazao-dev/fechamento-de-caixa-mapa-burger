@@ -11,6 +11,9 @@ interface Props {
   unico?: boolean
 }
 
+const CHIP = 'min-h-10 rounded-full bg-gray-100 px-3.5 text-sm font-semibold text-gray-800 transition-colors hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700'
+const CHIP_MARCADO = 'min-h-10 rounded-full bg-marca-700 px-3.5 text-sm font-semibold text-white transition-colors hover:bg-marca-800 dark:hover:bg-marca-600'
+
 export default function SeletorFuncionarios({ value, onChange, unico }: Props) {
   const [funcionarios, setFuncionarios] = useState<Funcionario[]>([])
   const [novoNome, setNovoNome] = useState('')
@@ -76,7 +79,7 @@ export default function SeletorFuncionarios({ value, onChange, unico }: Props) {
     <div className="flex flex-wrap gap-2">
       {falhou && (
         <div className="w-full flex items-center justify-between gap-2 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/70 px-3 py-2 text-xs text-red-800 dark:text-red-300">
-          <span>Não consegui carregar a lista de funcionários (confira a internet ou se o banco está atualizado).</span>
+          <span>Não consegui carregar a lista de funcionários. Confira a internet.</span>
           <button type="button" onClick={carregar} className="shrink-0 font-semibold underline">
             Tentar de novo
           </button>
@@ -88,7 +91,7 @@ export default function SeletorFuncionarios({ value, onChange, unico }: Props) {
           type="button"
           aria-pressed
           onClick={() => toggle(nome)}
-          className="rounded-full px-3 py-1.5 text-sm font-medium bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 text-white"
+          className={CHIP_MARCADO}
         >
           {nome}
         </button>
@@ -99,11 +102,7 @@ export default function SeletorFuncionarios({ value, onChange, unico }: Props) {
           type="button"
           aria-pressed={value.includes(f.nome)}
           onClick={() => toggle(f.nome)}
-          className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
-            value.includes(f.nome)
-              ? 'bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 text-white'
-              : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
-          }`}
+          className={value.includes(f.nome) ? CHIP_MARCADO : CHIP}
         >
           {f.nome}
         </button>
@@ -113,19 +112,20 @@ export default function SeletorFuncionarios({ value, onChange, unico }: Props) {
         <button
           type="button"
           onClick={() => setMostrarNovo(true)}
-          className="rounded-full px-3 py-1.5 text-sm font-medium bg-white dark:bg-gray-900 border border-dashed border-gray-300 dark:border-gray-700 text-gray-400 dark:text-gray-500 flex items-center gap-1"
+          className="flex min-h-10 items-center gap-1 rounded-full border border-dashed border-gray-400 px-3.5 text-sm font-semibold text-gray-600 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800"
         >
-          <Plus size={14} /> Pessoa
+          <Plus size={15} aria-hidden /> Pessoa
         </button>
       )}
 
       {mostrarNovo && (
-        <div className="flex gap-1.5 w-full mt-1">
+        <div className="mt-1 flex w-full gap-2">
           <input
             autoFocus
             type="text"
+            maxLength={80}
             placeholder="Nome"
-            className="flex-1 min-w-0 rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent px-2.5 py-1.5 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500"
+            className="campo"
             value={novoNome}
             onChange={(e) => setNovoNome(e.target.value)}
             onKeyDown={(e) => {
@@ -139,7 +139,7 @@ export default function SeletorFuncionarios({ value, onChange, unico }: Props) {
             type="button"
             onClick={adicionarNovo}
             disabled={adicionando}
-            className="shrink-0 rounded-lg bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 px-3 text-xs font-medium text-white disabled:opacity-50"
+            className="botao-primario shrink-0 px-4 text-sm"
           >
             {adicionando ? '...' : 'Adicionar'}
           </button>

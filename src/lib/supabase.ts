@@ -1,4 +1,5 @@
 import { createClient, type Session } from '@supabase/supabase-js'
+import { esquecerTudo, mudaDados } from './memoria'
 
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? ''
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() ?? ''
@@ -27,7 +28,10 @@ const buscar: typeof fetch = (entrada, opcoes) => {
   if (semLogin(url, new Headers(opcoes?.headers).get('Authorization'), supabaseAnonKey)) {
     return Promise.reject(new TypeError('Failed to fetch (sessão ainda não renovada)'))
   }
-  return fetch(entrada, opcoes)
+  if (!mudaDados(url, opcoes?.method)) return fetch(entrada, opcoes)
+  // O que as telas guardaram pode ficar velho com esta mudança (antes e depois: outra busca pode estar no meio).
+  esquecerTudo()
+  return fetch(entrada, opcoes).finally(esquecerTudo)
 }
 
 export const supabase = createClient(

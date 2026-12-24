@@ -2,7 +2,7 @@ import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import type { ConsumoItem, Fechamento, RelatorioDiario, Sangria, StatusFechamento } from '../types/fechamento'
 import { agregarVendasPorPrato, formatarMoeda, STATUS_LABEL, totalMarmitas, totalVendasDoDia, vendasDoBrendi } from './calculations'
-import { semAcento } from './texto'
+import { plural, semAcento } from './texto'
 import { descricaoVale, infoTipoSangria, resumoSangrias, tipoDaSangria, type RetiradasPeriodo, type ValeDaSangria } from './sangrias'
 import { centralizar, COLUNAS_RECIBO, linhaComValor, quebrarTexto, separadorTexto } from './reciboTexto'
 import { LOGO_MAPA_BURGER_JPEG } from './brand'
@@ -455,7 +455,7 @@ export async function gerarPdfMensal(params: {
     doc.setFont('helvetica', 'italic')
     doc.setFontSize(8.5)
     doc.setTextColor(120)
-    doc.text(`Total de vendas sem ${vendas.diasSem} dia(s) antigo(s), que não têm o "Total de vendas" do LC.`, margem, y - 2)
+    doc.text(`O total de vendas não conta ${plural(vendas.diasSem, 'dia antigo', 'dias antigos')}, sem o "Total de vendas" do LC.`, margem, y - 2)
     doc.setTextColor(0)
     y += 4
   }
@@ -466,7 +466,7 @@ export async function gerarPdfMensal(params: {
   if (totalVales != null && totalVales > 0) frases.push(`Vales (adiantamentos de salário) ${textos.valesNo}: ${formatarMoeda(totalVales)}.`)
   if (diasLojaFechada.length > 0) {
     const lista = diasLojaFechada.map((d) => d.slice(8, 10) + '/' + d.slice(5, 7)).join(', ')
-    frases.push(`Loja fechada (folga/feriado) em ${diasLojaFechada.length} dia(s): ${lista}.`)
+    frases.push(`Loja fechada (folga/feriado) em ${plural(diasLojaFechada.length, 'dia')}: ${lista}.`)
   }
   y = listaComMarcadores(doc, frases, margem, y + 1, larguraUtil, quebra)
   y += 3
@@ -1686,7 +1686,7 @@ export function gerarPdfValesMensal(params: {
       headStyles: { fillColor: [90, 90, 95] },
       columnStyles: { 0: { cellWidth: 28 }, 1: { halign: 'right', cellWidth: 32 } },
       foot: [[
-        `${g.quantidade} vale(s)`,
+        plural(g.quantidade, 'vale'),
         { content: formatarMoeda(g.total), styles: { halign: 'right' } },
         'TOTAL A DESCONTAR',
       ]],

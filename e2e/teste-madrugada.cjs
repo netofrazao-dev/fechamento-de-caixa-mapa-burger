@@ -82,7 +82,7 @@ const NOITE_SEGUINTE = '2026-11-05T02:00:00Z' // 04/11 23:00
     const db = criarDb2()
     const n = await aparelho(db, 'noite@teste.com', 'senha-noite-123', MADRUGADA)
     await n.esperar('Fazer o fechamento da noite')
-    v((await n.texto()).includes('Noite de terça-feira, 03/11/2026') && (await n.texto()).includes('NOITE DE 03/11'), 'início mostra a noite de 03/11')
+    v((await n.texto()).includes('Noite de terça-feira, 03/11/2026') && (await n.texto()).includes('NOITE DE TERÇA, 03/11'), 'início mostra a noite de 03/11')
     await n.page.screenshot({ path: `${SHOTS}/70-madrugada-inicio.png`, fullPage: true })
     await n.fechar()
     v(await n.data() === '2026-11-03' && (await n.texto()).includes('até as 5h vale a noite que começou em 03/11/2026'), '"Fechar" às 00h20 abre a noite de 03/11 e explica')
@@ -109,7 +109,7 @@ const NOITE_SEGUINTE = '2026-11-05T02:00:00Z' // 04/11 23:00
   async function dono() {
     const linhas = []; const v = (c, m) => linhas.push([c, m])
     const d = await aparelho(criarDb2(), 'dono@teste.com', 'senha-forte-123', MADRUGADA)
-    await d.esperar('NOITE DE 03/11')
+    await d.esperar('NOITE DE TERÇA, 03/11')
     await d.fechar()
     v(await d.data() === '2026-11-03', 'dono: "Fechar" de madrugada também abre a noite de 03/11')
     await d.page.goto(`${BASE}/novo?data=2026-10-20&turno=manha`); await d.campo('Dinheiro no fechamento').waitFor()

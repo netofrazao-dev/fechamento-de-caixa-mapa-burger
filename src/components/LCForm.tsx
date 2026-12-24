@@ -31,7 +31,7 @@ export default function LCForm({ value, onChange, defaultAberto, suprimento, sup
       resumo={`Total ${formatarMoeda(total)}${suprimento > 0 ? ` · suprimento ${formatarMoeda(suprimento)}` : ''}`}
       alerta={faltaObs}
       defaultAberto={defaultAberto}
-      ajuda="O que foi apurado no caixa da LC. O + ao lado do campo soma comprovantes um a um."
+      ajuda="O que foi apurado no caixa do LC. O + ao lado do campo soma comprovantes um a um."
     >
       <Subgrupo titulo="Entram no total">
         <div className="grid grid-cols-2 gap-3">
@@ -76,13 +76,11 @@ export default function LCForm({ value, onChange, defaultAberto, suprimento, sup
                   maxLength={300}
                   placeholder="De onde veio? (obrigatório)"
                   aria-invalid={faltaObs}
-                  className={`w-full min-w-0 rounded-lg border bg-white dark:bg-gray-900 px-3 py-2 text-sm outline-none focus:border-marca-500 ${
-                    faltaObs ? 'border-red-400 dark:border-red-700' : 'border-gray-300 dark:border-gray-600'
-                  }`}
+                  className={`campo ${faltaObs ? 'border-red-500! dark:border-red-700!' : ''}`}
                   value={suprimentoObs}
                   onChange={(e) => onSuprimentoChange(suprimento, e.target.value)}
                 />
-                {faltaObs && <span className="text-[11px] font-medium text-red-700 dark:text-red-400">Escreva de onde veio o suprimento.</span>}
+                {faltaObs && <span className="text-xs font-medium text-red-700 dark:text-red-400">Escreva de onde veio o suprimento.</span>}
               </label>
             )}
           </div>

@@ -162,8 +162,25 @@ const relat = (extra = {}) => ({ id: uid(), data: HOJE, turno: 'noite', created_
     const pdf2 = await cel.pdf('prints-trocado.pdf', true)
     v(pdf2.texto.includes(LC) && !pdf2.texto.includes(BRENDI), 'o outro aparelho, que já tinha enviado, pede para enviar de novo e o PDF sai com os prints de agora')
 
-    await cel.page.goto(`${BASE}/hoje`); await cel.esperar('Fechamento feito')
-    await cel.page.goto(`${BASE}/historico`); await cel.esperar('1 fechamento(s)')
+    // No computador dá para copiar a tela e colar: vai para o que está sem foto.
+    const colar = (foto) => pc.page.evaluate((b64) => {
+      const bytes = Uint8Array.from(atob(b64), (x) => x.charCodeAt(0))
+      const copiado = new DataTransfer()
+      copiado.items.add(new File([bytes], 'image.png', { type: 'image/png' }))
+      document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: copiado, bubbles: true, cancelable: true }))
+    }, foto.buffer.toString('base64'))
+    const lcDeAgora = await pc.print(LC).getAttribute('src')
+    await colar(fotos.brendi)
+    await pc.print(BRENDI).waitFor()
+    v(jpeg(await pc.print(BRENDI).getAttribute('src')) && (await pc.print(LC).getAttribute('src')) === lcDeAgora, 'PC: Ctrl+V coloca a tela copiada no print que falta, sem mexer no outro')
+    await colar(fotos.lc)
+    await pc.esperar('Os dois prints já estão aí. Para trocar, tire um deles antes de colar.')
+    v((await pc.print(LC).getAttribute('src')) === lcDeAgora, 'com os dois no lugar, colar não troca nada: avisa')
+    await pc.tela.soSalvar('Fechamento salvo.')
+    v(jpeg(db.fechamentos[0].imagem2) && (await cel.print(BRENDI).waitFor({ timeout: 25000 }).then(() => true, () => false)), 'e o print colado fica salvo e aparece no celular')
+
+    await cel.page.goto(`${BASE}/hoje`); await cel.page.getByRole('link', { name: /Fechamento .*por Brenner/ }).waitFor()
+    await cel.page.goto(`${BASE}/historico`); await cel.esperar('1 fechamento:')
     v(cel.listasComPrint.length + pc.listasComPrint.length === 0, 'início, histórico e listas não baixam os prints (são pesados)')
     return l
   }

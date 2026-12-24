@@ -6,6 +6,7 @@
  * R$ 0,30000000000000004 num total que vai ser descontado do salário.
  */
 import type { HistoricoVale, Vale, ValeInput } from '../types/fechamento'
+import { plural } from './texto'
 
 /** Acima disso o app pede confirmação (provável erro de digitação). */
 export const VALOR_ALTO_VALE = 1000
@@ -285,8 +286,10 @@ const ROTULO_OPERACAO: Record<HistoricoVale['operacao'], string> = {
   alterado: 'Vale alterado',
   excluido: 'Vale excluído',
   restaurado: 'Vale restaurado',
-  mes_fechado: 'Mês fechado',
-  mes_reaberto: 'Mês reaberto',
+  mes_fechado: 'Vales do mês fechados',
+  mes_reaberto: 'Vales do mês reabertos',
+  acerto_fechado: 'Acerto do mês fechado',
+  acerto_reaberto: 'Acerto do mês reaberto',
 }
 
 function texto(v: unknown): string {
@@ -304,16 +307,15 @@ function resumoVale(d: Record<string, unknown> | null): string {
 export function descreverHistorico(h: HistoricoVale): { titulo: string; descricao: string } {
   const titulo = ROTULO_OPERACAO[h.operacao] ?? h.operacao
 
-  if (h.operacao === 'mes_fechado') {
+  if (h.operacao === 'mes_fechado' || h.operacao === 'acerto_fechado') {
     const total = Number(h.depois?.total)
+    const quantos = h.operacao === 'mes_fechado' ? ` em ${plural(Number(h.depois?.quantidade) || 0, 'vale')}` : ' de vales e consumo'
     return {
       titulo,
-      descricao:
-        `Total ${Number.isFinite(total) ? formatarReais(total) : '?'} em ${texto(h.depois?.quantidade)} vale(s)` +
-        (h.detalhe ? ` — ${h.detalhe}` : ''),
+      descricao: `Total ${Number.isFinite(total) ? formatarReais(total) : '?'}${quantos}` + (h.detalhe ? ` — ${h.detalhe}` : ''),
     }
   }
-  if (h.operacao === 'mes_reaberto') {
+  if (h.operacao === 'mes_reaberto' || h.operacao === 'acerto_reaberto') {
     return { titulo, descricao: `Motivo: ${h.detalhe ?? '-'}` }
   }
   if (h.operacao === 'alterado' && h.antes && h.depois) {

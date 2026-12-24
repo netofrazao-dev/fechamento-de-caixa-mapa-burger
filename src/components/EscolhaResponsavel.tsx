@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { UserRound } from 'lucide-react'
 import { listarQuemFechaCaixa } from '../lib/funcionarioService'
+import { lembrado, lembrar } from '../lib/memoria'
 
 interface Props {
   /** "Quem está fechando o caixa?" */
@@ -10,42 +12,67 @@ interface Props {
   erro?: string | null
   /** Explicação embaixo dos nomes. */
   nota?: string
+  /** Já mostra todos os nomes, mesmo com um escolhido (a pessoa acabou de pedir para trocar). */
+  aberto?: boolean
 }
 
-/** Quem está usando: um toque no nome. Quem não está na lista entra em "Outra pessoa". */
-export default function EscolhaResponsavel({ titulo, value, onChange, erro, nota }: Props) {
+const LEMBRADOS = 'quem-fecha-caixa'
+
+/**
+ * Quem está usando: um toque no nome. Quem não está na lista entra em "Outra pessoa".
+ * Se o nome já estava escolhido ao abrir a tela, fica só ele, com "Trocar" do lado.
+ */
+export default function EscolhaResponsavel({ titulo, value, onChange, erro, nota, aberto = false }: Props) {
   // null = carregando; vazio = não deu para carregar (sem internet): dá para escrever o nome.
-  const [nomes, setNomes] = useState<string[] | null>(null)
+  const [nomes, setNomes] = useState(() => lembrado<string[]>(LEMBRADOS))
   const [outra, setOutra] = useState(false)
+  const [recolhido, setRecolhido] = useState(!aberto && value.trim() !== '')
 
   useEffect(() => {
     let ativo = true
     listarQuemFechaCaixa()
-      .then((l) => ativo && setNomes(l))
-      .catch(() => ativo && setNomes([]))
+      .then((l) => {
+        lembrar(LEMBRADOS, l)
+        if (ativo) setNomes(l)
+      })
+      .catch(() => ativo && setNomes((atual) => atual ?? []))
     return () => {
       ativo = false
     }
   }, [])
 
+  if (recolhido && value.trim()) {
+    return (
+      <div role="group" aria-label={titulo} className="flex items-center gap-3">
+        <UserRound size={18} className="shrink-0 text-gray-500 dark:text-gray-400" aria-hidden />
+        <p className="min-w-0 flex-1 text-sm text-gray-600 dark:text-gray-300">
+          {titulo} <strong className="font-bold whitespace-nowrap text-gray-900 dark:text-gray-50">{value}</strong>
+        </p>
+        <button type="button" onClick={() => setRecolhido(false)} className="botao-secundario min-h-9 shrink-0 px-3 text-[13px]">
+          Trocar
+        </button>
+      </div>
+    )
+  }
+
   // Nome já gravado que não está (mais) na lista aparece escrito no campo.
   const escrevendo = outra || (nomes !== null && (nomes.length === 0 || (value !== '' && !nomes.includes(value))))
   const chip = (ativo: boolean) =>
-    `rounded-full px-3.5 py-2 text-sm font-semibold transition-colors ${
+    `min-h-11 rounded-full px-4 text-sm font-semibold transition-colors ${
       ativo
-        ? 'bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 text-white'
-        : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200'
+        ? 'bg-marca-700 text-white hover:bg-marca-800 dark:hover:bg-marca-600'
+        : 'bg-gray-100 text-gray-800 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700'
     }`
 
   return (
     <div
       role="group"
       aria-label={titulo}
-      className={erro ? 'rounded-xl border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 p-3 space-y-2' : 'space-y-2'}
+      className={erro ? 'space-y-2.5 rounded-xl border border-red-300 bg-red-50 p-3 dark:border-red-800 dark:bg-red-950/40' : 'space-y-2.5'}
     >
-      <p className="text-[13px] font-medium text-gray-600 dark:text-gray-300">{titulo}</p>
+      <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{titulo}</p>
       {nomes === null ? (
-        <p className="text-sm text-gray-400 dark:text-gray-500">{value || 'Carregando os nomes...'}</p>
+        <p className="text-sm text-gray-600 dark:text-gray-300">{value || 'Carregando os nomes...'}</p>
       ) : (
         <div className="flex flex-wrap gap-2">
           {nomes.map((nome) => {
@@ -88,7 +115,7 @@ export default function EscolhaResponsavel({ titulo, value, onChange, erro, nota
           placeholder="Escreva o nome"
           aria-label={`${titulo} Escreva o nome`}
           autoComplete="off"
-          className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500"
+          className="campo"
           value={value}
           onChange={(e) => onChange(e.target.value)}
         />
@@ -98,7 +125,7 @@ export default function EscolhaResponsavel({ titulo, value, onChange, erro, nota
           {erro}
         </p>
       )}
-      {nota && <p className="text-[11px] text-gray-500 dark:text-gray-400">{nota}</p>}
+      {nota && <p className="text-xs text-gray-600 dark:text-gray-300">{nota}</p>}
     </div>
   )
 }

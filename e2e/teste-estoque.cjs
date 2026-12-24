@@ -18,7 +18,7 @@ const BEBIDAS = ['Coca KS', 'Mini energético', 'Coca Normal 350ml', 'Coca Zero 
   const browser = await chromium.launch()
   const erros = []
 
-  async function aparelho(nome, opcoes) {
+  async function aparelho(nome, opcoes, email = 'noite@teste.com', senha = 'senha-noite-123') {
     const context = await browser.newContext({ locale: 'pt-BR', timezoneId: 'America/Belem', acceptDownloads: true, ...opcoes })
     await context.clock.setFixedTime(new Date('2026-11-04T02:40:00Z')) // 03/11/2026 23:40 (Belém)
     /** 'normal', 'sem-sinal' (nada chega na nuvem) ou 'erro' (a nuvem responde com erro). */
@@ -33,12 +33,12 @@ const BEBIDAS = ['Coca KS', 'Mini energético', 'Coca Normal 350ml', 'Coca Zero 
       if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
       if (rede.estado === 'erro') return route.fulfill({ status: 500, contentType: 'application/json', headers: cors, body: '{"message":"erro de teste"}' })
       let body = null; try { body = req.postData() ? JSON.parse(req.postData()) : null } catch {}
-      db.sessaoEmail = 'noite@teste.com'
+      db.sessaoEmail = email
       const r = handle2(db, req.method(), url.pathname, [...url.searchParams.entries()], body, (req.headers()['accept'] || '').includes('vnd.pgrst.object'))
       await route.fulfill({ status: r.status, contentType: 'application/json', headers: cors, body: r.body === null ? '' : JSON.stringify(r.body) })
     })
     await page.goto(`${BASE}/hoje`)
-    await page.getByLabel('E-mail').fill('noite@teste.com'); await page.getByLabel('Senha', { exact: true }).fill('senha-noite-123')
+    await page.getByLabel('E-mail').fill(email); await page.getByLabel('Senha', { exact: true }).fill(senha)
     await page.getByRole('button', { name: /Entrar/ }).click()
     await page.getByRole('navigation', { name: 'Navegação principal' }).waitFor()
 
@@ -216,6 +216,30 @@ const BEBIDAS = ['Coca KS', 'Mini energético', 'Coca Normal 350ml', 'Coca Zero 
   await cel.page.waitForTimeout(3000)
   ok(await cel.linha('Coca KS').getAttribute('aria-label') === 'Coca KS: 31' && await cel.page.getByLabel('E-mail').count() === 0, 'dá para continuar contando')
   cel.rede.estado = 'normal'
+
+  console.log('10. O dono põe os produtos na ordem em que se conta (freezer, prateleira...)')
+  const dono = await aparelho('dono', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, 'dono@teste.com', 'senha-forte-123')
+  await dono.page.goto(`${BASE}/cadastros`)
+  const produtos = dono.page.getByRole('region', { name: 'Produtos do estoque' })
+  await produtos.getByRole('button', { name: 'Mudar a ordem' }).tap()
+  ok(await produtos.getByRole('button', { name: 'Salvar ordem' }).isDisabled(), 'sem tocar em nenhum produto, não tem o que salvar')
+  for (const p of ['Sprite 350ml', 'Coca Zero 350ml', 'Tuchaua 350ml', 'Tuchaua 350ml']) await produtos.getByRole('button', { name: new RegExp(p) }).tap() // o último toque tira o Tuchaua
+  await dono.shot('estoque-5-ordem')
+  dono.rede.estado = 'erro'
+  await produtos.getByRole('button', { name: 'Salvar ordem' }).tap()
+  await produtos.getByRole('alert').waitFor()
+  await dono.shot('estoque-6-ordem-nao-salvou')
+  ok(await produtos.getByRole('alert').count() === 1 && await produtos.getByRole('button', { name: /Sprite 350ml/ }).getAttribute('aria-pressed') === 'true', 'se não conseguir salvar, avisa ali mesmo, e a ordem escolhida continua na tela')
+  dono.rede.estado = 'normal'
+  await produtos.getByRole('button', { name: 'Salvar ordem' }).tap()
+  await produtos.getByRole('button', { name: 'Mudar a ordem' }).waitFor()
+  const ordem = [...db.produtos_estoque].sort((a, b) => a.ordem - b.ordem).map((p) => p.nome).join(', ')
+  ok(ordem === 'Sprite 350ml, Coca Zero 350ml, Coca KS, Mini energético, Coca Normal 350ml, Fanta Laranja 350ml, Tuchaua 350ml, Fanta Uva 350ml', 'os tocados vêm primeiro, na sequência dos toques; o resto continua como estava')
+  await cel.page.goto(`${BASE}/estoque`)
+  await cel.contagem.waitFor()
+  const lista = cel.contagem.getByRole('list', { name: 'Produtos' }).getByRole('button')
+  ok(await esperarAte(async () => (await lista.evaluateAll((l) => l.map((b) => b.getAttribute('aria-label').split(':')[0]))).join(', ') === ordem, 'a ordem nova na contagem'), 'e a contagem no celular passa a seguir essa ordem')
+  ok(await cel.linha('Sprite').getAttribute('aria-label') === 'Sprite 350ml: 13', 'cada bebida continua com o número dela')
 
   ok(erros.length === 0, 'sem erros de JavaScript: ' + (erros.join(' | ') || 'nenhum'))
   await browser.close()

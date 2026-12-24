@@ -120,7 +120,9 @@ function Contagem({ dia, linkDeHoje, linhas, avisoProdutos, onContar, online, aE
   const conta = digitado ?? contaDe(linha?.quantidade ?? null)
 
   const tela = useRef<HTMLDivElement>(null)
-  useEffect(() => focarVisor(tela.current), [])
+  useEffect(() => {
+    focarVisor(tela.current)
+  }, [])
   function irPara(novo: string | null) {
     setEscolhido(novo)
     setDigitado(null)

@@ -4,6 +4,7 @@ import { totalMarmitas } from '../lib/calculations'
 import type { ConteudoRelatorio } from '../lib/mesclagem'
 import type { ProdutosEstoque } from '../lib/useProdutosEstoque'
 import { resumoConsumo, resumoEstoque, resumoSecaoSangrias, sangriaSemMotivo } from '../lib/resumosRelatorio'
+import { plural } from '../lib/texto'
 import { useToque } from '../lib/useToque'
 import type { Funcionario, Turno, Vale } from '../types/fechamento'
 import ContadorPratos from './ContadorPratos'
@@ -50,7 +51,7 @@ function CamposRelatorio(props: Props) {
           <Secao
             titulo="Marmitas vendidas"
             icone={UtensilsCrossed}
-            resumo={totalMarmitas(c.marmitas) > 0 ? `${totalMarmitas(c.marmitas)} marmita(s)` : 'Nenhuma contada'}
+            resumo={totalMarmitas(c.marmitas) > 0 ? plural(totalMarmitas(c.marmitas), 'marmita') : 'Nenhuma contada'}
             ajuda="Toque no + de cada prato vendido. Dá para ir contando durante o dia, no PC ou no celular (os dois somam)."
           >
             {marmitasNoFechamento > 0 && (
@@ -85,8 +86,7 @@ function CamposRelatorio(props: Props) {
       >
         {consumoTravado && (
           <p className="rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/70 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
-            O acerto deste mês já foi fechado: o consumo de funcionários está travado. Para corrigir, reabra o acerto em
-            Vales → Acerto do mês.
+            O acerto deste mês já foi fechado: o consumo de funcionários está travado. Para corrigir, é preciso reabrir o Acerto do mês antes.
           </p>
         )}
         <ListaConsumo

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import type { Session } from '@supabase/supabase-js'
 import { esquecerSessao, sessaoGuardada, supabase } from '../lib/supabase'
 import { AuthContext, limparDadosLocais, traduzirErroLogin, type EstadoAuth, type Papel } from '../lib/auth'
+import { esquecerTudo } from '../lib/memoria'
 
 const CHAVE_PAPEL = 'mapa-burger-papel'
 
@@ -71,7 +72,10 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     const { data: inscricao } = supabase.auth.onAuthStateChange((evento, nova) => {
       if (!ativo) return
       const saiu = evento === 'SIGNED_OUT'
-      if (saiu) setPapel(undefined)
+      if (saiu) {
+        setPapel(undefined)
+        esquecerTudo() // quem entrar depois não vê, nem por um instante, as telas de quem saiu
+      }
       setSessao(nova ?? (saiu ? null : sessaoGuardada()))
       setCarregando(false)
     })

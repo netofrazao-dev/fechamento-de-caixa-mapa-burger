@@ -30,13 +30,13 @@ export default function ListaValorMotivo({
   const total = somarValores(value.map((s) => s.valor))
 
   return (
-    <div className="space-y-3 sm:space-y-2">
+    <div className="@container space-y-3">
       {value.map((s, i) => {
         const semMotivo = s.valor > 0 && !s.motivo.trim()
         return (
           <div key={i} className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-              <div className="order-1 flex-1 sm:w-32 sm:flex-none">
+            <div className="flex flex-wrap items-center gap-x-1 gap-y-2 @md:flex-nowrap @md:gap-x-2">
+              <div className="order-1 flex-1 @md:w-32 @md:flex-none">
                 <CampoMoeda compacto ariaLabel={`Valor ${nomeLinha(i)}`} value={s.valor} onChange={(v) => atualizar(i, 'valor', v)} />
               </div>
               <input
@@ -45,27 +45,26 @@ export default function ListaValorMotivo({
                 placeholder={placeholderMotivo}
                 aria-label={`Motivo ${nomeLinha(i)}`}
                 aria-invalid={semMotivo}
-                className={`order-3 min-w-0 basis-full sm:order-2 sm:flex-1 rounded-lg border bg-transparent px-2.5 py-1.5 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500 ${
-                  semMotivo ? 'border-red-400 dark:border-red-700' : 'border-gray-300 dark:border-gray-600'
-                }`}
+                className={`campo order-3 basis-full px-2.5! py-2! @md:order-2 @md:flex-1 @md:basis-auto ${semMotivo ? 'border-red-500! dark:border-red-700!' : ''}`}
                 value={s.motivo}
                 onChange={(e) => atualizar(i, 'motivo', e.target.value)}
               />
               <button
                 type="button"
                 onClick={() => remover(i)}
-                className="order-2 sm:order-3 shrink-0 p-2 text-gray-400 dark:text-gray-500 hover:text-red-500"
+                className="order-2 -mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-200/70 hover:text-red-700 @md:order-3 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-red-400"
                 aria-label={`Remover ${nomeLinha(i).replace(/^d[aeo] /, '')}`}
+                title="Tirar"
               >
-                <Trash2 size={16} />
+                <Trash2 size={17} />
               </button>
             </div>
-            {semMotivo && <p className="text-[11px] text-red-600 dark:text-red-400 pl-1">Escreva o motivo.</p>}
+            {semMotivo && <p className="pl-1 text-xs font-medium text-red-700 dark:text-red-400">Escreva o motivo.</p>}
           </div>
         )
       })}
       {value.length > 0 && (
-        <p className="text-right text-sm font-semibold text-gray-600 dark:text-gray-300 tabular-nums">Total: {formatarMoeda(total)}</p>
+        <p className="px-1 text-right text-sm font-semibold tabular-nums text-gray-900 dark:text-gray-100">Total: {formatarMoeda(total)}</p>
       )}
       <BotaoAdicionar onClick={adicionar}>{textoAdicionar}</BotaoAdicionar>
     </div>

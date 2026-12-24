@@ -2,6 +2,7 @@ import type { ConsumoItem, EstoqueSnapshot, Sangria, Vale } from '../types/fecha
 import { formatarMoeda } from './calculations'
 import { montarLinhasEstoque, progressoEstoque, quantidadeContada, resumoProgresso } from './estoque'
 import { resumoSangrias } from './sangrias'
+import { plural } from './texto'
 
 /** Resumo de cada parte do relatório numa linha (seção fechada e conferência antes de enviar). */
 
@@ -14,18 +15,18 @@ function linhasDeConsumo(itens: ConsumoItem[]): ConsumoItem[] {
   return itens.filter((c) => c.pessoa.trim() || c.item.trim() || c.valor > 0)
 }
 
-/** "2 lançamento(s) · R$ 35,00" ou o texto de quando não tem nada ("Nenhum"). */
+/** "2 lançamentos · R$ 35,00" ou o texto de quando não tem nada ("Nenhum"). */
 export function resumoConsumo(itens: ConsumoItem[], nada: string): string {
   const linhas = linhasDeConsumo(itens)
-  return linhas.length > 0 ? `${linhas.length} lançamento(s) · ${formatarMoeda(somarConsumo(linhas))}` : nada
+  return linhas.length > 0 ? `${plural(linhas.length, 'lançamento')} · ${formatarMoeda(somarConsumo(linhas))}` : nada
 }
 
-/** "Sangrias R$ 142,50 · 1 vale(s) · PIX R$ 80,00". */
+/** "Sangrias R$ 142,50 · 1 vale · PIX R$ 80,00". */
 export function resumoSecaoSangrias(sangrias: Sangria[], vales: Vale[]): string {
   if (sangrias.length === 0 && vales.length === 0) return 'Nenhuma'
   const r = resumoSangrias(sangrias, vales)
   const partes = [`Sangrias ${formatarMoeda(r.totalSangrias)}`]
-  if (r.vales.length > 0) partes.push(`${r.vales.length} vale(s)`)
+  if (r.vales.length > 0) partes.push(plural(r.vales.length, 'vale'))
   if (r.pix.length > 0) partes.push(`PIX ${formatarMoeda(r.totalPix)}`)
   if (sangriaSemMotivo(sangrias)) partes.push('falta motivo')
   return partes.join(' · ')

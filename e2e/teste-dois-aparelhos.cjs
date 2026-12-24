@@ -76,7 +76,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
   await cel.page.goto(`${BASE}/relatorios/novo?turno=manha`)
   await cel.page.getByRole('heading', { name: 'Novo relatório da manhã' }).waitFor()
-  await cel.esperar('1 lançamento(s)')
+  await cel.esperar('1 lançamento')
   ok(await cel.page.getByRole('button', { name: 'Diogo', exact: true, pressed: true }).count() === 1, 'celular: abre o relatório do dia já com o que o PC preencheu (e o nome de quem está fazendo)')
   await cel.abrir('Estoque quente')
   await cel.preencher(cel.page.getByLabel('Quantidade de Coca KS'), '12')
@@ -124,7 +124,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await cel.preencher(cel.page.getByLabel('Quantidade de Coca KS'), '15')
   await cel.page.getByRole('button', { name: 'Salvar', exact: true }).click()
   await pc.abrir('Funcionários que comeram')
-  await pc.page.getByRole('button', { name: 'Neto', exact: true }).nth(1).click() // o de cima é "quem está fazendo o relatório"
+  await pc.page.getByRole('button', { name: 'Neto', exact: true }).last().click() // o de cima, se houver, é "quem está fazendo o relatório"
   await pc.page.getByRole('button', { name: 'Salvar', exact: true }).click()
   await cel.esperar('Relatório salvo.')
   await pc.esperar('Relatório salvo.')
@@ -189,7 +189,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
   console.log('5. Relatório do celular mostra o fechamento feito no PC (atualiza sozinho)')
   await cel.page.goto(`${BASE}/relatorios/${rel3.id}`)
-  await cel.esperar('Vem do fechamento do caixa deste dia')
+  await cel.esperar('Vem do fechamento da manhã, sem digitar de novo')
   const dia = (await cel.page.getByLabel('Dados do fechamento do dia').innerText()).replace(/ /g, ' ')
   ok(/Fechamento\s*R\$ 150,50/.test(dia) && /Suprimento\s*R\$ 30,00/.test(dia) && dia.includes('troco trazido pelo patrão'),
     'relatório mostra o fechamento e o suprimento salvos no outro aparelho')
@@ -200,8 +200,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     localStorage.setItem('mapa-burger-rascunho-fechamento', JSON.stringify({ dados: { data: '2026-11-02', lc: { pix: 33 }, marmitas: [] }, salvoEm: '2026-11-02T22:00:00.000Z' }))
   })
   await pc.page.goto(`${BASE}/relatorios/novo?data=2026-11-02&turno=manha`)
-  await pc.esperar('Rascunho restaurado')
-  await pc.esperar('1 lançamento(s)')
+  await pc.esperar('Continuando de onde você parou')
+  await pc.esperar('1 lançamento')
   ok(await pc.page.waitForFunction(() => localStorage.getItem('mapa-burger-rascunho-relatorio-novo-2026-11-02') === null &&
     JSON.parse(localStorage.getItem('mapa-burger-rascunho-relatorio-do-dia-2026-11-02') || 'null')?.conteudo?.cortesiaClientes?.[0]?.pessoa === 'do rascunho antigo', null, { timeout: 10000 })
     .then(() => true, () => false),
@@ -209,16 +209,16 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   ok(await noBanco(() => db.rascunhos.some((r) => r.chave === 'mapa-burger-rascunho-relatorio-do-dia-2026-11-02'), 'rascunho antigo ir para a nuvem'),
     'e já vai para a nuvem (o outro aparelho vê)')
   await pc.page.goto(`${BASE}/novo?data=2026-11-02&turno=manha`)
-  await pc.esperar('Rascunho restaurado')
+  await pc.esperar('Continuando de onde você parou')
   ok(await pc.campo('PIX').first().inputValue() === '33,00' && await pc.page.evaluate(() => localStorage.getItem('mapa-burger-rascunho-fechamento') === null),
     'fechamento: rascunho antigo do dia também é aproveitado')
 
   console.log('7. Relatório novo: trocar a data leva junto o que foi preenchido')
   await pc.page.goto(`${BASE}/relatorios/novo?data=2026-11-02&turno=manha`)
-  await pc.esperar('1 lançamento(s)')
+  await pc.esperar('1 lançamento')
   await pc.page.locator('input[type="date"]').fill('2026-11-01')
   await pc.page.waitForURL(/data=2026-11-01/)
-  await pc.esperar('1 lançamento(s)')
+  await pc.esperar('1 lançamento')
   ok(await noBanco(() => db.rascunhos.find((r) => r.chave === 'mapa-burger-rascunho-relatorio-do-dia-2026-11-01')?.dados?.conteudo?.cortesiaClientes?.[0]?.pessoa === 'do rascunho antigo' &&
     !db.rascunhos.some((r) => r.chave === 'mapa-burger-rascunho-relatorio-do-dia-2026-11-02'), 'rascunho mudar de dia'),
   'o que foi preenchido foi para o dia 01/11 (e saiu do dia 02/11, sem ficar duplicado)')

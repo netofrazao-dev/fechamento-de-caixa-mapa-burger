@@ -307,6 +307,6 @@ export function noitesPorTerminar(p: {
     }
     if (salvo(p.relatorios)) return []
     if (comecou('relatorio')) return item(': o relatório foi preenchido, mas não foi salvo.', 'enviar', 'Terminar')
-    return dia === ontem ? item(' ficou sem relatório.', 'relatorio', 'Criar') : []
+    return dia === ontem ? item(' ficou sem relatório.', 'relatorio', 'Fazer o relatório') : []
   })
 }

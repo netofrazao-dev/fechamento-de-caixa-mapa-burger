@@ -1,12 +1,11 @@
 import { useCallback, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Info } from 'lucide-react'
 import CamposFechamento from '../components/CamposFechamento'
 import { CaixaErro, PainelAvisos } from '../components/Avisos'
-import { AvisoConflitos, AvisosSincronia, LinhaSincronia } from '../components/StatusSincronia'
+import { AvisosSincronia } from '../components/StatusSincronia'
 import EscolhaResponsavel from '../components/EscolhaResponsavel'
-import NotaMadrugada from '../components/NotaMadrugada'
-import { SeloManha } from '../components/ui'
+import { CampoDia, RodapeFormulario } from '../components/FormularioAvulso'
+import { Aviso, CabecalhoPagina, Carregando, Pagina } from '../components/ui'
 import { calcularResultado, comMarmitasDoRelatorio, formatarMoeda, STATUS_LABEL } from '../lib/calculations'
 import { buscarRelatorioDoDia } from '../lib/relatorioService'
 import { buscarFechamentoPorId, buscarIdFechamento, normalizarFechamento } from '../lib/fechamentoService'
@@ -19,17 +18,18 @@ import { avisosFechamento, errosFechamento } from '../lib/conferencia'
 import { dataValida } from '../lib/vales'
 import { mensagemErro } from '../lib/erros'
 import { useAuth } from '../lib/auth'
+import { ROTAS } from '../lib/navegacao'
 import { linkDaNoite } from '../lib/noite'
 import { diaDoTurno, DO_TURNO, hojeDaLoja, parametroTurno, turnoDoFormulario } from '../lib/turno'
 import { useAtualizarAoVoltar } from '../lib/useAtualizarAoVoltar'
 import { useFormFechamento } from '../lib/useFormFechamento'
 import type { NovoFechamentoInput } from '../types/fechamento'
-import { diaDaSemana, formatarDataBr } from '../lib/datas'
+import { formatarDataBr } from '../lib/datas'
 
 const COR_STATUS_RODAPE = {
   fechou: 'text-green-700 dark:text-green-400',
-  sobrou: 'text-blue-600 dark:text-blue-400',
-  faltou: 'text-red-600 dark:text-red-400',
+  sobrou: 'text-blue-700 dark:text-blue-400',
+  faltou: 'text-red-700 dark:text-red-400',
 } as const
 
 /**
@@ -166,7 +166,7 @@ export default function NovoFechamento() {
       }
       navigate(`/fechamento/${r.registro.id}`, { state: { salvo: `Fechamento salvo.${aviso ? ` ${aviso}` : ''}`, pdfBaixado } })
     } catch (e) {
-      setErro(mensagemErro(e, 'Erro ao salvar o fechamento.'))
+      setErro(mensagemErro(e, 'Não consegui salvar o fechamento.'))
       mostrarAlertas()
     } finally {
       salvandoRef.current = false
@@ -179,17 +179,13 @@ export default function NovoFechamento() {
     window.location.reload()
   }, [sinc])
 
-  if (!pronto) {
-    return <div className="max-w-2xl mx-auto p-4 text-sm text-gray-400 dark:text-gray-500">Carregando...</div>
-  }
-  if (erroCarregar) {
+  const voltar = !editando || erroCarregar ? { para: ROTAS.historico, texto: 'Voltar ao histórico' } : { para: voltarPara ?? `/fechamento/${id}`, texto: 'Cancelar edição' }
+  if (!pronto || erroCarregar) {
     return (
-      <div className="max-w-2xl mx-auto p-4 space-y-3">
-        <Link to="/historico" className="inline-flex items-center gap-1 rounded-full bg-white dark:bg-gray-900 px-3 py-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-800">
-          ← Voltar ao histórico
-        </Link>
-        <CaixaErro>{erroCarregar}</CaixaErro>
-      </div>
+      <Pagina>
+        <CabecalhoPagina titulo={editando ? 'Editar fechamento' : 'Fechamento'} voltar={voltar} />
+        {erroCarregar ? <CaixaErro>{erroCarregar}</CaixaErro> : <Carregando linhas={5} />}
+      </Pagina>
     )
   }
 
@@ -199,60 +195,26 @@ export default function NovoFechamento() {
   // A confirmação só vale para os mesmos dados que foram conferidos.
   const avisosVisiveis =
     pendencia && pendencia.chave === JSON.stringify(normalizarFechamento(montarInput())) ? pendencia.avisos : null
-  const semana = diaDaSemana(data)
 
   return (
-    <div className="max-w-2xl mx-auto p-4 space-y-3 pb-44">
-      {editando && (
-        <Link to={voltarPara ?? `/fechamento/${id}`} className="inline-flex items-center gap-1 rounded-full bg-white dark:bg-gray-900 px-3 py-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-800">
-          ← Cancelar edição
-        </Link>
-      )}
-      <header>
-        <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">
-          {editando
-            ? `Editar fechamento ${DO_TURNO[turno]}`
-            : jaSalvo
-              ? `Fechamento ${DO_TURNO[turno]} de ${formatarDataBr(data)}`
-              : `Fechamento ${DO_TURNO[turno]}`}
-        </h1>
-        {!editando && (
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            Preencha de cima para baixo — o resultado aparece embaixo, na hora.
-          </p>
-        )}
-      </header>
+    <Pagina rodape>
+      <CabecalhoPagina
+        titulo={editando ? `Editar fechamento ${DO_TURNO[turno]}` : `Fechamento ${DO_TURNO[turno]}${jaSalvo ? ` de ${formatarDataBr(data)}` : ''}`}
+        subtitulo={editando ? 'Corrija o que precisar e toque em Salvar alterações.' : 'Preencha de cima para baixo. O resultado aparece embaixo, na hora.'}
+        voltar={voltar}
+      />
 
       <AvisosSincronia estado={sinc.estado} nome="fechamento" onDescartar={descartarAlteracoes} />
 
-      <section className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-3">
-        {turno === 'manha' && <SeloManha />}
-        <label className="flex flex-col gap-1">
-          <span className="text-[13px] font-medium text-gray-600 dark:text-gray-300">Data do fechamento</span>
-          <div className="flex items-center gap-3">
-            <input
-              type="date"
-              required
-              max={diaDoTurno(turno)}
-              className="rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent px-3 py-2 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500"
-              value={data}
-              onChange={(e) => (editando ? mudar({ data: e.target.value }) : void trocarDia(e.target.value))}
-            />
-            {semana && <span className="text-sm text-gray-400 dark:text-gray-500">{semana}</span>}
-          </div>
-        </label>
-        <NotaMadrugada turno={turno} data={data} />
+      <section aria-label="Dia e responsável" className="cartao space-y-3 p-4">
+        <CampoDia rotulo="Data do fechamento" turno={turno} data={data} onChange={(dia) => (editando ? mudar({ data: dia }) : void trocarDia(dia))} />
         {!editando && jaSalvo && sinc.estado.banco && (
-          <p className="flex gap-2 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/70 px-3.5 py-2.5 text-sm text-sky-900 dark:text-sky-200">
-            <Info size={16} className="shrink-0 mt-0.5" />
-            <span>
-              Este dia já tem fechamento salvo (antes ou no outro aparelho): você está continuando ele. O que mudar aqui é
-              juntado quando salvar.{' '}
-              <Link to={`/fechamento/${sinc.estado.banco.id}`} className="font-semibold underline">
-                Ver o fechamento salvo
-              </Link>
-            </span>
-          </p>
+          <Aviso tom="info">
+            Este dia já tem fechamento salvo (antes ou no outro aparelho): você está continuando ele. O que mudar aqui é juntado quando salvar.{' '}
+            <Link to={`/fechamento/${sinc.estado.banco.id}`} className="font-semibold underline">
+              Ver o fechamento salvo
+            </Link>
+          </Aviso>
         )}
         <div ref={responsavelRef} className="scroll-mt-24">
           <EscolhaResponsavel
@@ -269,7 +231,7 @@ export default function NovoFechamento() {
 
       <CamposFechamento c={c} mudar={mudar} resultado={resultado} />
 
-      <div ref={alertasRef} className="space-y-3 scroll-mb-44">
+      <div ref={alertasRef} className="scroll-mb-44 space-y-3 empty:hidden">
         {erro && (
           <CaixaErro>
             {erro}{' '}
@@ -281,40 +243,24 @@ export default function NovoFechamento() {
           </CaixaErro>
         )}
         {avisosVisiveis && (
-          <PainelAvisos
-            avisos={avisosVisiveis}
-            ocupado={salvando}
-            onCorrigir={() => setPendencia(null)}
-            onConfirmar={() => salvar(true)}
-          />
+          <PainelAvisos avisos={avisosVisiveis} ocupado={salvando} onCorrigir={() => setPendencia(null)} onConfirmar={() => salvar(true)} />
         )}
       </div>
 
-      <div className="fixed bottom-[calc(3.5rem+env(safe-area-inset-bottom))] left-0 right-0 z-10 bg-white/95 dark:bg-gray-900/95 backdrop-blur border-t border-gray-100 dark:border-gray-800 p-3">
-        <div className="max-w-2xl mx-auto space-y-2">
-          <AvisoConflitos sincs={[sinc]} />
-          <div className="px-1 min-h-[1rem]">
-            <LinhaSincronia estado={sinc.estado} />
-          </div>
-          <div className="flex items-center justify-between text-xs px-1">
-            <span className="text-gray-500 dark:text-gray-400">
-              Caixa {formatarMoeda(resultado.totalCaixa)} · Sistema {formatarMoeda(resultado.totalSistema)}
-            </span>
-            <span className={`font-semibold ${COR_STATUS_RODAPE[resultado.status]}`}>
-              {STATUS_LABEL[resultado.status]}
-              {resultado.status !== 'fechou' && ` ${formatarMoeda(Math.abs(resultado.diferencaFinal))}`}
-            </span>
-          </div>
-          <button
-            type="button"
-            disabled={salvando}
-            onClick={() => salvar()}
-            className="w-full rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 py-3 text-white text-sm font-semibold disabled:opacity-50"
-          >
-            {salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Salvar e gerar PDF'}
-          </button>
-        </div>
-      </div>
-    </div>
+      <RodapeFormulario sinc={sinc}>
+        <p className="flex items-center justify-between gap-3 px-1 text-xs lg:text-[13px]">
+          <span className="text-gray-600 dark:text-gray-300">
+            Caixa {formatarMoeda(resultado.totalCaixa)} · Sistema {formatarMoeda(resultado.totalSistema)}
+          </span>
+          <span className={`text-right font-bold ${COR_STATUS_RODAPE[resultado.status]}`}>
+            {STATUS_LABEL[resultado.status]}
+            {resultado.status !== 'fechou' && ` ${formatarMoeda(Math.abs(resultado.diferencaFinal))}`}
+          </span>
+        </p>
+        <button type="button" disabled={salvando} onClick={() => salvar()} className="botao-primario min-h-12 w-full text-sm">
+          {salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Salvar e gerar PDF'}
+        </button>
+      </RodapeFormulario>
+    </Pagina>
   )
 }

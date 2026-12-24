@@ -263,6 +263,21 @@ describe('descreverHistorico', () => {
         depois: { total: '235.00', quantidade: 6 },
         detalhe: 'folha 05/11',
       }).descricao,
-    ).toBe('Total R$ 235,00 em 6 vale(s) — folha 05/11')
+    ).toBe('Total R$ 235,00 em 6 vales — folha 05/11')
+  })
+
+  it('separa o fechamento dos vales do fechamento do acerto', () => {
+    expect(descrever({ ...base, operacao: 'mes_fechado', depois: { total: '20.00', quantidade: 1 } })).toEqual({
+      titulo: 'Vales do mês fechados',
+      descricao: 'Total R$ 20,00 em 1 vale',
+    })
+    expect(descrever({ ...base, operacao: 'acerto_fechado', depois: { total: '66.00' }, detalhe: 'folha de novembro' })).toEqual({
+      titulo: 'Acerto do mês fechado',
+      descricao: 'Total R$ 66,00 de vales e consumo — folha de novembro',
+    })
+    expect(descrever({ ...base, operacao: 'acerto_reaberto', depois: null, detalhe: 'faltou um vale' })).toEqual({
+      titulo: 'Acerto do mês reaberto',
+      descricao: 'Motivo: faltou um vale',
+    })
   })
 })

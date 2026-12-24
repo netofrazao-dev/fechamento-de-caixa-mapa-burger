@@ -173,6 +173,27 @@ describe('o que falta antes de enviar', () => {
     expect(itens).toHaveLength(1)
     expect(itens[0]).toMatchObject({ tipo: 'confira', aba: 'relatorio', lugar: 'sangrias' })
   })
+
+  describe('estoque', () => {
+    const produtosEstoque = ['Coca 1L', 'Sprite', 'Monster', 'Água', 'Fanta', 'Guaraná']
+    const contados = (...nomes: string[]) => comConsumo({ estoqueQuente: { itens: nomes.map((produto) => ({ produto, quantidade: 0, contado: true })) } })
+
+    it('nada contado: lembra de contar e leva até a contagem', () => {
+      const itens = pendenciasDaNoite(dados({ produtosEstoque }))
+      expect(itens).toEqual([
+        { tipo: 'confira', soNoEnvio: true, texto: 'O estoque ainda não foi contado.', aba: 'relatorio', lugar: 'estoque', acao: 'Contar' },
+      ])
+    })
+    it('contado pela metade: diz o que falta (contar zero vale como contado)', () => {
+      expect(textos(dados({ produtosEstoque, relatorio: contados('Coca 1L', 'Sprite') }))).toEqual(['confira: Falta contar no estoque: Monster, Água, Fanta, Guaraná.'])
+      expect(textos(dados({ produtosEstoque, relatorio: contados('Sprite') }))).toEqual(['confira: Falta contar no estoque: Coca 1L, Monster, Água e mais 2.'])
+      expect(textos(dados({ produtosEstoque, relatorio: contados(...produtosEstoque) }))).toEqual([])
+    })
+    it('não cobra uma noite que já passou nem quando não sabe quais são os produtos', () => {
+      expect(textos(dados({ produtosEstoque, hoje: '2026-11-04' })).filter((t) => t.includes('estoque'))).toEqual([])
+      expect(textos(dados({ produtosEstoque: null }))).toEqual([])
+    })
+  })
 })
 
 describe('do que está na tela para o PDF', () => {
@@ -203,7 +224,7 @@ describe('noites que ficaram por terminar', () => {
   it('ontem completo: nada a lembrar; ontem sem nada: pode ter sido folga', () => {
     expect(lista({ fechamentos: [salva(ontem)], relatorios: [salva(ontem)] })).toEqual([])
     expect(lista({})).toEqual(['Ontem (02/11) ficou sem fechamento. [Lançar /novo?data=2026-11-02] sem nada'])
-    expect(lista({ fechamentos: [salva(ontem)] })).toEqual(['Ontem (02/11) ficou sem relatório. [Criar /relatorios/novo?data=2026-11-02]'])
+    expect(lista({ fechamentos: [salva(ontem)] })).toEqual(['Ontem (02/11) ficou sem relatório. [Fazer o relatório /relatorios/novo?data=2026-11-02]'])
   })
 
   it('preencheu e foi embora sem enviar: diz isso e leva para terminar', () => {

@@ -31,7 +31,7 @@ export default function VendasDiaCard({ totalVendasLC, onTotalVendasLCChange, br
       <div className="flex items-center justify-between gap-3 rounded-xl bg-marca-50 dark:bg-marca-950/40 ring-1 ring-marca-200 dark:ring-marca-900 px-3.5 py-3">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-marca-900 dark:text-marca-200">Total de vendas do dia</p>
-          <p className="text-[11px] text-gray-600 dark:text-gray-400">
+          <p className="text-xs text-gray-600 dark:text-gray-300">
             Vendas LC {formatarMoeda(totalVendasLC)} + Brendi {formatarMoeda(vendasDoBrendi(brendi))}
           </p>
         </div>
@@ -40,7 +40,7 @@ export default function VendasDiaCard({ totalVendasLC, onTotalVendasLCChange, br
         </span>
       </div>
       {total === null && (
-        <p className="text-[11px] text-gray-500 dark:text-gray-400 -mt-2">Preencha o "Total de vendas" do LC para ver o total do dia.</p>
+        <p className="-mt-2 text-xs text-gray-600 dark:text-gray-300">Preencha o "Total de vendas" do LC para ver o total do dia.</p>
       )}
     </section>
   )

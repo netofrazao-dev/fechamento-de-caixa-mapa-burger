@@ -1,708 +1,302 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import {
-  AlertTriangle,
-  ChevronDown,
-  FileDown,
-  History,
-  Lock,
-  LockOpen,
-  Pencil,
-  Plus,
-  RotateCcw,
-  Sheet,
-  Trash2,
-} from 'lucide-react'
-import {
-  buscarFechamentoDoMes,
-  excluirVale,
-  fecharMesVales,
-  listarHistoricoDoMes,
-  listarValesDoMes,
-  mensagemDeErro,
-  reabrirMesVales,
-  restaurarVale,
-} from '../lib/valeService'
-import { formatarMoeda } from '../lib/calculations'
-import type { GrupoValesPdf } from '../lib/pdf'
-import { carregarPdf } from '../lib/pdfSobDemanda'
-import { useAtualizarAoVoltar } from '../lib/useAtualizarAoVoltar'
+import { useMemo, useState, type ReactNode } from 'react'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { ArrowRight, FileDown, History, Pencil, Plus, RotateCcw, Sheet, Trash2, Wallet } from 'lucide-react'
+import { CaixaErro } from '../components/Avisos'
+import { Lancamento, LinhaPessoa, TravaDoMes } from '../components/ContaDoMes'
+import ExcluirVale from '../components/ExcluirVale'
+import { Abas, Aviso, Bloco, CabecalhoPagina, Carregando, NumeroDestaque, Pagina, SeletorMes, Vazio } from '../components/ui'
+import { buscarAcerto } from '../lib/acertoService'
 import { baixarArquivo } from '../lib/arquivos'
-import AbasPessoal from '../components/AbasPessoal'
-import BarrasHorizontais from '../components/graficos/BarrasHorizontais'
+import { formatarMoeda } from '../lib/calculations'
+import { formatarDataHora, formatarDiaMes } from '../lib/datas'
+import { abasDosFuncionarios } from '../lib/navegacao'
+import { carregarPdf } from '../lib/pdfSobDemanda'
+import { plural } from '../lib/texto'
 import { mesDaLoja } from '../lib/turno'
-import {
-  agruparPorFuncionario,
-  descreverHistorico,
-  gerarCsvVales,
-  mesValido,
-  nomeMes,
-  paraCentavos,
-  rotuloMes,
-  totalDosGrupos,
-  type GrupoFuncionario,
-} from '../lib/vales'
-import type { HistoricoVale, MesValesFechado, Vale } from '../types/fechamento'
-import { SeletorMes } from '../components/ui'
+import { useEsquecerAvisoDaNavegacao } from '../lib/useAtualizarAoVoltar'
+import { useDados } from '../lib/useDados'
+import { buscarFechamentoDoMes, fecharMesVales, listarHistoricoDoMes, listarValesDoMes, mensagemDeErro, reabrirMesVales, restaurarVale } from '../lib/valeService'
+import { agruparPorFuncionario, descreverHistorico, gerarCsvVales, mesValido, nomeMes, paraCentavos, totalDosGrupos, type GrupoFuncionario } from '../lib/vales'
+import type { MesValesFechado, Vale } from '../types/fechamento'
 
-function formatarDia(iso: string): string {
-  const [, mes, dia] = iso.split('-')
-  return `${dia}/${mes}`
-}
-
-function formatarDataHora(iso: string): string {
-  return new Date(iso).toLocaleString('pt-BR', {
-    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
-  })
-}
-
-function paraPdf(grupos: GrupoFuncionario[]): GrupoValesPdf[] {
-  return grupos.map((g) => ({
-    funcionario: g.funcionario,
-    total: g.total,
-    quantidade: g.quantidade,
-    vales: g.vales.map((v) => ({ data: v.data, valor: v.valor, observacao: v.observacao })),
-  }))
-}
-
-
-interface DadosMes {
-  mes: string
+interface Dados {
   vales: Vale[]
   fechamento: MesValesFechado | null
+  /** O mês foi fechado pelo Acerto (aí só reabre por lá). */
+  peloAcerto: boolean
 }
 
-const caixa = 'rounded-2xl bg-white dark:bg-gray-900 shadow-sm'
-const botaoEscuro =
-  'rounded-xl bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 px-3.5 py-2 text-sm font-semibold text-white disabled:opacity-40'
-const botaoClaro =
-  'rounded-xl bg-gray-100 dark:bg-gray-800 px-3.5 py-2 text-sm font-semibold text-gray-700 dark:text-gray-300 disabled:opacity-40'
-const campoTexto =
-  'w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-transparent px-3 py-2 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500'
-
+/** Adiantamentos do mês, por funcionário. */
 export default function Vales() {
-  const [searchParams, setSearchParams] = useSearchParams()
-  const mesUrl = searchParams.get('mes')
+  const [params, setParams] = useSearchParams()
+  const mesUrl = params.get('mes')
   const mes = mesUrl && mesValido(mesUrl) ? mesUrl : mesDaLoja()
+  const { dados, erro, carregando, recarregar, trocar } = useDados<Dados>(
+    `vales|${mes}`,
+    async () => {
+      const [vales, fechamento, acerto] = await Promise.all([listarValesDoMes(mes), buscarFechamentoDoMes(mes), buscarAcerto(mes).catch(() => null)])
+      return { vales, fechamento, peloAcerto: Boolean(acerto) }
+    },
+    { erro: 'Não consegui carregar os vales.' },
+  )
+  const salvo = (useLocation().state as { salvo?: string } | null)?.salvo
+  useEsquecerAvisoDaNavegacao(Boolean(salvo))
 
-  const [dados, setDados] = useState<DadosMes | null>(null)
-  const [carregando, setCarregando] = useState(true)
+  return (
+    <Pagina larga>
+      <Abas soCelular rotulo="Vales e acerto" abas={abasDosFuncionarios(mes)} atual="/vales" />
+      <CabecalhoPagina
+        titulo="Vales"
+        subtitulo="Adiantamentos descontados do salário."
+        acao={
+          dados &&
+          !dados.fechamento && (
+            <Link to={`/vales/novo?mes=${mes}`} className="botao-primario flex min-h-11 items-center gap-1.5 px-4 text-sm">
+              <Plus size={18} aria-hidden /> Novo vale
+            </Link>
+          )
+        }
+      />
+      <SeletorMes mes={mes} nome={nomeMes(mes)} onTrocar={(novo) => mesValido(novo) && setParams({ mes: novo }, { replace: true })} />
+      {salvo && <Aviso tom="sucesso">{salvo}</Aviso>}
+      {erro && <CaixaErro onTentarDeNovo={recarregar}>{erro}</CaixaErro>}
+      {carregando && <Carregando destaque linhas={4} />}
+      {dados && (
+        <DoMes
+          key={mes}
+          mes={mes}
+          dados={dados}
+          onMudou={(vale) => {
+            // O que mudou aqui aparece na hora; a busca confere com o banco.
+            if (vale) trocar({ ...dados, vales: dados.vales.map((v) => (v.id === vale.id ? vale : v)) })
+            recarregar()
+          }}
+        />
+      )}
+    </Pagina>
+  )
+}
+
+function DoMes({ mes, dados, onMudou }: { mes: string; dados: Dados; onMudou: (vale?: Vale) => void }) {
+  const { vales, fechamento, peloAcerto } = dados
+  const grupos = useMemo(() => agruparPorFuncionario(vales).sort((a, b) => b.total - a.total), [vales])
+  const excluidos = vales.filter((v) => v.excluidoEm)
   const [erro, setErro] = useState<string | null>(null)
-  const [aviso, setAviso] = useState<string | null>(null)
-  const [abertos, setAbertos] = useState<Set<string>>(new Set())
-  const [excluindo, setExcluindo] = useState<{ id: string; motivo: string } | null>(null)
-  const [ocupado, setOcupado] = useState(false)
-  const [painelFechar, setPainelFechar] = useState(false)
-  const [obsFechamento, setObsFechamento] = useState('')
-  const [painelReabrir, setPainelReabrir] = useState(false)
-  const [motivoReabrir, setMotivoReabrir] = useState('')
-  const [mostrarExcluidos, setMostrarExcluidos] = useState(false)
-  const [historico, setHistorico] = useState<{ mes: string; itens: HistoricoVale[] } | null>(null)
-  const [mostrarHistorico, setMostrarHistorico] = useState(false)
+  const [restaurando, setRestaurando] = useState(false)
+  const nome = nomeMes(mes).split(' de ')[0]
 
-  // Só a última busca pode mexer na tela (evita mostrar vales de outro mês
-  // quando a pessoa troca de mês rápido ou uma resposta chega atrasada).
-  const ultimaBusca = useRef(0)
-
-  /** automatica = atualização ao voltar para a tela: se falhar, a tela fica como estava. */
-  const carregar = useCallback(async (mesAlvo: string, automatica = false) => {
-    const minhaBusca = ++ultimaBusca.current
-    if (!automatica) {
-      setCarregando(true)
-      setErro(null)
-    }
+  async function exportarPdf(somente?: GrupoFuncionario) {
+    setErro(null)
     try {
-      const [vales, fechamento] = await Promise.all([listarValesDoMes(mesAlvo), buscarFechamentoDoMes(mesAlvo)])
-      if (minhaBusca !== ultimaBusca.current) return
-      setDados({ mes: mesAlvo, vales, fechamento })
+      const pdf = await carregarPdf()
+      pdf.gerarPdfValesMensal({
+        mes,
+        grupos: (somente ? [somente] : agruparPorFuncionario(vales)).map((g) => ({
+          funcionario: g.funcionario,
+          total: g.total,
+          quantidade: g.quantidade,
+          vales: g.vales.map((v) => ({ data: v.data, valor: v.valor, observacao: v.observacao })),
+        })),
+        fechadoEm: fechamento?.fechadoEm ?? null,
+        somenteExtratos: Boolean(somente),
+      })
     } catch (e) {
-      if (minhaBusca !== ultimaBusca.current || automatica) return
-      setDados(null) // nunca deixa na tela dados de outro mês
-      setErro(mensagemDeErro(e, 'Erro ao carregar vales.'))
-    } finally {
-      if (minhaBusca === ultimaBusca.current) setCarregando(false)
-    }
-  }, [])
-
-  const carregarHistorico = useCallback(async (mesAlvo: string) => {
-    try {
-      const itens = await listarHistoricoDoMes(mesAlvo)
-      setHistorico({ mes: mesAlvo, itens })
-    } catch (e) {
-      setHistorico({ mes: mesAlvo, itens: [] })
-      setAviso(mensagemDeErro(e, 'Erro ao carregar o histórico.'))
-    }
-  }, [])
-
-  useEffect(() => {
-    carregar(mes)
-  }, [mes, carregar])
-
-  // Vale lançado no outro aparelho (ex.: pelo relatório no PC) aparece ao voltar para a tela.
-  useAtualizarAoVoltar(() => carregar(mes, true), 300_000)
-
-  useEffect(() => {
-    if (mostrarHistorico) carregarHistorico(mes)
-  }, [mostrarHistorico, mes, carregarHistorico])
-
-  /** Depois de mudar algo: recarrega o histórico se estiver aberto, senão descarta. */
-  function atualizarHistorico() {
-    if (mostrarHistorico) carregarHistorico(mes)
-    else setHistorico(null)
-  }
-
-  function trocarMes(novo: string) {
-    if (!mesValido(novo)) return
-    setExcluindo(null)
-    setPainelFechar(false)
-    setPainelReabrir(false)
-    setAviso(null)
-    setSearchParams({ mes: novo }, { replace: true })
-  }
-
-  // Dados só valem se forem do mês que está na tela
-  const dadosDoMes = dados && dados.mes === mes ? dados : null
-  const vales = useMemo(() => dadosDoMes?.vales ?? [], [dadosDoMes])
-  const fechamento = dadosDoMes?.fechamento ?? null
-  const fechado = Boolean(fechamento)
-
-  const grupos = useMemo(() => agruparPorFuncionario(vales), [vales])
-  const excluidos = useMemo(() => vales.filter((v) => v.excluidoEm), [vales])
-  const totalGeral = totalDosGrupos(grupos)
-  const quantidadeAtivos = vales.length - excluidos.length
-
-  // Conferência: o que foi gravado no fechamento bate com os vales de agora?
-  const divergencias = useMemo(() => {
-    if (!fechamento) return []
-    const atuais = new Map(grupos.map((g) => [g.funcionarioId ?? g.chave, g]))
-    const problemas: string[] = []
-    for (const r of fechamento.resumo) {
-      const g = atuais.get(r.funcionarioId ?? '')
-      if (!g || paraCentavos(g.total) !== paraCentavos(r.total)) {
-        problemas.push(`${r.funcionario}: fechado com ${formatarMoeda(r.total)}, hoje ${formatarMoeda(g?.total ?? 0)}`)
-      }
-      atuais.delete(r.funcionarioId ?? '')
-    }
-    for (const g of atuais.values()) {
-      problemas.push(`${g.funcionario}: não estava no fechamento, hoje ${formatarMoeda(g.total)}`)
-    }
-    return problemas
-  }, [fechamento, grupos])
-
-  function substituirVale(atualizado: Vale) {
-    setDados((d) => (d ? { ...d, vales: d.vales.map((v) => (v.id === atualizado.id ? atualizado : v)) } : d))
-  }
-
-  function alternar(chave: string) {
-    setAbertos((prev) => {
-      const novo = new Set(prev)
-      if (novo.has(chave)) novo.delete(chave)
-      else novo.add(chave)
-      return novo
-    })
-  }
-
-  async function confirmarExclusao() {
-    if (!excluindo || ocupado) return
-    if (!excluindo.motivo.trim()) {
-      setAviso('Escreva o motivo da exclusão (ex.: lançado em dobro, valor errado).')
-      return
-    }
-    setOcupado(true)
-    setAviso(null)
-    try {
-      substituirVale(await excluirVale(excluindo.id, excluindo.motivo))
-      setExcluindo(null)
-      atualizarHistorico()
-    } catch (e) {
-      setAviso(mensagemDeErro(e, 'Erro ao excluir vale.'))
-      carregar(mes)
-    } finally {
-      setOcupado(false)
+      setErro(mensagemDeErro(e, 'Não consegui gerar o PDF (sem internet?).'))
     }
   }
 
   async function restaurar(v: Vale) {
-    if (ocupado) return
-    setOcupado(true)
-    setAviso(null)
+    if (restaurando) return
+    setRestaurando(true)
+    setErro(null)
     try {
-      substituirVale(await restaurarVale(v.id))
-      atualizarHistorico()
+      onMudou(await restaurarVale(v.id))
     } catch (e) {
-      setAviso(mensagemDeErro(e, 'Erro ao restaurar vale.'))
-      carregar(mes)
+      setErro(mensagemDeErro(e, 'Não consegui restaurar o vale.'))
     } finally {
-      setOcupado(false)
+      setRestaurando(false)
     }
   }
-
-  async function fecharMes() {
-    if (ocupado) return
-    setOcupado(true)
-    setAviso(null)
-    try {
-      const f = await fecharMesVales(mes, obsFechamento)
-      setDados((d) => (d && d.mes === mes ? { ...d, fechamento: f } : d))
-      setPainelFechar(false)
-      setObsFechamento('')
-      atualizarHistorico()
-      carregar(mes) // confere de novo com o banco
-    } catch (e) {
-      setAviso(mensagemDeErro(e, 'Erro ao fechar o mês.'))
-    } finally {
-      setOcupado(false)
-    }
-  }
-
-  async function reabrirMes() {
-    if (ocupado) return
-    if (!motivoReabrir.trim()) {
-      setAviso('Escreva o motivo para reabrir o mês.')
-      return
-    }
-    setOcupado(true)
-    setAviso(null)
-    try {
-      await reabrirMesVales(mes, motivoReabrir)
-      setPainelReabrir(false)
-      setMotivoReabrir('')
-      atualizarHistorico()
-      carregar(mes)
-    } catch (e) {
-      setAviso(mensagemDeErro(e, 'Erro ao reabrir o mês.'))
-    } finally {
-      setOcupado(false)
-    }
-  }
-
-  async function exportarPdf(somente?: GrupoFuncionario) {
-    let pdf: Awaited<ReturnType<typeof carregarPdf>>
-    try {
-      pdf = await carregarPdf()
-    } catch (e) {
-      setAviso(mensagemDeErro(e, 'Não consegui gerar o PDF (sem internet?).'))
-      return
-    }
-    pdf.gerarPdfValesMensal({
-      mes,
-      grupos: paraPdf(somente ? [somente] : grupos),
-      fechadoEm: fechamento?.fechadoEm ?? null,
-      somenteExtratos: Boolean(somente),
-    })
-  }
-
-  function exportarCsv() {
-    baixarArquivo(gerarCsvVales(mes, vales), `vales_${mes}.csv`, 'text/csv;charset=utf-8')
-  }
-
-  const historicoDoMes = historico && historico.mes === mes ? historico.itens : null
 
   return (
-    <div className="max-w-2xl mx-auto p-4 space-y-3 pb-24">
-      <AbasPessoal mes={mes} />
-      <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">Vales</h1>
-        {fechado ? (
-          <span className="flex items-center gap-1.5 rounded-xl bg-gray-100 dark:bg-gray-800 px-3.5 py-2 text-sm font-medium text-gray-400">
-            <Lock size={14} /> Mês fechado
-          </span>
+    <>
+      {erro && <CaixaErro>{erro}</CaixaErro>}
+      {grupos.length > 0 && (
+        <section aria-label="Total do mês" className="cartao-destaque space-y-3.5 p-4 lg:flex lg:items-end lg:justify-between lg:gap-8 lg:space-y-0 lg:p-5">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-3 lg:flex lg:items-end lg:gap-12">
+            <div className="col-span-2">
+              <NumeroDestaque grande rotulo={`Total de vales em ${nome}`} valor={formatarMoeda(totalDosGrupos(grupos))} />
+            </div>
+            <NumeroDestaque rotulo="Vales" valor={vales.length - excluidos.length} />
+            <NumeroDestaque rotulo="Funcionários" valor={grupos.length} />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => exportarPdf()} className="botao-claro">
+              <FileDown size={16} aria-hidden /> PDF com assinaturas
+            </button>
+            <button type="button" onClick={() => baixarArquivo(gerarCsvVales(mes, vales), `vales_${mes}.csv`, 'text/csv;charset=utf-8')} className="botao-claro">
+              <Sheet size={16} aria-hidden /> Planilha
+            </button>
+          </div>
+        </section>
+      )}
+
+      <div className="space-y-3 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-4 lg:space-y-0">
+        {grupos.length === 0 ? (
+          <Vazio icone={Wallet} titulo={`Nenhum vale em ${nome}`}>
+            {fechamento ? 'O mês está fechado.' : 'Toque em “Novo vale” para lançar. O vale lançado no relatório da noite também aparece aqui.'}
+          </Vazio>
         ) : (
-          <Link to={`/vales/novo?mes=${mes}`} className={`flex items-center gap-1.5 ${botaoEscuro}`}>
-            <Plus size={16} /> Novo vale
-          </Link>
-        )}
-      </header>
-
-      {/* Mês */}
-      <SeletorMes mes={mes} nome={nomeMes(mes)} onTrocar={trocarMes} className={`${caixa}`} />
-
-      {erro && (
-        <div className="rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/70 px-4 py-3 text-sm text-red-800 dark:text-red-300 space-y-2">
-          <p>{erro}</p>
-          <button type="button" onClick={() => carregar(mes)} className="font-semibold underline">
-            Tentar de novo
-          </button>
-        </div>
-      )}
-      {aviso && (
-        <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/70 px-4 py-3 text-sm text-amber-800 dark:text-amber-300 flex justify-between gap-2">
-          <span>{aviso}</span>
-          <button type="button" onClick={() => setAviso(null)} className="shrink-0 font-semibold" aria-label="Fechar aviso">
-            ✕
-          </button>
-        </div>
-      )}
-      {carregando && !dadosDoMes && <p className="text-sm text-gray-400 dark:text-gray-500">Carregando...</p>}
-
-      {dadosDoMes && (
-        <>
-          {/* Total do mês */}
-          <div className="cartao-destaque p-4 space-y-3">
-            <div className="flex items-end justify-between gap-3">
-              <div>
-                <p className="text-xs text-white/70">Total a descontar em {rotuloMes(mes)}</p>
-                <p className="text-2xl font-bold tabular-nums">{formatarMoeda(totalGeral)}</p>
-              </div>
-              <p className="text-xs text-white/70 text-right">
-                {quantidadeAtivos} vale(s) · {grupos.length} funcionário(s)
-                {carregando && <span className="block">atualizando...</span>}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={grupos.length === 0}
-                onClick={() => exportarPdf()}
-                className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
-              >
-                <FileDown size={14} /> PDF com assinaturas
-              </button>
-              <button
-                type="button"
-                disabled={grupos.length === 0}
-                onClick={exportarCsv}
-                className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
-              >
-                <Sheet size={14} /> Planilha
-              </button>
-            </div>
-          </div>
-
-          {grupos.length > 1 && (
-            <section className={`${caixa} p-4 space-y-3`}>
-              <h2 className="text-[15px] font-semibold text-gray-900 dark:text-gray-100">Quem pegou mais vale</h2>
-              <BarrasHorizontais
-                itens={[...grupos].sort((a, b) => b.total - a.total).map((g) => ({ rotulo: g.funcionario, valor: g.total, detalhe: `${g.quantidade} vale(s)` }))}
-                porcentagem
-                descricao="Total de vales do mês por funcionário"
-              />
-            </section>
-          )}
-
-          {/* Situação do mês: aberto / fechado */}
-          <section className={`${caixa} p-4 space-y-3`}>
-            {fechamento ? (
-              <>
-                <div className="flex items-start gap-2">
-                  <Lock size={16} className="mt-0.5 text-green-700 dark:text-green-400 shrink-0" />
-                  <div className="text-sm">
-                    <p className="font-semibold text-gray-900 dark:text-gray-100">
-                      Mês fechado em {formatarDataHora(fechamento.fechadoEm)}
-                    </p>
-                    <p className="text-gray-500 dark:text-gray-400">
-                      Total fechado: {formatarMoeda(fechamento.total)} em {fechamento.quantidade} vale(s). Os vales deste
-                      mês estão travados.
-                    </p>
-                    {fechamento.observacao && (
-                      <p className="text-gray-500 dark:text-gray-400">Obs.: {fechamento.observacao}</p>
-                    )}
-                  </div>
-                </div>
-                {divergencias.length > 0 && (
-                  <div className="rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/70 p-3 text-xs text-red-800 dark:text-red-300 space-y-1">
-                    <p className="font-semibold flex items-center gap-1">
-                      <AlertTriangle size={14} /> Os valores de hoje não batem com o fechamento:
-                    </p>
-                    {divergencias.map((d) => (
-                      <p key={d}>{d}</p>
-                    ))}
-                  </div>
-                )}
-                {!painelReabrir ? (
-                  <button
-                    type="button"
-                    onClick={() => setPainelReabrir(true)}
-                    className={`flex items-center gap-1.5 ${botaoClaro}`}
-                  >
-                    <LockOpen size={14} /> Reabrir mês
-                  </button>
-                ) : (
-                  <div className="space-y-2">
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
-                      Reabrir libera lançar, editar e excluir vales deste mês. Fica registrado no histórico.
-                    </p>
-                    <input
-                      autoFocus
-                      type="text"
-                      maxLength={300}
-                      placeholder="Motivo (obrigatório). Ex: faltou lançar um vale"
-                      className={campoTexto}
-                      value={motivoReabrir}
-                      onChange={(e) => setMotivoReabrir(e.target.value)}
-                    />
-                    <div className="flex gap-2">
-                      <button type="button" onClick={() => setPainelReabrir(false)} className={`flex-1 ${botaoClaro}`}>
-                        Cancelar
-                      </button>
-                      <button type="button" disabled={ocupado} onClick={reabrirMes} className={`flex-1 ${botaoEscuro}`}>
-                        Reabrir
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </>
-            ) : (
-              <>
-                <div className="flex items-start gap-2">
-                  <LockOpen size={16} className="mt-0.5 text-gray-400 shrink-0" />
-                  <p className="text-sm text-gray-500 dark:text-gray-400">
-                    Mês em aberto. Depois de descontar os vales na folha, feche o mês para travar os valores.
-                  </p>
-                </div>
-                {!painelFechar ? (
-                  <button
-                    type="button"
-                    disabled={quantidadeAtivos === 0}
-                    onClick={() => setPainelFechar(true)}
-                    className={`flex items-center gap-1.5 ${botaoClaro}`}
-                  >
-                    <Lock size={14} /> Fechar mês
-                  </button>
-                ) : (
-                  <div className="space-y-2">
-                    <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-3 text-sm space-y-1">
-                      <p className="font-semibold text-gray-900 dark:text-gray-100">
-                        Confira antes de fechar {rotuloMes(mes)}:
-                      </p>
-                      {grupos.map((g) => (
-                        <div key={g.chave} className="flex justify-between text-gray-600 dark:text-gray-300">
-                          <span>{g.funcionario}</span>
-                          <span className="tabular-nums">{formatarMoeda(g.total)}</span>
-                        </div>
-                      ))}
-                      <div className="flex justify-between font-bold text-gray-900 dark:text-gray-100 border-t border-gray-200 dark:border-gray-700 pt-1">
-                        <span>Total</span>
-                        <span className="tabular-nums">{formatarMoeda(totalGeral)}</span>
-                      </div>
-                    </div>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
-                      Depois de fechado, ninguém consegue lançar, editar ou excluir vales deste mês (dá para reabrir,
-                      com motivo).
-                    </p>
-                    <input
-                      type="text"
-                      maxLength={300}
-                      placeholder="Observação (opcional). Ex: descontado na folha de 05/11"
-                      className={campoTexto}
-                      value={obsFechamento}
-                      onChange={(e) => setObsFechamento(e.target.value)}
-                    />
-                    <div className="flex gap-2">
-                      <button type="button" onClick={() => setPainelFechar(false)} className={`flex-1 ${botaoClaro}`}>
-                        Cancelar
-                      </button>
-                      <button type="button" disabled={ocupado} onClick={fecharMes} className={`flex-1 ${botaoEscuro}`}>
-                        {ocupado ? 'Fechando...' : 'Fechar mês'}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-          </section>
-
-          {grupos.length === 0 && (
-            <p className="text-sm text-gray-400 dark:text-gray-500">Nenhum vale registrado em {rotuloMes(mes)}.</p>
-          )}
-
-          {/* Por funcionário */}
-          <div className="space-y-2">
-            {grupos.map((g) => {
-              const aberto = abertos.has(g.chave)
-              return (
-                <section key={g.chave} className={`${caixa} overflow-hidden`}>
-                  <button
-                    type="button"
-                    onClick={() => alternar(g.chave)}
-                    className="w-full flex items-center justify-between px-4 py-3.5 text-left"
-                    aria-expanded={aberto}
-                  >
-                    <div>
-                      <p className="font-semibold text-gray-900 dark:text-gray-100">{g.funcionario}</p>
-                      <p className="text-xs text-gray-400 dark:text-gray-500">{g.quantidade} vale(s)</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold tabular-nums text-gray-900 dark:text-gray-100">{formatarMoeda(g.total)}</span>
-                      <ChevronDown
-                        size={18}
-                        className={`text-gray-400 dark:text-gray-500 transition-transform ${aberto ? 'rotate-180' : ''}`}
-                      />
-                    </div>
-                  </button>
-
-                  {aberto && (
-                    <div className="px-4 pb-3 border-t border-gray-100 dark:border-gray-800 pt-2">
-                      {g.vales.map((v) => (
-                        <div key={v.id} className="py-1.5">
-                          <div className="flex items-center gap-2 text-sm">
-                            <span className="w-12 shrink-0 text-gray-500 dark:text-gray-400 tabular-nums">
-                              {formatarDia(v.data)}
-                            </span>
-                            <span className="flex-1 min-w-0 truncate text-gray-400 dark:text-gray-500 text-xs">
-                              {v.turno === 'noite' && (
-                                <span className="mr-1.5 rounded bg-gray-200 dark:bg-gray-700 px-1.5 py-0.5 text-[10px] font-bold text-gray-700 dark:text-gray-200">
-                                  noite
-                                </span>
-                              )}
-                              {v.observacao || ''}
-                            </span>
-                            <span className="font-medium tabular-nums text-gray-900 dark:text-gray-100">
-                              {formatarMoeda(v.valor)}
-                            </span>
-                            {!fechado && (
-                              <>
-                                <Link
-                                  to={`/vales/${v.id}/editar?mes=${mes}`}
-                                  className="p-1.5 text-gray-400 dark:text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
-                                  aria-label={`Editar vale de ${formatarMoeda(v.valor)} de ${g.funcionario}`}
-                                >
-                                  <Pencil size={15} />
-                                </Link>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setAviso(null)
-                                    setExcluindo(excluindo?.id === v.id ? null : { id: v.id, motivo: '' })
-                                  }}
-                                  className="p-1.5 text-gray-400 dark:text-gray-500 hover:text-red-500"
-                                  aria-label={`Excluir vale de ${formatarMoeda(v.valor)} de ${g.funcionario}`}
-                                >
-                                  <Trash2 size={15} />
-                                </button>
-                              </>
-                            )}
-                          </div>
-                          {excluindo?.id === v.id && (
-                            <div className="mt-2 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/70 p-3 space-y-2">
-                              <p className="text-xs text-red-700 dark:text-red-400">
-                                Excluir o vale de {formatarMoeda(v.valor)} de {g.funcionario} ({formatarDia(v.data)})? Ele
-                                sai do total, mas fica guardado e pode ser restaurado.
-                              </p>
-                              <input
-                                autoFocus
-                                type="text"
-                                maxLength={300}
-                                placeholder="Motivo (obrigatório). Ex: lançado em dobro"
-                                className={campoTexto}
-                                value={excluindo.motivo}
-                                onChange={(e) => setExcluindo({ id: v.id, motivo: e.target.value })}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') confirmarExclusao()
-                                }}
-                              />
-                              <div className="flex gap-2">
-                                <button type="button" onClick={() => setExcluindo(null)} className={`flex-1 ${botaoClaro}`}>
-                                  Cancelar
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={ocupado}
-                                  onClick={confirmarExclusao}
-                                  className="flex-1 rounded-xl bg-red-600 px-3.5 py-2 text-sm font-semibold text-white disabled:opacity-40"
-                                >
-                                  Excluir
-                                </button>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                      <div className="flex justify-end pt-2">
-                        <button
-                          type="button"
-                          onClick={() => exportarPdf(g)}
-                          className="flex items-center gap-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
-                        >
-                          <FileDown size={14} /> Extrato de {g.funcionario} (PDF)
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </section>
-              )
-            })}
-          </div>
-
-          {/* Excluídos */}
-          {excluidos.length > 0 && (
-            <section className={`${caixa} overflow-hidden`}>
-              <button
-                type="button"
-                onClick={() => setMostrarExcluidos((m) => !m)}
-                className="w-full flex items-center justify-between px-4 py-3 text-left text-sm text-gray-500 dark:text-gray-400"
-                aria-expanded={mostrarExcluidos}
-              >
-                <span>Vales excluídos neste mês ({excluidos.length})</span>
-                <ChevronDown size={16} className={`transition-transform ${mostrarExcluidos ? 'rotate-180' : ''}`} />
-              </button>
-              {mostrarExcluidos && (
-                <div className="px-4 pb-3 border-t border-gray-100 dark:border-gray-800 pt-2 space-y-2">
-                  {excluidos.map((v) => (
-                    <div key={v.id} className="flex items-center gap-2 text-sm">
-                      <div className="flex-1 min-w-0">
-                        <p className="text-gray-500 dark:text-gray-400 line-through">
-                          {formatarDia(v.data)} · {v.funcionario} · {formatarMoeda(v.valor)}
-                        </p>
-                        <p className="text-xs text-gray-400 dark:text-gray-500 truncate">
-                          Motivo: {v.motivoExclusao ?? '-'}
-                          {v.excluidoEm ? ` · ${formatarDataHora(v.excluidoEm)}` : ''}
-                        </p>
-                      </div>
-                      {!fechado && (
-                        <button
-                          type="button"
-                          disabled={ocupado}
-                          onClick={() => restaurar(v)}
-                          className="flex items-center gap-1 text-xs font-semibold text-gray-500 hover:text-gray-900 dark:hover:text-gray-100 disabled:opacity-40"
-                        >
-                          <RotateCcw size={13} /> Restaurar
-                        </button>
-                      )}
-                    </div>
+          <section aria-label="Vales por funcionário" className="cartao divide-y divide-gray-100 overflow-hidden dark:divide-gray-800">
+            {grupos.map((g) => (
+              <LinhaPessoa key={g.chave} nome={g.funcionario} detalhe={plural(g.quantidade, 'vale')} partes={[{ nome: 'Vales', valor: g.total }]} maior={grupos[0].total}>
+                <div className="space-y-1">
+                  {g.vales.map((v) => (
+                    <LinhaVale key={v.id} vale={v} mes={mes} travado={Boolean(fechamento)} onMudou={onMudou} />
                   ))}
                 </div>
-              )}
-            </section>
+                <button type="button" onClick={() => exportarPdf(g)} className="flex min-h-9 items-center gap-1.5 text-[13px] font-semibold text-gray-700 hover:underline dark:text-gray-200">
+                  <FileDown size={15} aria-hidden /> Extrato de {g.funcionario} (PDF)
+                </button>
+              </LinhaPessoa>
+            ))}
+          </section>
+        )}
+
+        <div className="space-y-3 lg:space-y-4">
+          {fechamento && peloAcerto ? (
+            <Aviso tom="info">
+              <p>
+                <strong>Mês fechado em {formatarDataHora(fechamento.fechadoEm)}</strong> pelo acerto: os vales de {nome} estão travados. Para corrigir, reabra o acerto.
+              </p>
+              <IrParaAcerto mes={mes}>Ver o acerto de {nome}</IrParaAcerto>
+            </Aviso>
+          ) : (
+            <TravaDoMes
+              mes={mes}
+              oQue="os vales"
+              discreto={!fechamento}
+              fechado={
+                fechamento && {
+                  em: fechamento.fechadoEm,
+                  frase: `Total de ${formatarMoeda(fechamento.total)} em ${plural(fechamento.quantidade, 'vale')}. Ninguém consegue lançar, editar nem excluir vales deste mês.`,
+                  observacao: fechamento.observacao,
+                }
+              }
+              divergencias={fechamento ? divergencias(fechamento, grupos) : []}
+              pessoas={grupos.map((g) => ({ nome: g.funcionario, total: g.total }))}
+              onFechar={(observacao) => fecharMesVales(mes, observacao)}
+              onReabrir={(motivo) => reabrirMesVales(mes, motivo)}
+              onMudou={() => onMudou()}
+            >
+              <p className="text-sm text-gray-700 dark:text-gray-200">
+                Na hora de descontar do salário, use o <strong>Acerto do mês</strong>: ele soma os vales com o consumo na loja e fecha os dois juntos.
+              </p>
+              <IrParaAcerto mes={mes}>Ir para o acerto de {nome}</IrParaAcerto>
+            </TravaDoMes>
           )}
 
-          {/* Histórico */}
-          <section className={`${caixa} overflow-hidden`}>
-            <button
-              type="button"
-              onClick={() => setMostrarHistorico((m) => !m)}
-              className="w-full flex items-center justify-between px-4 py-3 text-left text-sm text-gray-500 dark:text-gray-400"
-              aria-expanded={mostrarHistorico}
-            >
-              <span className="flex items-center gap-1.5">
-                <History size={15} /> Histórico de alterações
-              </span>
-              <ChevronDown size={16} className={`transition-transform ${mostrarHistorico ? 'rotate-180' : ''}`} />
-            </button>
-            {mostrarHistorico && (
-              <div className="px-4 pb-3 border-t border-gray-100 dark:border-gray-800 pt-2 space-y-2">
-                {!historicoDoMes && <p className="text-xs text-gray-400">Carregando...</p>}
-                {historicoDoMes?.length === 0 && (
-                  <p className="text-xs text-gray-400">Nenhuma alteração registrada neste mês.</p>
-                )}
-                {historicoDoMes?.map((h) => {
-                  const { titulo, descricao } = descreverHistorico(h)
-                  return (
-                    <div key={h.id} className="text-xs">
-                      <p className="text-gray-700 dark:text-gray-300">
-                        <span className="font-semibold">{titulo}</span>
-                        <span className="text-gray-400"> · {formatarDataHora(h.registradoEm)}</span>
+          {excluidos.length > 0 && (
+            <Bloco recolhe="sempre" icone={Trash2} titulo={`Vales excluídos em ${nome} (${excluidos.length})`}>
+              <ul className="space-y-3 text-sm">
+                {excluidos.map((v) => (
+                  <li key={v.id} className="flex items-center gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-gray-900 dark:text-gray-100">
+                        {formatarDiaMes(v.data)} · {v.funcionario} · <span className="line-through">{formatarMoeda(v.valor)}</span>
                       </p>
-                      <p className="text-gray-500 dark:text-gray-400">{descricao}</p>
+                      <p className="text-xs text-gray-600 dark:text-gray-300">
+                        Motivo: {v.motivoExclusao ?? '-'}
+                        {v.excluidoEm && ` · ${formatarDataHora(v.excluidoEm)}`}
+                      </p>
                     </div>
-                  )
-                })}
-              </div>
-            )}
-          </section>
-        </>
-      )}
+                    {!fechamento && (
+                      <button type="button" disabled={restaurando} onClick={() => restaurar(v)} className="botao-secundario inline-flex min-h-9 shrink-0 items-center gap-1.5 px-3 text-[13px]">
+                        <RotateCcw size={14} aria-hidden /> Restaurar
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Bloco>
+          )}
+          <Alteracoes mes={mes} marca={`${fechamento?.fechadoEm}|${vales.map((v) => v.updatedAt ?? v.createdAt).join()}`} />
+        </div>
+      </div>
+    </>
+  )
+}
+
+function IrParaAcerto({ mes, children }: { mes: string; children: ReactNode }) {
+  return (
+    <Link to={`/acerto?mes=${mes}`} className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-white px-4 text-sm font-semibold text-gray-900 shadow-sm hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-50 dark:hover:bg-gray-700">
+      {children} <ArrowRight size={16} aria-hidden />
+    </Link>
+  )
+}
+
+function LinhaVale({ vale, mes, travado, onMudou }: { vale: Vale; mes: string; travado: boolean; onMudou: (vale: Vale) => void }) {
+  const [excluindo, setExcluindo] = useState(false)
+  const qual = `vale de ${formatarMoeda(vale.valor)} de ${vale.funcionario}`
+  const botao = 'flex h-10 w-9 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-200/70 dark:text-gray-300 dark:hover:bg-gray-800'
+  return (
+    <div className="space-y-2">
+      <Lancamento data={vale.data} texto={vale.observacao} valor={vale.valor}>
+        {!travado && (
+          <span className="-mr-2 flex shrink-0">
+            <Link to={`/vales/${vale.id}/editar?mes=${mes}`} className={botao} aria-label={`Editar ${qual}`} title="Editar">
+              <Pencil size={16} />
+            </Link>
+            <button type="button" onClick={() => setExcluindo(!excluindo)} aria-expanded={excluindo} className={botao} aria-label={`Excluir ${qual}`} title="Excluir">
+              <Trash2 size={16} />
+            </button>
+          </span>
+        )}
+      </Lancamento>
+      {excluindo && <ExcluirVale vale={vale} onExcluido={onMudou} onCancelar={() => setExcluindo(false)} />}
     </div>
   )
 }
 
+/** O que foi fechado bate com os vales de agora? */
+function divergencias(fechamento: MesValesFechado, grupos: GrupoFuncionario[]): string[] {
+  const atuais = new Map(grupos.map((g) => [g.funcionarioId ?? g.chave, g]))
+  const problemas: string[] = []
+  for (const r of fechamento.resumo) {
+    const g = atuais.get(r.funcionarioId ?? '')
+    if (!g || paraCentavos(g.total) !== paraCentavos(r.total)) {
+      problemas.push(`${r.funcionario}: fechado com ${formatarMoeda(r.total)}, hoje ${formatarMoeda(g?.total ?? 0)}`)
+    }
+    atuais.delete(r.funcionarioId ?? '')
+  }
+  for (const g of atuais.values()) problemas.push(`${g.funcionario}: não estava no fechamento, hoje ${formatarMoeda(g.total)}`)
+  return problemas
+}
+
+/** Quem mexeu em quê nos vales do mês (buscado só quando a pessoa abre). `marca` muda quando algum vale muda. */
+function Alteracoes({ mes, marca }: { mes: string; marca: string }) {
+  const [aberto, setAberto] = useState(false)
+  const { dados, erro } = useDados(aberto ? `vales-historico|${mes}|${marca}` : null, () => listarHistoricoDoMes(mes), { erro: 'Não consegui carregar as alterações.' })
+  return (
+    <Bloco recolhe="sempre" onAbrir={() => setAberto(true)} icone={History} titulo="Histórico de alterações">
+      {erro && <CaixaErro>{erro}</CaixaErro>}
+      {!dados && !erro && <p className="text-sm text-gray-600 dark:text-gray-300">Carregando...</p>}
+      {dados?.length === 0 && <p className="text-sm text-gray-600 dark:text-gray-300">Nenhuma alteração neste mês.</p>}
+      {dados && dados.length > 0 && (
+        <ul className="space-y-2.5 text-sm">
+          {dados.map((h) => {
+            const { titulo, descricao } = descreverHistorico(h)
+            return (
+              <li key={h.id}>
+                <p className="font-semibold text-gray-900 dark:text-gray-100">
+                  {titulo} <span className="font-normal text-gray-600 dark:text-gray-300">· {formatarDataHora(h.registradoEm)}</span>
+                </p>
+                <p className="text-gray-600 dark:text-gray-300">{descricao}</p>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </Bloco>
+  )
+}

@@ -27,7 +27,7 @@ export default function EstoqueForm({ value, onChange, produtos, dicaCelular }: 
       ) : (
         <>
           {dicaCelular && (
-            <p className="flex items-start gap-2 rounded-xl bg-gray-100 px-3 py-2 text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-200">
+            <p className="flex items-start gap-2 rounded-xl bg-gray-100 px-3 py-2.5 text-[13px] text-gray-700 dark:bg-gray-800 dark:text-gray-200">
               <Smartphone size={15} className="mt-px shrink-0" aria-hidden />
               <span>
                 Para contar na frente das bebidas, abra o sistema no celular e toque em <strong>Contar o estoque</strong>. O que contar lá aparece aqui na hora.
@@ -40,9 +40,9 @@ export default function EstoqueForm({ value, onChange, produtos, dicaCelular }: 
       {papel !== 'noite' && (
         <Link
           to="/cadastros#produtos-estoque"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-600 dark:text-gray-300 hover:underline"
+          className="inline-flex min-h-9 items-center gap-1.5 text-[13px] font-semibold text-gray-700 hover:underline dark:text-gray-200"
         >
-          <Settings2 size={13} aria-hidden /> Mudar os produtos ou a ordem deles
+          <Settings2 size={15} aria-hidden /> Mudar os produtos ou a ordem deles
         </Link>
       )}
     </div>
@@ -52,7 +52,7 @@ export default function EstoqueForm({ value, onChange, produtos, dicaCelular }: 
 /** Um campo por produto. Enter passa para o próximo; vazio = não contado, 0 = não tem. */
 function NoTeclado({ linhas, onMudar }: { linhas: LinhaEstoque[]; onMudar: (produto: string, quantidade: number | null) => void }) {
   return (
-    <div className="grid gap-2 sm:grid-cols-2">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-2">
       {linhas.map((l) => (
         <label
           key={l.produto}
@@ -64,7 +64,7 @@ function NoTeclado({ linhas, onMudar }: { linhas: LinhaEstoque[]; onMudar: (prod
             {l.quantidade !== null && <Check size={14} strokeWidth={3} className="shrink-0 text-green-700 dark:text-green-400" aria-hidden />}
             <span className="min-w-0">
               {l.produto}
-              {l.desativado && <span className="block text-[11px] text-gray-500 dark:text-gray-400">desativado</span>}
+              {l.desativado && <span className="block text-xs text-gray-600 dark:text-gray-300">desativado</span>}
             </span>
           </span>
           <input

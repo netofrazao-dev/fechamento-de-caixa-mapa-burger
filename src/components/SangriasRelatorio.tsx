@@ -42,7 +42,7 @@ export default function SangriasRelatorio({ value, onChange, data, turno, vales,
           <div key="vales" className="rounded-xl p-3 space-y-2 bg-gray-50 dark:bg-gray-800/60">
             <div>
               <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Vales</h3>
-              <p className="text-[11px] text-gray-500 dark:text-gray-400">
+              <p className="text-xs text-gray-600 dark:text-gray-300">
                 Vale de funcionário tirado do dinheiro do caixa. Entra no total de sangrias e já vai para os vales do mês da pessoa.
               </p>
             </div>
@@ -59,7 +59,7 @@ export default function SangriasRelatorio({ value, onChange, data, turno, vales,
           >
             <div>
               <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{t.rotulo}</h3>
-              <p className="text-[11px] text-gray-500 dark:text-gray-400">{t.ajuda}</p>
+              <p className="text-xs text-gray-600 dark:text-gray-300">{t.ajuda}</p>
             </div>
             <ListaValorMotivo
               value={lista}

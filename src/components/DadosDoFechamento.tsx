@@ -22,13 +22,13 @@ export default function DadosDoFechamento({ titulo, valores, children }: Props) 
               ['Fechamento', valores.fechamento],
             ].map(([rotulo, valor]) => (
               <div key={rotulo}>
-                <dt className="text-[11px] text-gray-500 dark:text-gray-400">{rotulo}</dt>
+                <dt className="text-xs text-gray-600 dark:text-gray-300">{rotulo}</dt>
                 <dd className="text-base font-semibold tabular-nums text-gray-900 dark:text-gray-100">{formatarMoeda(Number(valor))}</dd>
               </div>
             ))}
           </dl>
           {valores.suprimento > 0 && valores.suprimentoObs && (
-            <p className="text-[11px] text-gray-600 dark:text-gray-300">Suprimento: {valores.suprimentoObs}</p>
+            <p className="text-xs text-gray-600 dark:text-gray-300">Suprimento: {valores.suprimentoObs}</p>
           )}
         </>
       )}

@@ -1,26 +1,29 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertCircle, ChevronRight, DatabaseBackup, Moon, Smartphone, Wallet } from 'lucide-react'
-import { listarFechamentos } from '../lib/fechamentoService'
-import { listarRelatorios } from '../lib/relatorioService'
-import { listarValesDoMes } from '../lib/valeService'
+import { ChevronRight, DatabaseBackup, Smartphone, Wallet } from 'lucide-react'
+import { CaixaErro } from '../components/Avisos'
+import CartaoNoite from '../components/CartaoNoite'
+import GraficoVendasDia from '../components/graficos/GraficoVendasDia'
+import { BotaoPendencia, Pendencias, Saudacao, UltimasNoites, type Pendencia } from '../components/Inicio'
+import { Carregando, IconeBloco, Numero, Pagina } from '../components/ui'
 import { buscarAcerto } from '../lib/acertoService'
-import { copiaAtrasada as calcularCopiaAtrasada, ultimaCopiaBaixada } from '../lib/copiaService'
 import { comMarmitasDoRelatorio, formatarMoeda } from '../lib/calculations'
-import { compararMeses, variacao } from '../lib/comparacao'
-import GraficoVendasDia from '../components/GraficoVendasDia'
-import CartoesNoite from '../components/CartoesNoite'
-import { IconeBloco } from '../components/ui'
-import { statusPorDiferenca } from '../lib/relatorioResumo'
+import { compararMeses, variacao, type Comparacao } from '../lib/comparacao'
+import { copiaAtrasada as calcularCopiaAtrasada, ultimaCopiaBaixada } from '../lib/copiaService'
+import { datasEntre, diaAnterior, limitesDoMes } from '../lib/datas'
+import { mensagemErro } from '../lib/erros'
+import { listarFechamentos } from '../lib/fechamentoService'
 import { useInstalarApp } from '../lib/instalar'
 import { listarDiasLojaFechada, marcarLojaFechada, semDiasFechados, type DiaLojaFechada } from '../lib/lojaFechadaService'
-import { mensagemErro } from '../lib/erros'
-import { listarRascunhosAbertos, rascunhosDoAparelho, type RascunhoAberto } from '../lib/rascunhosAbertos'
-import { useAtualizacaoAutomatica, veioDaAtualizacao } from '../lib/useAtualizarAoVoltar'
 import { noitesPorTerminar } from '../lib/noite'
-import { nomeMes, rotuloMes, somarMeses, somarValores } from '../lib/vales'
-import { hojeDaLoja, noitePassouDaMeiaNoite, saudacao } from '../lib/turno'
-import { datasEntre, diaAnterior, diaDaSemana, formatarDataBr, formatarDiaMes, limitesDoMes } from '../lib/datas'
+import { COR_DIFERENCA, statusPorDiferenca } from '../lib/relatorioResumo'
+import { listarRelatorios } from '../lib/relatorioService'
+import { maiuscula, plural } from '../lib/texto'
+import { hojeDaLoja } from '../lib/turno'
+import { useDados } from '../lib/useDados'
+import { useRascunhosAbertos } from '../lib/useRascunhosAbertos'
+import { listarValesDoMes } from '../lib/valeService'
+import { nomeMes, somarMeses, somarValores } from '../lib/vales'
 import type { AcertoFechado, Fechamento, RelatorioDiario, Vale } from '../types/fechamento'
 
 interface Dados {
@@ -33,331 +36,262 @@ interface Dados {
   fechados: DiaLojaFechada[]
 }
 
-const caixa = 'rounded-2xl bg-white dark:bg-gray-900 shadow-sm'
+/** Só o nome do mês: "novembro". */
+const soMes = (mes: string) => nomeMes(mes).split(' de ')[0]
 
+/** Início do dono: a noite de hoje, o que precisa de atenção e como vai o mês. */
 export default function Hoje() {
-  const instalar = useInstalarApp()
-  const [dados, setDados] = useState<Dados | null>(null)
-  const [falhou, setFalhou] = useState(false)
-  // Muda quando a pessoa toca em "Tentar de novo" (busca outra vez).
-  const [tentativa, setTentativa] = useState(0)
-  // Atualiza sozinha ao voltar para a tela (o que foi feito no outro aparelho aparece).
-  const versaoAuto = useAtualizacaoAutomatica(120_000)
-  const vistaAuto = useRef(versaoAuto)
-  const [rascunhos, setRascunhos] = useState<RascunhoAberto[]>(() => rascunhosDoAparelho())
-  useEffect(() => {
-    let ativo = true
-    listarRascunhosAbertos().then((l) => ativo && setRascunhos(l))
-    return () => {
-      ativo = false
-    }
-  }, [tentativa, versaoAuto])
+  // Depois da meia-noite, a noite em andamento ainda é a do dia anterior.
+  const hoje = hojeDaLoja()
+  const ontem = diaAnterior(hoje)
+  const mes = hoje.slice(0, 7)
+  const mesAnterior = somarMeses(mes, -1)
+  const { rascunhos } = useRascunhosAbertos()
+
+  const { dados, erro, recarregar } = useDados<Dados>(
+    `inicio|${mes}`,
+    async (automatica) => {
+      const atual = limitesDoMes(mes)
+      const antes = limitesDoMes(mesAnterior)
+      // Sem os extras (vales, acerto, dias fechados) a tela ainda abre; sem os fechamentos e relatórios, não.
+      const [[fechamentos, fechamentosAnterior, relatorios], extras] = await Promise.all([
+        Promise.all([
+          listarFechamentos({ dataInicio: atual.inicio, dataFim: atual.fim }),
+          listarFechamentos({ dataInicio: antes.inicio, dataFim: antes.fim }),
+          listarRelatorios({ dataInicio: antes.inicio, dataFim: atual.fim }),
+        ]),
+        Promise.allSettled([listarValesDoMes(mes), listarValesDoMes(mesAnterior), buscarAcerto(mesAnterior), listarDiasLojaFechada(antes.inicio, atual.fim)]),
+      ])
+      // Atualização automática que falhou (internet instável): a tela fica como estava.
+      const falhou = extras.find((x) => x.status === 'rejected')
+      if (automatica && falhou) throw falhou.reason
+      const [vales, valesAnterior, acerto, fechados] = extras
+      return {
+        // Marmitas contam pelo relatório do dia (dias antigos: pelo fechamento).
+        fechamentos: comMarmitasDoRelatorio(fechamentos, relatorios),
+        fechamentosAnterior: comMarmitasDoRelatorio(fechamentosAnterior, relatorios),
+        relatorios,
+        vales: vales.status === 'fulfilled' ? vales.value : null,
+        valesAnterior: valesAnterior.status === 'fulfilled' ? valesAnterior.value : null,
+        acertoAnterior: acerto.status === 'fulfilled' ? acerto.value : 'indisponivel',
+        fechados: fechados.status === 'fulfilled' ? fechados.value : [],
+      }
+    },
+    { erro: 'Não consegui carregar os dados agora.', intervaloMs: 120_000 },
+  )
+
+  const todos = useMemo(() => (dados ? [...dados.fechamentos, ...dados.fechamentosAnterior].sort((a, b) => b.data.localeCompare(a.data)) : []), [dados])
+  const daNoite = (data: string) => (x: { data: string; turno: string }) => x.data === data && x.turno === 'noite'
+  const comparacao = useMemo(
+    () => (dados ? compararMeses({ mes, fechamentos: dados.fechamentos, fechamentosAnterior: dados.fechamentosAnterior, hoje }) : null),
+    [dados, mes, hoje],
+  )
+
+  return (
+    <Pagina larga>
+      <Saudacao />
+      {erro && <CaixaErro onTentarDeNovo={recarregar}>{erro} Os botões abaixo continuam funcionando.</CaixaErro>}
+      <div className="grid gap-3 lg:grid-cols-2 lg:items-start lg:gap-4">
+        <div className="space-y-3 lg:space-y-4">
+          <CartaoNoite
+            dia={hoje}
+            fechamento={todos.find(daNoite(hoje))}
+            relatorio={dados?.relatorios.find(daNoite(hoje))}
+            rascunhos={rascunhos}
+            carregando={!dados && !erro}
+            falhou={Boolean(erro)}
+            dono
+          />
+          {dados && <OQueFalta dados={dados} todos={todos} rascunhos={rascunhos} ontem={ontem} mes={mes} onMudou={recarregar} />}
+          {dados && <UltimasNoites fechamentos={todos.filter((f) => f.data < hoje && f.turno === 'noite').slice(0, 5)} relatorios={dados.relatorios} />}
+        </div>
+        <div className="space-y-3 lg:space-y-4">
+          {!dados && !erro && <Carregando linhas={3} />}
+          {comparacao && <MesAteAgora mes={mes} comparacao={comparacao} />}
+          {dados && <UltimosDias todos={todos} hoje={hoje} />}
+          {dados?.vales && <ValesDoMes mes={mes} vales={dados.vales} />}
+          <Lembretes />
+        </div>
+      </div>
+    </Pagina>
+  )
+}
+
+interface PropsFalta {
+  dados: Dados
+  todos: Fechamento[]
+  rascunhos: Parameters<typeof noitesPorTerminar>[0]['rascunhos']
+  ontem: string
+  mes: string
+  onMudou: () => void
+}
+
+/** Noites por terminar, dias sem fechamento e o acerto do mês passado. */
+function OQueFalta({ dados, todos, rascunhos, ontem, mes, onMudou }: PropsFalta) {
   const [marcando, setMarcando] = useState(false)
-  const [erroMarcar, setErroMarcar] = useState<string | null>(null)
+  const [erro, setErro] = useState<string | null>(null)
 
   /** "Ontem ficou sem fechamento" → a loja não abriu (folga, feriado). */
-  async function marcarFechada(data: string) {
+  async function lojaFechada() {
     if (marcando) return
     setMarcando(true)
-    setErroMarcar(null)
+    setErro(null)
     try {
-      await marcarLojaFechada(data)
-      setTentativa((t) => t + 1)
+      await marcarLojaFechada(ontem)
+      onMudou()
     } catch (e) {
-      setErroMarcar(mensagemErro(e, 'Não consegui marcar a loja fechada.'))
+      setErro(mensagemErro(e, 'Não consegui marcar a loja fechada.'))
     } finally {
       setMarcando(false)
     }
   }
 
-  // Depois da meia-noite, a noite em andamento ainda é a do dia anterior.
-  const hoje = hojeDaLoja()
-  const madrugada = noitePassouDaMeiaNoite()
-  const mes = hoje.slice(0, 7)
-  const mesAnterior = somarMeses(mes, -1)
-  const ontem = diaAnterior(hoje)
-
-  useEffect(() => {
-    let ativo = true
-    const automatica = veioDaAtualizacao(vistaAuto, versaoAuto)
-    const atualLim = limitesDoMes(mes)
-    const antLim = limitesDoMes(mesAnterior)
-    Promise.allSettled([
-      listarFechamentos({ dataInicio: atualLim.inicio, dataFim: atualLim.fim }),
-      listarFechamentos({ dataInicio: antLim.inicio, dataFim: antLim.fim }),
-      listarRelatorios({ dataInicio: antLim.inicio, dataFim: atualLim.fim }),
-      listarValesDoMes(mes),
-      listarValesDoMes(mesAnterior),
-      buscarAcerto(mesAnterior),
-      listarDiasLojaFechada(antLim.inicio, atualLim.fim),
-    ]).then((r) => {
-      if (!ativo) return
-      // Atualização automática que falhou (internet instável): a tela fica como estava.
-      if (automatica && r.some((x) => x.status === 'rejected')) return
-      const ok = <T,>(i: number, padrao: T): T => (r[i].status === 'fulfilled' ? (r[i] as PromiseFulfilledResult<T>).value : padrao)
-      if (r[0].status === 'rejected' || r[2].status === 'rejected') setFalhou(true)
-      const relatorios = ok<RelatorioDiario[]>(2, [])
-      setDados({
-        // Marmitas contam pelo relatório do dia (dias antigos: pelo fechamento).
-        fechamentos: comMarmitasDoRelatorio(ok<Fechamento[]>(0, []), relatorios),
-        fechamentosAnterior: comMarmitasDoRelatorio(ok<Fechamento[]>(1, []), relatorios),
-        relatorios,
-        vales: ok<Vale[] | null>(3, null),
-        valesAnterior: ok<Vale[] | null>(4, null),
-        acertoAnterior: r[5].status === 'fulfilled' ? (r[5] as PromiseFulfilledResult<AcertoFechado | null>).value : 'indisponivel',
-        fechados: ok<DiaLojaFechada[]>(6, []),
+  const itens: Pendencia[] = []
+  const ontemFechada = dados.fechados.some((f) => f.data === ontem)
+  for (const n of noitesPorTerminar({ ontem, fechamentos: todos, relatorios: dados.relatorios, rascunhos })) {
+    if (!n.semNada) itens.push(n)
+    else if (!ontemFechada) {
+      itens.push({
+        ...n,
+        outra: (
+          <BotaoPendencia disabled={marcando} onClick={() => void lojaFechada()}>
+            Loja fechada
+          </BotaoPendencia>
+        ),
       })
-    })
-    return () => {
-      ativo = false
-    }
-  }, [mes, mesAnterior, tentativa, versaoAuto])
-
-  const todosFechamentos = useMemo(() => (dados ? [...dados.fechamentosAnterior, ...dados.fechamentos] : []), [dados])
-  const daNoite = (data: string) => (x: { data: string; turno: string }) => x.data === data && x.turno === 'noite'
-  const fechamentoHoje = todosFechamentos.find(daNoite(hoje))
-  const relatorioHoje = dados?.relatorios.find(daNoite(hoje))
-
-  const comparacao = useMemo(
-    () => (dados ? compararMeses({ mes, fechamentos: dados.fechamentos, fechamentosAnterior: dados.fechamentosAnterior, hoje }) : null),
-    [dados, mes, hoje],
-  )
-  const diasSemFechamento = useMemo(() => {
-    if (!dados) return []
-    const { inicio } = limitesDoMes(mes)
-    const com = new Set(dados.fechamentos.map((f) => f.data))
-    // até ontem (o de hoje ainda pode ser feito); dias de loja fechada não contam
-    return inicio <= ontem && ontem.slice(0, 7) === mes
-      ? semDiasFechados(datasEntre(inicio, ontem).filter((d) => !com.has(d)), dados.fechados)
-      : []
-  }, [dados, mes, ontem])
-
-  const totalValesMes = dados?.vales ? somarValores(dados.vales.filter((v) => !v.excluidoEm).map((v) => v.valor)) : null
-  const qtdValesMes = dados?.vales?.filter((v) => !v.excluidoEm).length ?? 0
-  const temValesAnterior = (dados?.valesAnterior ?? []).some((v) => !v.excluidoEm)
-  const acertoAnteriorAberto = dados && dados.acertoAnterior === null && temValesAnterior
-  const ultimaCopia = ultimaCopiaBaixada()
-  const copiaAtrasada = calcularCopiaAtrasada()
-
-  const nomeAnterior = nomeMes(mesAnterior).split(' de ')[0]
-  const ultimos7 = useMemo(() => {
-    const lista: string[] = [hoje]
-    while (lista.length < 7) lista.unshift(diaAnterior(lista[0]))
-    const porDia = new Map<string, Fechamento[]>()
-    for (const f of todosFechamentos) porDia.set(f.data, [...(porDia.get(f.data) ?? []), f])
-    return lista.map((d) => {
-      const fs = porDia.get(d)
-      const dif = fs ? somarValores(fs.map((f) => f.resultado.diferencaFinal)) : undefined
-      return {
-        data: d,
-        vendas: fs ? somarValores(fs.map((f) => f.resultado.totalCaixa)) : d === hoje ? 0 : null,
-        diferenca: dif,
-        status: dif !== undefined ? statusPorDiferenca(dif) : undefined,
-      }
-    })
-  }, [todosFechamentos, hoje])
-  const comVenda7 = ultimos7.filter((d) => (d.vendas ?? 0) > 0)
-  const media7 = comVenda7.length ? Math.round((somarValores(comVenda7.map((d) => d.vendas ?? 0)) / comVenda7.length) * 100) / 100 : 0
-  const vVendas = comparacao ? variacao(comparacao.atual.vendas, comparacao.anterior.vendas) : null
-
-  const ontemLojaFechada = Boolean(dados?.fechados.some((f) => f.data === ontem))
-  const pendencias: { texto: string; link: string; acao: string; lojaFechada?: string }[] = []
-  if (dados) {
-    for (const n of noitesPorTerminar({ ontem, fechamentos: todosFechamentos, relatorios: dados.relatorios, rascunhos })) {
-      if (!n.semNada) pendencias.push(n)
-      else if (!ontemLojaFechada) pendencias.push({ ...n, lojaFechada: ontem })
     }
   }
-  if (diasSemFechamento.length > 1) pendencias.push({ texto: `${diasSemFechamento.length} dias sem fechamento em ${rotuloMes(mes)}.`, link: `/mensal?mes=${mes}`, acao: 'Ver' })
-  if (acertoAnteriorAberto) pendencias.push({ texto: `O acerto de ${nomeAnterior} (vales + consumo) ainda está aberto. Feche depois de descontar na folha.`, link: `/acerto?mes=${mesAnterior}`, acao: 'Abrir' })
 
+  // Até ontem (o de hoje ainda pode ser feito); dias de loja fechada não contam.
+  const { inicio } = limitesDoMes(mes)
+  const feitos = new Set(dados.fechamentos.map((f) => f.data))
+  const semFechamento =
+    inicio <= ontem && ontem.slice(0, 7) === mes ? semDiasFechados(datasEntre(inicio, ontem).filter((d) => !feitos.has(d)), dados.fechados) : []
+  if (semFechamento.length > 1) {
+    itens.push({ texto: `${semFechamento.length} dias de ${soMes(mes)} estão sem fechamento.`, link: `/mensal?mes=${mes}`, acao: 'Ver os dias' })
+  }
+
+  const mesAnterior = somarMeses(mes, -1)
+  if (dados.acertoAnterior === null && (dados.valesAnterior ?? []).some((v) => !v.excluidoEm)) {
+    itens.push({
+      texto: `O acerto de ${soMes(mesAnterior)} (vales + consumo) ainda está aberto. Feche depois de descontar na folha.`,
+      link: `/acerto?mes=${mesAnterior}`,
+      acao: 'Abrir o acerto',
+    })
+  }
+  return <Pendencias itens={itens} erro={erro} />
+}
+
+function MesAteAgora({ mes, comparacao: { atual, anterior } }: { mes: string; comparacao: Comparacao }) {
+  const v = variacao(atual.vendas, anterior.vendas)
   return (
-    <div className="max-w-2xl mx-auto p-4 space-y-3 pb-24">
-      <header>
-        <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">
-          {saudacao()}!
-        </h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          {madrugada ? `Noite de ${diaDaSemana(hoje)}` : diaDaSemana(hoje).charAt(0).toUpperCase() + diaDaSemana(hoje).slice(1)}, {formatarDataBr(hoje)}
-        </p>
-      </header>
-
-      {falhou && (
-        <div role="alert" className="rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/70 px-4 py-3 text-sm text-red-800 dark:text-red-300 space-y-2">
-          <p>Não consegui carregar os dados agora (sem internet?). Os atalhos abaixo continuam funcionando.</p>
-          <button
-            type="button"
-            onClick={() => {
-              setFalhou(false)
-              setDados(null)
-              setTentativa((t) => t + 1)
-            }}
-            className="font-semibold underline"
-          >
-            Tentar de novo
-          </button>
-        </div>
-      )}
-
-      <h2 className="titulo-bloco px-1 pt-1 flex items-center gap-1.5">
-        <Moon size={13} aria-hidden /> {madrugada ? `Noite de ${formatarDiaMes(hoje)}` : 'Hoje à noite'}
-      </h2>
-      <CartoesNoite
-        dia={hoje}
-        fechamento={fechamentoHoje}
-        relatorio={relatorioHoje}
-        rascunhos={rascunhos}
-        carregando={!dados}
-        falhou={falhou}
-        dono
-      />
-
-      {/* Pendências */}
-      {pendencias.length > 0 && (
-        <section className="rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/70 p-4 space-y-2">
-          <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-900 dark:text-amber-200">
-            <AlertCircle size={15} /> Precisa de atenção
+    <section aria-label="Resumo do mês" className="cartao space-y-4 p-4">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="titulo-bloco">{maiuscula(soMes(mes))} até agora</h2>
+        <Link to={`/mensal?mes=${mes}`} className="-my-2 -mr-2 inline-flex items-center gap-0.5 rounded-lg p-2 text-sm font-semibold text-marca-800 dark:text-marca-300">
+          Ver o mês <ChevronRight size={16} aria-hidden />
+        </Link>
+      </div>
+      <div>
+        <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Total do caixa</p>
+        <p className="text-[28px] leading-tight font-extrabold tracking-tight text-gray-900 dark:text-gray-50">{formatarMoeda(atual.vendas)}</p>
+        {v.sentido !== 'sem-base' && (
+          <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
+            <span className={`font-bold ${v.sentido === 'subiu' ? 'text-green-700 dark:text-green-400' : v.sentido === 'caiu' ? 'text-red-700 dark:text-red-400' : ''}`}>
+              {v.sentido === 'subiu' ? '▲' : v.sentido === 'caiu' ? '▼' : '='} {v.texto}
+            </span>{' '}
+            comparado aos mesmos dias de {soMes(somarMeses(mes, -1))}
           </p>
-          <ul className="space-y-2">
-            {pendencias.map((p) => (
-              <li key={p.texto} className="flex items-center justify-between gap-3 text-sm text-amber-900 dark:text-amber-200">
-                <span>{p.texto}</span>
-                <span className="shrink-0 flex gap-1.5">
-                  {p.lojaFechada && (
-                    <button
-                      type="button"
-                      disabled={marcando}
-                      onClick={() => marcarFechada(p.lojaFechada!)}
-                      className="rounded-lg bg-white/80 dark:bg-gray-900/60 px-2.5 py-1 text-xs font-semibold disabled:opacity-50"
-                      title="A loja não abriu nesse dia (folga, feriado)"
-                    >
-                      Loja fechada
-                    </button>
-                  )}
-                  <Link to={p.link} className="rounded-lg bg-white/80 dark:bg-gray-900/60 px-2.5 py-1 text-xs font-semibold">
-                    {p.acao}
-                  </Link>
-                </span>
-              </li>
-            ))}
-            {erroMarcar && <li role="alert" className="text-xs text-red-700 dark:text-red-400">{erroMarcar}</li>}
-          </ul>
-        </section>
-      )}
+        )}
+      </div>
+      <div className="grid grid-cols-2 gap-3 border-t border-gray-100 pt-3 dark:border-gray-800">
+        <Numero rotulo="Média por dia" valor={formatarMoeda(atual.mediaDia)} />
+        <Numero rotulo="Sobras e faltas somadas" valor={formatarMoeda(atual.diferenca)} cor={COR_DIFERENCA[statusPorDiferenca(atual.diferenca)]} />
+      </div>
+    </section>
+  )
+}
 
-      {/* Mês até agora */}
-      {dados && (comparacao || totalValesMes !== null) && <h2 className="titulo-bloco px-1 pt-3">Resumo</h2>}
-      {dados && comparacao && (
-        <Link to={`/mensal?mes=${mes}`} className={`${caixa} p-4 block space-y-2`}>
-          <div className="flex items-center justify-between">
-            <p className="text-[15px] font-semibold text-gray-900 dark:text-gray-100">
-              {nomeMes(mes).split(' de ')[0].charAt(0).toUpperCase() + nomeMes(mes).split(' de ')[0].slice(1)} até agora
-            </p>
-            <ChevronRight size={18} className="text-gray-500 dark:text-gray-400" />
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            <div>
-              <p className="text-[11px] text-gray-500 dark:text-gray-400">Total do caixa</p>
-              <p className="font-semibold tabular-nums text-gray-900 dark:text-gray-100">{formatarMoeda(comparacao.atual.vendas)}</p>
-            </div>
-            <div>
-              <p className="text-[11px] text-gray-500 dark:text-gray-400">Média/dia</p>
-              <p className="font-semibold tabular-nums text-gray-900 dark:text-gray-100">{formatarMoeda(comparacao.atual.mediaDia)}</p>
-            </div>
-            <div>
-              <p className="text-[11px] text-gray-500 dark:text-gray-400">Sobra/falta</p>
-              <p
-                className={`font-semibold tabular-nums ${
-                  Math.abs(comparacao.atual.diferenca) < 0.005
-                    ? 'text-green-700 dark:text-green-400'
-                    : comparacao.atual.diferenca > 0
-                      ? 'text-blue-700 dark:text-blue-400'
-                      : 'text-red-700 dark:text-red-400'
-                }`}
-              >
-                {formatarMoeda(comparacao.atual.diferenca)}
-              </p>
-            </div>
-          </div>
-          {vVendas && vVendas.sentido !== 'sem-base' && (
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              <span
-                className={`font-semibold ${
-                  vVendas.sentido === 'subiu' ? 'text-green-700 dark:text-green-400' : vVendas.sentido === 'caiu' ? 'text-red-600 dark:text-red-400' : ''
-                }`}
-              >
-                {vVendas.sentido === 'subiu' ? '▲' : vVendas.sentido === 'caiu' ? '▼' : '='} {vVendas.texto}
-              </span>{' '}
-              no total do caixa, comparado aos mesmos dias de {nomeAnterior}.
-            </p>
-          )}
+function UltimosDias({ todos, hoje }: { todos: Fechamento[]; hoje: string }) {
+  const dias = useMemo(() => {
+    const lista = [hoje]
+    while (lista.length < 7) lista.unshift(diaAnterior(lista[0]))
+    return lista.map((data) => {
+      const doDia = todos.filter((f) => f.data === data)
+      if (doDia.length === 0) return { data, vendas: data === hoje ? 0 : null }
+      const diferenca = somarValores(doDia.map((f) => f.resultado.diferencaFinal))
+      return { data, vendas: somarValores(doDia.map((f) => f.resultado.totalCaixa)), diferenca, status: statusPorDiferenca(diferenca) }
+    })
+  }, [todos, hoje])
+  const comVenda = dias.filter((d) => (d.vendas ?? 0) > 0)
+  if (comVenda.length === 0) return null
+  const media = Math.round((somarValores(comVenda.map((d) => d.vendas ?? 0)) / comVenda.length) * 100) / 100
+  return (
+    <section aria-label="Últimos 7 dias" className="cartao space-y-3 p-4">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="titulo-bloco">Últimos 7 dias</h2>
+        <Link to="/semanal" className="-my-2 -mr-2 inline-flex items-center gap-0.5 rounded-lg p-2 text-sm font-semibold text-marca-800 dark:text-marca-300">
+          Ver a semana <ChevronRight size={16} aria-hidden />
         </Link>
-      )}
+      </div>
+      <GraficoVendasDia dias={dias} mediaAtual={media} rotuloMedia="Média dos 7 dias" />
+    </section>
+  )
+}
 
-      {/* Últimos 7 dias */}
-      {dados && ultimos7.some((d) => (d.vendas ?? 0) > 0) && (
-        <Link to="/semanal" className={`${caixa} p-4 block space-y-1`}>
-          <div className="flex items-center justify-between">
-            <p className="text-[15px] font-semibold text-gray-900 dark:text-gray-100">Últimos 7 dias</p>
-            <span className="flex items-center text-xs font-semibold text-marca-800 dark:text-marca-300">
-              ver semana <ChevronRight size={16} />
-            </span>
-          </div>
-          <GraficoVendasDia dias={ultimos7} mediaAtual={media7} rotuloMedia="Média dos 7 dias" />
-        </Link>
-      )}
+function ValesDoMes({ mes, vales }: { mes: string; vales: Vale[] }) {
+  const ativos = vales.filter((v) => !v.excluidoEm)
+  return (
+    <Link to={`/vales?mes=${mes}`} className="cartao linha-toque flex items-center gap-3 p-4">
+      <IconeBloco icone={Wallet} tom="neutro" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold text-gray-900 dark:text-gray-100">Vales de {soMes(mes)}</span>
+        <span className="block text-xs text-gray-600 dark:text-gray-300">{ativos.length > 0 ? plural(ativos.length, 'vale') : 'Nenhum vale ainda'}</span>
+      </span>
+      <span className="font-bold tabular-nums text-gray-900 dark:text-gray-100">{formatarMoeda(somarValores(ativos.map((v) => v.valor)))}</span>
+      <ChevronRight size={18} className="-ml-1 shrink-0 text-gray-400" aria-hidden />
+    </Link>
+  )
+}
 
-      {/* Vales */}
-      {totalValesMes !== null && (
-        <Link to={`/vales?mes=${mes}`} className={`${caixa} p-4 flex items-center justify-between gap-3`}>
-          <div className="flex items-center gap-3">
-            <IconeBloco icone={Wallet} tom="neutro" />
-            <div>
-              <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Vales de {nomeMes(mes).split(' de ')[0]}</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">{qtdValesMes} vale(s) · ver acerto do mês</p>
-            </div>
-          </div>
-          <span className="font-bold tabular-nums text-gray-900 dark:text-gray-100">{formatarMoeda(totalValesMes)}</span>
-        </Link>
-      )}
-
-      {/* Lembretes */}
-      {copiaAtrasada && (
-        <Link to="/cadastros" className={`${caixa} p-4 flex items-center gap-3`}>
+/** Cópia de segurança atrasada e instalar o app no celular. */
+function Lembretes() {
+  const instalar = useInstalarApp()
+  const ultimaCopia = ultimaCopiaBaixada()
+  return (
+    <>
+      {calcularCopiaAtrasada() && (
+        <Link to="/cadastros#copia" className="cartao linha-toque flex items-center gap-3 p-4">
           <IconeBloco icone={DatabaseBackup} tom="neutro" />
-          <div className="text-sm">
-            <p className="font-semibold text-gray-900 dark:text-gray-100">Baixar cópia de segurança</p>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold text-gray-900 dark:text-gray-100">Baixar cópia de segurança</span>
+            <span className="block text-xs text-gray-600 dark:text-gray-300">
               {ultimaCopia ? 'Faz mais de 30 dias desde a última cópia baixada neste aparelho.' : 'Nenhuma cópia baixada neste aparelho ainda.'} Leva 10 segundos.
-            </p>
-          </div>
+            </span>
+          </span>
+          <ChevronRight size={18} className="shrink-0 text-gray-400" aria-hidden />
         </Link>
       )}
-
       {(instalar.podeInstalar || instalar.instrucaoIPhone) && (
-        <section className={`${caixa} p-4 flex items-start gap-3`}>
+        <section className="cartao flex items-start gap-3 p-4">
           <IconeBloco icone={Smartphone} tom="neutro" />
-          <div className="text-sm flex-1">
-            <p className="font-semibold text-gray-900 dark:text-gray-100">Instale o app no celular</p>
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="font-semibold text-gray-900 dark:text-gray-100">Instale o app neste aparelho</p>
             {instalar.podeInstalar ? (
               <>
-                <p className="text-xs text-gray-500 dark:text-gray-400">Fica com ícone na tela inicial e abre em tela cheia.</p>
-                <button
-                  type="button"
-                  onClick={() => instalar.instalar()}
-                  className="mt-2 rounded-lg bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 px-3 py-1.5 text-xs font-semibold text-white"
-                >
+                <p className="text-xs text-gray-600 dark:text-gray-300">Fica com ícone na tela inicial e abre em tela cheia.</p>
+                <button type="button" onClick={() => void instalar.instalar()} className="botao-secundario mt-2.5 px-4 py-2.5 text-sm">
                   Instalar agora
                 </button>
               </>
             ) : (
-              <p className="text-xs text-gray-500 dark:text-gray-400">
+              <p className="text-xs text-gray-600 dark:text-gray-300">
                 No iPhone: toque em <strong>Compartilhar</strong> (quadrado com seta) e depois em <strong>Adicionar à Tela de Início</strong>.
               </p>
             )}
           </div>
         </section>
       )}
-    </div>
+    </>
   )
 }

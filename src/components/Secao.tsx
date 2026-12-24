@@ -4,7 +4,7 @@ import { DestinoContext, idDoLugar, type Lugar } from '../lib/destino'
 
 interface Props {
   titulo: string
-  /** Resumo mostrado com a seção fechada (ex.: "3 item(ns)"). */
+  /** Resumo mostrado com a seção fechada (ex.: "3 itens"). */
   resumo?: string
   /** true = o resumo é de algo preenchido (aparece em destaque); false = vazio (fica apagado). */
   preenchido?: boolean
@@ -44,7 +44,7 @@ export default function Secao({ titulo, resumo, preenchido, icone: Icone, ajuda,
   return (
     <section
       id={lugar ? idDoLugar(lugar) : undefined}
-      className={`cartao overflow-hidden scroll-mt-28 ${
+      className={`cartao scroll-mt-28 overflow-hidden lg:scroll-mt-3 ${
         aqui ? 'ring-2 ring-marca-500' : alerta ? 'ring-2 ring-red-400 dark:ring-red-700' : ''
       }`}
     >
@@ -53,7 +53,7 @@ export default function Secao({ titulo, resumo, preenchido, icone: Icone, ajuda,
         onClick={onAbrir ?? (() => setAberto((a) => !a))}
         aria-expanded={onAbrir ? undefined : aberto}
         aria-controls={onAbrir ? undefined : id}
-        className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left"
+        className="linha-toque flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left"
       >
         <div className="flex items-center gap-3 min-w-0">
           {Icone && (
@@ -77,12 +77,12 @@ export default function Secao({ titulo, resumo, preenchido, icone: Icone, ajuda,
             </h2>
             {resumo && !aberto && (
               <p
-                className={`text-xs mt-0.5 truncate ${
+                className={`mt-0.5 truncate text-[13px] ${
                   alerta
                     ? 'font-semibold text-red-700 dark:text-red-400'
                     : temAlgo
                       ? 'font-semibold text-gray-700 dark:text-gray-200'
-                      : 'text-gray-500 dark:text-gray-400'
+                      : 'text-gray-600 dark:text-gray-300'
                 }`}
               >
                 {resumo}
@@ -101,7 +101,7 @@ export default function Secao({ titulo, resumo, preenchido, icone: Icone, ajuda,
       </button>
       {aberto && (
         <div id={id} className="px-4 pb-4 pt-1 space-y-3 border-t border-gray-100 dark:border-gray-800">
-          {ajuda && <p className="text-xs text-gray-500 dark:text-gray-400 pt-2">{ajuda}</p>}
+          {ajuda && <p className="pt-2 text-[13px] text-gray-600 dark:text-gray-300">{ajuda}</p>}
           {children}
         </div>
       )}

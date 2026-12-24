@@ -9,7 +9,7 @@ describe('resumo de cada parte do relatório', () => {
   it('conta só as linhas com alguma coisa (as em branco não são salvas)', () => {
     expect(resumoConsumo([], 'Nenhum')).toBe('Nenhum')
     expect(resumoConsumo([linha('', ' ', 0)], 'Nenhum')).toBe('Nenhum')
-    expect(limpo(resumoConsumo([linha('Zé', 'Coca', 7.5), linha('', '', 0), linha('', '', 2.5)], 'Nenhum'))).toBe('2 lançamento(s) · R$ 10,00')
+    expect(limpo(resumoConsumo([linha('Zé', 'Coca', 7.5), linha('', '', 0), linha('', '', 2.5)], 'Nenhum'))).toBe('2 lançamentos · R$ 10,00')
   })
   it('sangrias: total, PIX e motivo faltando', () => {
     expect(resumoSecaoSangrias([], [])).toBe('Nenhuma')

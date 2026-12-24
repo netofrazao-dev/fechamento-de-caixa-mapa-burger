@@ -42,7 +42,7 @@ export const PainelAvisos = forwardRef<
         <button
           type="button"
           onClick={onCorrigir}
-          className="flex-1 rounded-xl bg-white dark:bg-gray-800 py-2.5 text-sm font-semibold text-gray-800 dark:text-gray-100 shadow-sm"
+          className="min-h-11 flex-1 rounded-xl bg-white text-sm font-semibold text-gray-800 shadow-sm hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
         >
           Corrigir
         </button>
@@ -50,7 +50,7 @@ export const PainelAvisos = forwardRef<
           type="button"
           disabled={ocupado}
           onClick={onConfirmar}
-          className="flex-1 rounded-xl bg-amber-700 hover:bg-amber-800 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+          className="botao-primario min-h-11 flex-1 text-sm"
         >
           {textoConfirmar}
         </button>
@@ -82,7 +82,7 @@ export function BotaoExcluir({
     try {
       await onExcluir()
     } catch (e) {
-      setErro(e instanceof Error ? e.message : 'Não foi possível excluir.')
+      setErro(e instanceof Error ? e.message : 'Não consegui excluir.')
       setOcupado(false)
     }
   }
@@ -92,21 +92,21 @@ export function BotaoExcluir({
       <button
         type="button"
         onClick={() => setConfirmando(true)}
-        className="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400 hover:text-red-600"
+        className="-mx-2 flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-gray-600 hover:text-red-700 dark:text-gray-300 dark:hover:text-red-400"
       >
-        <Trash2 size={14} /> {rotulo}
+        <Trash2 size={15} aria-hidden /> {rotulo}
       </button>
     )
   }
   return (
-    <div className="w-full rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/70 p-3 space-y-2">
-      <p className="text-sm font-medium text-red-800 dark:text-red-300">{descricao}</p>
+    <div role="group" aria-label={rotulo} className="surgir w-full space-y-3 rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-900/70 dark:bg-red-950/30">
+      <p className="text-sm font-medium text-red-900 dark:text-red-200">{descricao}</p>
       {erro && <p className="text-sm font-semibold text-red-800 dark:text-red-300">{erro}</p>}
       <div className="flex gap-2">
         <button
           type="button"
           onClick={() => setConfirmando(false)}
-          className="flex-1 rounded-xl bg-white dark:bg-gray-800 py-2 text-sm font-semibold text-gray-800 dark:text-gray-100 shadow-sm"
+          className="min-h-11 flex-1 rounded-xl bg-white text-sm font-semibold text-gray-800 shadow-sm hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
         >
           Cancelar
         </button>
@@ -114,7 +114,7 @@ export function BotaoExcluir({
           type="button"
           disabled={ocupado}
           onClick={executar}
-          className="flex-1 rounded-xl bg-red-600 py-2 text-sm font-semibold text-white disabled:opacity-50"
+          className="botao-perigo min-h-11 flex-1 text-sm"
         >
           {ocupado ? 'Excluindo...' : 'Sim, excluir'}
         </button>

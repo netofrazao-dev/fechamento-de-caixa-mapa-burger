@@ -1,421 +1,313 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { FileText, Plus, Search } from 'lucide-react'
-import { listarFechamentos } from '../lib/fechamentoService'
-import { listarRelatorios } from '../lib/relatorioService'
-import { formatarMoeda, STATUS_COLOR, STATUS_LABEL } from '../lib/calculations'
-import { mensagemErro } from '../lib/erros'
-import { useAtualizacaoAutomatica, veioDaAtualizacao } from '../lib/useAtualizarAoVoltar'
-import { somarValores, dataValida } from '../lib/vales'
+import { ChartColumn, FileText, History, Search, SearchX } from 'lucide-react'
 import { CaixaErro } from '../components/Avisos'
-import GraficoVendasDia from '../components/GraficoVendasDia'
-import GraficoSobraFalta from '../components/graficos/GraficoSobraFalta'
+import { DiasLojaFechada, DiasSemFechamento } from '../components/DiasDaLoja'
 import BarraResultados from '../components/graficos/BarraResultados'
-import { statusPorDiferenca } from '../lib/relatorioResumo'
-import { SeloManha } from '../components/ui'
-import { hojeDaLoja as hoje, mesDaLoja, parametroTurno } from '../lib/turno'
-import PainelDiasSemFechamento from '../components/PainelDiasSemFechamento'
-import { listarDiasLojaFechada, semDiasFechados, type DiaLojaFechada } from '../lib/lojaFechadaService'
-import type { Fechamento, RelatorioDiario, Turno, Vale } from '../types/fechamento'
-import { listarValesDoPeriodo } from '../lib/valeService'
+import GraficoSobraFalta from '../components/graficos/GraficoSobraFalta'
+import GraficoVendasDia from '../components/graficos/GraficoVendasDia'
+import LinhaNoite, { Folhinha } from '../components/LinhaNoite'
+import { Abas, Aviso, Bloco, CabecalhoPagina, Carregando, Opcoes, Pagina, SeloManha, SeloResultado, Vazio } from '../components/ui'
 import { resultadosDaBusca } from '../lib/buscaHistorico'
-import { datasEntre, diaAnterior, diaDaSemana, formatarDataBr, limitesDoMes, somarDias } from '../lib/datas'
+import { formatarMoeda } from '../lib/calculations'
+import { datasEntre, diaAnterior, limitesDoMes, somarDias } from '../lib/datas'
+import { listarFechamentos } from '../lib/fechamentoService'
+import { listarDiasLojaFechada, semDiasFechados, type DiaLojaFechada } from '../lib/lojaFechadaService'
+import { ABAS_HISTORICO } from '../lib/navegacao'
+import { statusPorDiferenca } from '../lib/relatorioResumo'
+import { listarRelatorios } from '../lib/relatorioService'
+import { maiuscula, plural } from '../lib/texto'
+import { hojeDaLoja, mesDaLoja } from '../lib/turno'
+import { useDados } from '../lib/useDados'
+import { listarValesDoPeriodo } from '../lib/valeService'
+import { dataValida, nomeMes, somarValores } from '../lib/vales'
+import type { Fechamento, RelatorioDiario, StatusFechamento, Turno, Vale } from '../types/fechamento'
 
-interface TurnoDoDia {
+type Periodo = 'mes' | 'passado' | 'semana' | 'outro'
+
+function periodosProntos(): Record<Exclude<Periodo, 'outro'>, [inicio: string, fim: string]> {
+  const hoje = hojeDaLoja()
+  const { inicio } = limitesDoMes(mesDaLoja())
+  const fimPassado = diaAnterior(inicio)
+  return {
+    mes: [inicio, hoje],
+    passado: [limitesDoMes(fimPassado.slice(0, 7)).inicio, fimPassado],
+    semana: [somarDias(hoje, -6), hoje],
+  }
+}
+
+interface Dados {
+  fechamentos: Fechamento[]
+  relatorios: RelatorioDiario[]
+  fechados: DiaLojaFechada[]
+}
+
+/** Fechamentos e relatórios de cada noite, por período, com busca por palavra. */
+export default function Historico() {
+  const [params, setParams] = useSearchParams()
+  const prontos = periodosProntos()
+  const daUrl = (nome: string, padrao: string) => {
+    const v = params.get(nome)
+    return v && dataValida(v) ? v : padrao
+  }
+  const de = daUrl('de', prontos.mes[0])
+  const ate = daUrl('ate', prontos.mes[1])
+  const invalido = de > ate
+  // A busca fica no endereço, então volta junto ao navegar.
+  const busca = params.get('busca') ?? ''
+  const termo = busca.trim()
+  const buscando = termo.length >= 2
+
+  const [escolhendo, setEscolhendo] = useState(false)
+  const pronto = (Object.keys(prontos) as (keyof typeof prontos)[]).find((p) => prontos[p][0] === de && prontos[p][1] === ate)
+  const periodo: Periodo = escolhendo ? 'outro' : (pronto ?? 'outro')
+
+  function mudar(novo: { de?: string; ate?: string; busca?: string }) {
+    const p = { de, ate, busca, ...novo }
+    setParams(p.busca ? p : { de: p.de, ate: p.ate }, { replace: true })
+  }
+  function escolherPeriodo(p: Periodo) {
+    setEscolhendo(p === 'outro')
+    if (p !== 'outro') mudar({ de: prontos[p][0], ate: prontos[p][1] })
+  }
+
+  const { dados, erro, carregando, recarregar } = useDados<Dados>(
+    invalido ? null : `historico|${de}|${ate}`,
+    async (automatica) => {
+      const fechados = listarDiasLojaFechada(de, ate)
+      const [fechamentos, relatorios, lojaFechada] = await Promise.all([
+        listarFechamentos({ dataInicio: de, dataFim: ate }),
+        listarRelatorios({ dataInicio: de, dataFim: ate }),
+        // Dias de loja fechada são um extra: se falhar, a tela continua.
+        automatica ? fechados : fechados.catch(() => [] as DiaLojaFechada[]),
+      ])
+      return { fechamentos, relatorios, fechados: lojaFechada }
+    },
+    { erro: 'Não consegui carregar o histórico.' },
+  )
+
+  return (
+    <Pagina larga>
+      <CabecalhoPagina titulo="Histórico" subtitulo="Toque numa noite para ver tudo dela." />
+      <Abas soCelular rotulo="Noites ou relatórios" abas={ABAS_HISTORICO} atual="/historico" />
+
+      <section aria-label="Período e busca" className="cartao space-y-3 p-3 lg:flex lg:flex-wrap lg:items-center lg:gap-3 lg:space-y-0">
+        <Opcoes
+          rotulo="Período"
+          atual={periodo}
+          onEscolher={escolherPeriodo}
+          opcoes={[
+            ['mes', 'Este mês'],
+            ['passado', 'Mês passado'],
+            ['semana', '7 dias'],
+            ['outro', 'Datas'],
+          ]}
+        />
+        <label className="flex items-center gap-2 rounded-xl border border-gray-300 px-3 transition-colors focus-within:border-marca-500 lg:min-w-64 lg:flex-1 dark:border-gray-600">
+          <Search size={17} className="shrink-0 text-gray-500 dark:text-gray-400" aria-hidden />
+          <input
+            type="search"
+            value={busca}
+            onChange={(e) => mudar({ busca: e.target.value })}
+            placeholder="Buscar: gás, vale Neto, troco..."
+            aria-label="Buscar no período"
+            className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none"
+          />
+        </label>
+        {periodo === 'outro' && (
+          <div className="grid grid-cols-2 gap-3 lg:w-full lg:max-w-md">
+            <label className="space-y-1">
+              <span className="block text-xs font-semibold text-gray-600 dark:text-gray-300">De</span>
+              <input type="date" className="campo" value={de} onChange={(e) => e.target.value && mudar({ de: e.target.value })} />
+            </label>
+            <label className="space-y-1">
+              <span className="block text-xs font-semibold text-gray-600 dark:text-gray-300">Até</span>
+              <input type="date" className="campo" value={ate} onChange={(e) => e.target.value && mudar({ ate: e.target.value })} />
+            </label>
+          </div>
+        )}
+      </section>
+
+      {invalido && <CaixaErro>A data "De" está depois da data "Até". Ajuste o período.</CaixaErro>}
+      {erro && <CaixaErro onTentarDeNovo={recarregar}>{erro}</CaixaErro>}
+      {carregando && <Carregando linhas={6} destaque />}
+      {dados &&
+        (buscando ? <Resultados dados={dados} de={de} ate={ate} termo={termo} /> : <DoPeriodo dados={dados} de={de} ate={ate} onMudou={recarregar} />)}
+    </Pagina>
+  )
+}
+
+interface Noite {
+  data: string
+  turno: Turno
   fechamento?: Fechamento
   relatorio?: RelatorioDiario
 }
 
-interface DiaAgrupado {
-  data: string
-  manha: TurnoDoDia
-  noite: TurnoDoDia
-}
+function DoPeriodo({ dados, de, ate, onMudou }: { dados: Dados; de: string; ate: string; onMudou: () => void }) {
+  const { fechamentos, relatorios, fechados } = dados
 
-/** Primeiro dia do mês em que a loja está. */
-const inicioDoMes = () => limitesDoMes(mesDaLoja()).inicio
-
-function atalhos() {
-  const mesPassadoFim = diaAnterior(inicioDoMes())
-  return [
-    { rotulo: 'Últimos 7 dias', inicio: somarDias(hoje(), -6), fim: hoje() },
-    { rotulo: 'Este mês', inicio: inicioDoMes(), fim: hoje() },
-    { rotulo: 'Mês passado', inicio: limitesDoMes(mesPassadoFim.slice(0, 7)).inicio, fim: mesPassadoFim },
-  ]
-}
-
-export default function Historico() {
-  const [params, setParams] = useSearchParams()
-  const dataInicio = params.get('de') && dataValida(params.get('de')!) ? params.get('de')! : inicioDoMes()
-  const dataFim = params.get('ate') && dataValida(params.get('ate')!) ? params.get('ate')! : hoje()
-  const periodoInvalido = dataInicio > dataFim
-
-  const [dados, setDados] = useState<{
-    chave: string
-    fechamentos: Fechamento[]
-    relatorios: RelatorioDiario[]
-    fechados: DiaLojaFechada[]
-  } | null>(null)
-  const [erro, setErro] = useState<{ chave: string; mensagem: string } | null>(null)
-  // Muda quando a pessoa toca em "Tentar de novo" (busca outra vez).
-  const [tentativa, setTentativa] = useState(0)
-  // Atualiza sozinho ao voltar para a tela (o que foi feito no outro aparelho aparece).
-  const versaoAuto = useAtualizacaoAutomatica()
-  const vistaAuto = useRef(versaoAuto)
-  const chave = `${dataInicio}|${dataFim}`
-
-  // Busca por palavra (fica no endereço, então volta junto ao navegar).
-  const busca = params.get('busca') ?? ''
-  const termo = busca.trim()
-  const buscaAtiva = termo.length >= 2
-
-  function mudarPeriodo(de: string, ate: string) {
-    setParams(busca ? { de, ate, busca } : { de, ate }, { replace: true })
-  }
-
-  function mudarBusca(texto: string) {
-    setParams(texto ? { de: dataInicio, ate: dataFim, busca: texto } : { de: dataInicio, ate: dataFim }, { replace: true })
-  }
-
-  // Vales do período: só buscados quando há busca (para achar "vale do Neto", por exemplo).
-  const [valesBusca, setValesBusca] = useState<{ chave: string; vales: Vale[]; falhou?: boolean } | null>(null)
-  useEffect(() => {
-    if (!buscaAtiva || dataInicio > dataFim) return
-    let ativo = true
-    const chaveBusca = `${dataInicio}|${dataFim}`
-    listarValesDoPeriodo(dataInicio, dataFim)
-      .then((vales) => ativo && setValesBusca({ chave: chaveBusca, vales }))
-      .catch(() => ativo && setValesBusca({ chave: chaveBusca, vales: [], falhou: true }))
-    return () => {
-      ativo = false
+  /** Da mais nova para a mais velha. Os dias antigos podem ter manhã e noite. */
+  const noites = useMemo(() => {
+    const lista = new Map<string, Noite>()
+    const da = ({ data, turno }: { data: string; turno: Turno }) => {
+      const chave = `${data}|${turno}`
+      const noite = lista.get(chave) ?? { data, turno }
+      lista.set(chave, noite)
+      return noite
     }
-  }, [buscaAtiva, dataInicio, dataFim, tentativa, versaoAuto])
+    for (const f of fechamentos) da(f).fechamento = f
+    for (const r of relatorios) da(r).relatorio = r
+    return [...lista.values()].sort((a, b) => b.data.localeCompare(a.data) || b.turno.localeCompare(a.turno))
+  }, [fechamentos, relatorios])
 
-  useEffect(() => {
-    if (periodoInvalido) return
-    let ativo = true
-    // Atualização automática que falhar não mexe na tela.
-    const automatica = veioDaAtualizacao(vistaAuto, versaoAuto)
-    Promise.all([
-      listarFechamentos({ dataInicio, dataFim }),
-      listarRelatorios({ dataInicio, dataFim }),
-      // Dias de loja fechada são um extra: se falhar, a tela continua.
-      automatica ? listarDiasLojaFechada(dataInicio, dataFim) : listarDiasLojaFechada(dataInicio, dataFim).catch(() => [] as DiaLojaFechada[]),
-    ])
-      .then(([fechamentos, relatorios, fechados]) => {
-        if (ativo) setDados({ chave: `${dataInicio}|${dataFim}`, fechamentos, relatorios, fechados })
-      })
-      .catch((e) => {
-        if (ativo && !automatica) setErro({ chave: `${dataInicio}|${dataFim}`, mensagem: mensagemErro(e, 'Erro ao carregar o histórico.') })
-      })
-    return () => {
-      ativo = false
-    }
-  }, [dataInicio, dataFim, periodoInvalido, tentativa, versaoAuto])
+  const contagem = { fechou: 0, sobrou: 0, faltou: 0 } satisfies Record<StatusFechamento, number>
+  for (const f of fechamentos) contagem[f.resultado.status]++
 
-  const atual = dados?.chave === chave ? dados : null
-  const erroAtual = erro?.chave === chave ? erro.mensagem : null
-  const carregando = !periodoInvalido && !atual && !erroAtual
+  // Até ontem: a noite de hoje ainda pode ser feita.
+  const ontem = diaAnterior(hojeDaLoja())
+  const limite = ate < ontem ? ate : ontem
+  const feitos = new Set(fechamentos.map((f) => f.data))
+  const semFechamento = semDiasFechados(de <= limite ? datasEntre(de, limite).filter((d) => !feitos.has(d)) : [], fechados)
 
-  const dias = useMemo<DiaAgrupado[]>(() => {
-    if (!atual) return []
-    const porDia = new Map<string, DiaAgrupado>()
-    const dia = (data: string) => porDia.get(data) ?? { data, manha: {}, noite: {} }
-    for (const f of atual.fechamentos) {
-      const d = dia(f.data)
-      d[f.turno === 'noite' ? 'noite' : 'manha'].fechamento = f
-      porDia.set(f.data, d)
-    }
-    for (const r of atual.relatorios) {
-      const d = dia(r.data)
-      d[r.turno === 'noite' ? 'noite' : 'manha'].relatorio = r
-      porDia.set(r.data, d)
-    }
-    return Array.from(porDia.values()).sort((a, b) => b.data.localeCompare(a.data))
-  }, [atual])
-
-  const resumo = useMemo(() => {
-    if (!atual) return null
-    const fs = atual.fechamentos
-    const ate = dataFim < hoje() ? dataFim : hoje()
-    const comFechamento = new Set(fs.map((f) => f.data))
-    const semFechamento = semDiasFechados(
-      dataInicio <= ate ? datasEntre(dataInicio, ate).filter((d) => !comFechamento.has(d)) : [],
-      atual.fechados,
-    )
-    return {
-      caixa: somarValores(fs.map((f) => f.resultado.totalCaixa)),
-      diferenca: somarValores(fs.map((f) => f.resultado.diferencaFinal)),
-      faltou: fs.filter((f) => f.resultado.status === 'faltou').length,
-      sobrou: fs.filter((f) => f.resultado.status === 'sobrou').length,
-      semFechamento,
-    }
-  }, [atual, dataInicio, dataFim])
-
-  // Gráficos do período (até 62 dias, pra caber na tela)
-  const graficoPeriodo = useMemo(() => {
-    if (!atual || periodoInvalido) return null
-    const datas = datasEntre(dataInicio, dataFim)
-    if (datas.length > 62) return null
-    const porDia = new Map<string, Fechamento[]>()
-    for (const f of atual.fechamentos) porDia.set(f.data, [...(porDia.get(f.data) ?? []), f])
-    const limite = hoje()
-    return datas.map((d) => {
-      const fs = porDia.get(d)
-      const dif = fs ? somarValores(fs.map((f) => f.resultado.diferencaFinal)) : undefined
-      return {
-        data: d,
-        vendas: fs ? somarValores(fs.map((f) => f.resultado.totalCaixa)) : d <= limite ? null : 0,
-        diferenca: dif,
-        status: dif !== undefined ? statusPorDiferenca(dif) : undefined,
-      }
-    })
-  }, [atual, dataInicio, dataFim, periodoInvalido])
-  // Resultado da busca: dias com algo que bate com o que foi digitado, mostrando onde achou.
-  const valesDaBusca = valesBusca?.chave === chave ? valesBusca : null
-  // (conta rápida: refeita a cada letra digitada, sem precisar de memorização)
-  const resultados =
-    buscaAtiva && atual
-      ? resultadosDaBusca({ fechamentos: atual.fechamentos, relatorios: atual.relatorios, vales: valesDaBusca?.vales ?? [] }, termo)
-      : null
-
-  const comVenda = (graficoPeriodo ?? []).filter((d) => (d.vendas ?? 0) > 0)
-  const mediaPeriodo = comVenda.length ? Math.round((somarValores(comVenda.map((d) => d.vendas ?? 0)) / comVenda.length) * 100) / 100 : 0
-
-  const campoData =
-    'rounded-lg border border-gray-200 dark:border-gray-700 bg-transparent px-3 py-2 text-sm outline-none focus:border-marca-500 dark:focus:border-marca-500'
-
+  const variosMeses = de.slice(0, 7) !== ate.slice(0, 7)
   return (
-    <div className="max-w-2xl mx-auto p-4 space-y-3 pb-24">
-      <header>
-        <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">Histórico</h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400">Fechamentos e relatórios por dia.</p>
-      </header>
-
-      <section className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-3">
-        <div className="flex flex-wrap gap-1.5">
-          {atalhos().map((a) => {
-            const ativo = a.inicio === dataInicio && a.fim === dataFim
-            return (
-              <button
-                key={a.rotulo}
-                type="button"
-                onClick={() => mudarPeriodo(a.inicio, a.fim)}
-                aria-pressed={ativo}
-                className={`rounded-full px-3 py-1.5 text-xs font-medium ${
-                  ativo ? 'bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
-                }`}
-              >
-                {a.rotulo}
-              </button>
-            )
-          })}
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="flex flex-col gap-1">
-            <span className="text-[13px] font-medium text-gray-600 dark:text-gray-300">De</span>
-            <input type="date" className={campoData} value={dataInicio} onChange={(e) => e.target.value && mudarPeriodo(e.target.value, dataFim)} />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[13px] font-medium text-gray-600 dark:text-gray-300">Até</span>
-            <input type="date" className={campoData} value={dataFim} onChange={(e) => e.target.value && mudarPeriodo(dataInicio, e.target.value)} />
-          </label>
-        </div>
-        <label className="flex items-center gap-2 rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 focus-within:border-gray-500">
-          <Search size={16} className="text-gray-400 shrink-0" />
-          <input
-            type="search"
-            value={busca}
-            onChange={(e) => mudarBusca(e.target.value)}
-            placeholder="Buscar: gás, Neto, troco, arroz..."
-            aria-label="Buscar no período"
-            className="flex-1 min-w-0 bg-transparent text-sm outline-none"
-          />
-        </label>
-      </section>
-
-      {periodoInvalido && <CaixaErro>A data "De" está depois da data "Até". Ajuste o período.</CaixaErro>}
-      {erroAtual && (
-        <CaixaErro
-          onTentarDeNovo={() => {
-            setErro(null)
-            setTentativa((t) => t + 1)
-          }}
-        >
-          {erroAtual}
-        </CaixaErro>
-      )}
-      {carregando && <p className="text-sm text-gray-400 dark:text-gray-500">Carregando...</p>}
-
-      {buscaAtiva && atual && resultados && (
-        <section aria-label="Resultado da busca" className="space-y-2">
-          <p className="text-sm text-gray-600 dark:text-gray-300">
-            {resultados.length > 0 ? `${resultados.length} dia(s) com “${termo}” no período` : `Nada com “${termo}” neste período.`}
-            {buscaAtiva && !valesDaBusca && <span className="text-gray-400"> (procurando também nos vales...)</span>}
-          </p>
-          {valesDaBusca?.falhou && <p className="text-xs text-amber-700 dark:text-amber-400">Não consegui procurar nos vales agora (sem internet?).</p>}
-          {resultados.length === 0 && (
-            <p className="text-xs text-gray-400 dark:text-gray-500">Dica: aumente o período (De / Até) para procurar em mais dias.</p>
-          )}
-          {resultados.map((r) => (
-            <div key={`${r.data}|${r.turno}`} className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-2">
-              <p className="font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-1.5 flex-wrap">
-                {formatarDataBr(r.data)} <span className="text-xs font-normal text-gray-400">{diaDaSemana(r.data)}</span>
-                {r.turno === 'manha' && <SeloManha />}
-                {r.fechamento && <SeloResultado fechamento={r.fechamento} />}
-              </p>
-              <ul className="space-y-1.5">
-                {r.achados.map((a, i) => (
-                  <li key={i} className="flex justify-between gap-3 text-sm">
-                    <span className="min-w-0 text-gray-700 dark:text-gray-300">
-                      <span className="block text-[11px] font-semibold text-gray-400 dark:text-gray-500">{a.rotulo}</span>
-                      {a.texto}
-                    </span>
-                    {a.valor !== undefined && <span className="shrink-0 tabular-nums text-gray-900 dark:text-gray-100">{formatarMoeda(a.valor)}</span>}
-                  </li>
-                ))}
-              </ul>
-              <div className="flex gap-4 text-xs font-semibold">
-                {r.fechamento && (
-                  <Link to={`/fechamento/${r.fechamento.id}`} className="text-gray-600 dark:text-gray-300 underline">
-                    Abrir fechamento
-                  </Link>
-                )}
-                {r.relatorio && (
-                  <Link to={`/relatorios/${r.relatorio.id}`} className="text-gray-600 dark:text-gray-300 underline">
-                    Abrir relatório
-                  </Link>
-                )}
-              </div>
-            </div>
-          ))}
-        </section>
-      )}
-
-      {!buscaAtiva && (
-        <>
-        {atual && resumo && (
-          <section className="cartao-destaque p-4 space-y-2">
+    <div className="space-y-3 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-4 lg:space-y-0">
+      <div className="space-y-3 lg:col-start-2 lg:space-y-4">
+        {fechamentos.length > 0 && (
+          <section aria-label="Resumo do período" className="cartao-destaque space-y-3 p-4">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <p className="text-xs text-white/70">Total do caixa no período</p>
-                <p className="text-lg font-bold tabular-nums">{formatarMoeda(resumo.caixa)}</p>
+                <p className="text-xs text-white/75">Total do caixa</p>
+                <p className="text-lg font-bold tracking-tight">{formatarMoeda(somarValores(fechamentos.map((f) => f.resultado.totalCaixa)))}</p>
               </div>
               <div>
-                <p className="text-xs text-white/70">Diferença somada</p>
-                <p className="text-lg font-bold tabular-nums">{formatarMoeda(resumo.diferenca)}</p>
+                <p className="text-xs text-white/75">Sobras e faltas somadas</p>
+                <p className="text-lg font-bold tracking-tight">{formatarMoeda(somarValores(fechamentos.map((f) => f.resultado.diferencaFinal)))}</p>
               </div>
             </div>
-            <p className="text-xs text-white/70">
-              {atual.fechamentos.length} fechamento(s) · {resumo.faltou} com falta · {resumo.sobrou} com sobra
+            <p className="text-xs text-white/75">
+              {plural(fechamentos.length, 'fechamento')}: {contagem.fechou} certinho{contagem.fechou === 1 ? '' : 's'}, {contagem.sobrou} com sobra e {contagem.faltou} com
+              falta.
             </p>
           </section>
         )}
+        <DiasSemFechamento dias={semFechamento} contexto="no período" limite={31} onMudou={onMudou} />
+        <Graficos fechamentos={fechamentos} de={de} ate={ate} />
+      </div>
 
-        {atual && graficoPeriodo && graficoPeriodo.some((d) => (d.vendas ?? 0) > 0) && (
-          <section className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-3">
-            <h2 className="text-[15px] font-semibold text-gray-900 dark:text-gray-100">Total do caixa por dia</h2>
-            <GraficoVendasDia dias={graficoPeriodo} mediaAtual={mediaPeriodo} rotuloMedia="Média do período" />
-            <h2 className="text-[15px] font-semibold text-gray-900 dark:text-gray-100 pt-2">Como o caixa fechou</h2>
-            <BarraResultados
-              fechou={graficoPeriodo.filter((d) => d.status === 'fechou').length}
-              sobrou={graficoPeriodo.filter((d) => d.status === 'sobrou').length}
-              faltou={graficoPeriodo.filter((d) => d.status === 'faltou').length}
-            />
-            <GraficoSobraFalta dias={graficoPeriodo.map((d) => ({ data: d.data, diferenca: d.diferenca ?? null }))} />
-          </section>
-        )}
-
-        {atual && resumo && (
-          <PainelDiasSemFechamento
-            semFechamento={resumo.semFechamento}
-            fechados={atual.fechados}
-            contexto="no período"
-            limite={31}
-            onMudou={() => setTentativa((t) => t + 1)}
-          />
-        )}
-
-        {atual && dias.length === 0 && <p className="text-sm text-gray-400 dark:text-gray-500">Nada encontrado nesse período.</p>}
-
-        <div className="space-y-2">
-          {dias.map((dia) => (
-            <div key={dia.data} className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-2">
-              <p className="font-semibold text-gray-900 dark:text-gray-100">
-                {formatarDataBr(dia.data)} <span className="text-xs font-normal text-gray-400">{diaDaSemana(dia.data)}</span>
-              </p>
-
-              {/* O nome do turno só aparece nos dias que tiveram a manhã (antigos). */}
-              {(['manha', 'noite'] as const)
-                .filter((t) => dia[t].fechamento || dia[t].relatorio)
-                .map((t) => (
-                  <LinhaTurno
-                    key={t}
-                    data={dia.data}
-                    turno={t}
-                    doTurno={dia[t]}
-                    rotulo={Boolean(dia.manha.fechamento || dia.manha.relatorio)}
-                  />
-                ))}
-            </div>
-          ))}
-        </div>
-        </>
-      )}
-    </div>
-  )
-}
-
-/** Como o caixa fechou, com o valor quando sobrou ou faltou. */
-function SeloResultado({ fechamento }: { fechamento: Fechamento }) {
-  const { status, diferencaFinal } = fechamento.resultado
-  return (
-    <span className={`text-[10px] font-semibold rounded-full border px-2 py-0.5 ${STATUS_COLOR[status]}`}>
-      {STATUS_LABEL[status]}
-      {status !== 'fechou' && ` ${formatarMoeda(Math.abs(diferencaFinal))}`}
-    </span>
-  )
-}
-
-/** Fechamento e relatório de um turno no dia (ou os botões para fazer). */
-function LinhaTurno({ data, turno, doTurno, rotulo }: { data: string; turno: Turno; doTurno: TurnoDoDia; rotulo: boolean }) {
-  const { fechamento: f, relatorio } = doTurno
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      {rotulo && (
-        <span className="w-14 shrink-0 text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-          {turno === 'noite' ? 'Noite' : 'Manhã'}
-        </span>
-      )}
-      {f ? (
-        <Link
-          to={`/fechamento/${f.id}`}
-          className="flex items-center gap-2 rounded-xl bg-gray-50 dark:bg-gray-800 px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 transition"
-        >
-          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Caixa</span>
-          <span className="text-xs tabular-nums text-gray-500 dark:text-gray-400">{formatarMoeda(f.resultado.totalCaixa)}</span>
-          <SeloResultado fechamento={f} />
-          {f.responsavel && <span className="text-xs text-gray-600 dark:text-gray-300">{f.responsavel}</span>}
-        </Link>
+      {noites.length === 0 ? (
+        <Vazio icone={History} titulo="Nada neste período">
+          Escolha outro período para ver mais noites.
+        </Vazio>
       ) : (
-        <Link
-          to={`/novo?data=${data}${parametroTurno(turno)}`}
-          className="flex items-center gap-1.5 rounded-xl border border-dashed border-gray-300 dark:border-gray-700 px-3 py-2 text-sm font-medium text-gray-500 dark:text-gray-400"
-        >
-          <Plus size={14} /> Lançar fechamento
-        </Link>
+        <section aria-label="Noites do período" className="cartao overflow-hidden lg:col-start-1 lg:row-span-2 lg:row-start-1">
+          <ul className="divide-y divide-gray-100 dark:divide-gray-800">
+            {noites.map((n, i) => (
+              <Fragment key={`${n.data}|${n.turno}`}>
+                {variosMeses && n.data.slice(0, 7) !== noites[i - 1]?.data.slice(0, 7) && (
+                  <li className="titulo-bloco bg-gray-50 px-4 py-2 dark:bg-gray-800/50">{maiuscula(nomeMes(n.data.slice(0, 7)))}</li>
+                )}
+                <li>
+                  <LinhaNoite {...n} comAtalhos />
+                </li>
+              </Fragment>
+            ))}
+          </ul>
+        </section>
       )}
-      <Link
-        to={relatorio ? `/relatorios/${relatorio.id}` : `/relatorios/novo?data=${data}${parametroTurno(turno)}`}
-        className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium transition ${
-          relatorio
-            ? 'bg-marca-700 hover:bg-marca-800 dark:bg-marca-700 dark:hover:bg-marca-600 text-white'
-            : 'border border-dashed border-gray-300 dark:border-gray-700 text-gray-500 dark:text-gray-400'
-        }`}
-      >
-        <FileText size={14} />
-        {relatorio ? 'Relatório' : 'Criar relatório'}
-      </Link>
+      <div className="lg:col-start-2">
+        <DiasLojaFechada dias={fechados} onMudou={onMudou} />
+      </div>
     </div>
+  )
+}
+
+/** Total do caixa e sobras e faltas de cada dia (até dois meses, para caber na tela). */
+function Graficos({ fechamentos, de, ate }: { fechamentos: Fechamento[]; de: string; ate: string }) {
+  const dias = useMemo(() => {
+    const datas = datasEntre(de, ate)
+    if (datas.length > 62) return []
+    const hoje = hojeDaLoja()
+    return datas.map((data) => {
+      const doDia = fechamentos.filter((f) => f.data === data)
+      if (doDia.length === 0) return { data, vendas: data < hoje ? null : 0 }
+      const diferenca = somarValores(doDia.map((f) => f.resultado.diferencaFinal))
+      return { data, vendas: somarValores(doDia.map((f) => f.resultado.totalCaixa)), diferenca, status: statusPorDiferenca(diferenca) }
+    })
+  }, [fechamentos, de, ate])
+  const comVenda = dias.filter((d) => (d.vendas ?? 0) > 0)
+  if (comVenda.length < 2) return null
+  const media = Math.round((somarValores(comVenda.map((d) => d.vendas ?? 0)) / comVenda.length) * 100) / 100
+  const quantos = (s: StatusFechamento) => dias.filter((d) => d.status === s).length
+  return (
+    <Bloco titulo="Gráficos do período" icone={ChartColumn} recolhe>
+      <h3 className="titulo-bloco">Total do caixa por dia</h3>
+      <GraficoVendasDia dias={dias} mediaAtual={media} rotuloMedia="Média por dia" />
+      <h3 className="titulo-bloco pt-2">Como o caixa fechou</h3>
+      <BarraResultados fechou={quantos('fechou')} sobrou={quantos('sobrou')} faltou={quantos('faltou')} />
+      <GraficoSobraFalta dias={dias.map((d) => ({ data: d.data, diferenca: d.diferenca ?? null }))} />
+    </Bloco>
+  )
+}
+
+/** Dias com algo que bate com o que foi digitado, mostrando onde achou. */
+function Resultados({ dados, de, ate, termo }: { dados: Dados; de: string; ate: string; termo: string }) {
+  // Os vales só são buscados quando há busca (para achar "vale do Neto", por exemplo).
+  const vales = useDados<Vale[]>(`historico-vales|${de}|${ate}`, () => listarValesDoPeriodo(de, ate), { erro: 'sem vales' })
+  const resultados = resultadosDaBusca({ fechamentos: dados.fechamentos, relatorios: dados.relatorios, vales: vales.dados ?? [] }, termo)
+  const atalho = 'botao-secundario inline-flex min-h-9 items-center gap-1.5 px-3.5 text-[13px]'
+  return (
+    <section aria-label="Resultado da busca" className="space-y-3">
+      {resultados.length > 0 && (
+        <p className="px-1 text-sm text-gray-700 dark:text-gray-200">
+          {plural(resultados.length, 'dia')} com “{termo}” no período
+        </p>
+      )}
+      {vales.carregando && <p className="px-1 text-sm text-gray-600 dark:text-gray-300">Procurando também nos vales...</p>}
+      {vales.erro && <Aviso tom="atencao">Não consegui procurar nos vales agora. O resto foi procurado.</Aviso>}
+      {resultados.length === 0 && !vales.carregando && (
+        <Vazio icone={SearchX} titulo={`Nada com “${termo}” neste período`}>
+          Procure com menos letras ou escolha um período maior.
+        </Vazio>
+      )}
+      <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
+        {resultados.map((r) => (
+          <article key={`${r.data}|${r.turno}`} className="cartao space-y-3 p-4">
+            <div className="flex items-center gap-3">
+              <Folhinha data={r.data} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{r.fechamento?.responsavel || maiuscula(nomeMes(r.data.slice(0, 7)))}</p>
+                {r.turno === 'manha' && <SeloManha />}
+              </div>
+              {r.fechamento && <SeloResultado status={r.fechamento.resultado.status} diferenca={r.fechamento.resultado.diferencaFinal} />}
+            </div>
+            <ul className="space-y-2 border-t border-gray-100 pt-3 dark:border-gray-800">
+              {r.achados.map((a, i) => (
+                <li key={i} className="flex justify-between gap-3 text-sm">
+                  <span className="min-w-0 text-gray-900 dark:text-gray-100">
+                    <span className="block text-xs text-gray-500 dark:text-gray-400">{a.rotulo}</span>
+                    {a.texto}
+                  </span>
+                  {a.valor !== undefined && <span className="shrink-0 self-end font-semibold tabular-nums text-gray-900 dark:text-gray-100">{formatarMoeda(a.valor)}</span>}
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap gap-2">
+              {r.fechamento && (
+                <Link to={`/fechamento/${r.fechamento.id}`} className={atalho}>
+                  <History size={15} aria-hidden /> Abrir fechamento
+                </Link>
+              )}
+              {r.relatorio && (
+                <Link to={`/relatorios/${r.relatorio.id}`} className={atalho}>
+                  <FileText size={15} aria-hidden /> Abrir relatório
+                </Link>
+              )}
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
   )
 }
