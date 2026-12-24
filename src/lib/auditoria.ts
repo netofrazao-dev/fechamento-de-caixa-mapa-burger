@@ -4,6 +4,7 @@ import { formatarMoeda } from './calculations'
 /** Nomes legíveis dos campos de fechamento, pra descrever o que mudou. */
 const CAMPOS_FECHAMENTO: Record<string, string> = {
   data: 'Data',
+  responsavel: 'Quem fechou o caixa',
   dinheiro_abertura: 'Dinheiro abertura',
   dinheiro_fechamento: 'Dinheiro fechamento',
   pix_lc: 'PIX LC',
@@ -29,7 +30,7 @@ const CAMPOS_FECHAMENTO: Record<string, string> = {
   brendi_obs: 'Observação do Brendi',
 }
 
-const CAMPOS_TEXTO = new Set(['data', 'ajuste_tipo', 'observacoes', 'marmitas', 'suprimento_obs', 'brendi_obs'])
+const CAMPOS_TEXTO = new Set(['data', 'responsavel', 'ajuste_tipo', 'observacoes', 'marmitas', 'suprimento_obs', 'brendi_obs'])
 
 function valorLegivel(campo: string, v: unknown): string {
   if (v === null || v === undefined || v === '') return '—'

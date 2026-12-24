@@ -274,6 +274,10 @@ with u as (update fechamentos set observacoes = 'mexi' where data = '2026-10-26'
 select public.t_confere((select count(*) = 0 from u), 'noite não altera fechamento da manhã');
 with d as (delete from fechamentos where data = '2026-10-26' returning 1)
 select public.t_confere((select count(*) = 0 from d), 'noite não exclui fechamento');
+update fechamentos set responsavel = 'Brenner' where data = '2026-10-26' and turno = 'noite';
+select public.t_confere((select responsavel = 'Brenner' from fechamentos where data = '2026-10-26' and turno = 'noite'), 'noite marca quem fechou o caixa');
+select public.t_confere((select string_agg(nome, ', ' order by nome) = 'Brenner, Diogo, Luciano, Neto' from funcionarios where fecha_caixa and ativo),
+  'noite vê os nomes de quem fecha o caixa (e a migração já marcou os quatro)');
 insert into relatorios (data, turno, consumo_loja_motoboys) values ('2026-10-26', 'noite', '[{"pessoa": "Motoboy", "item": "Coca", "valor": 6}]');
 select public.t_confere((select count(*) = 1 from relatorios where data = '2026-10-26'), 'noite salva o relatório da noite (mesmo dia do da manhã)');
 select public.t_deve_falhar($$insert into relatorios (data, turno) values ('2026-10-27', 'manha')$$, 'row-level security', 'noite não cria relatório da manhã');
@@ -305,6 +309,23 @@ delete from fechamentos where data = '2026-10-26';
 delete from relatorios where data = '2026-10-26';
 update vales set excluido_em = now(), motivo_exclusao = 'teste' where data = '2026-12-15';
 delete from usuarios_autorizados where email = 'noite@teste.com';
+
+-- ---------------- Quem fechou o caixa (v16) ----------------
+select public.t_deve_falhar($$insert into relatorios (data, turno, responsavel) values ('2026-10-26', 'noite', '')$$, 'relatorios_responsavel_tamanho', 'nome vazio não entra (fica sem nome)');
+-- Banco em que os nomes já estão cadastrados de outro jeito: usa o cadastro que existe, sem repetir a pessoa.
+begin;
+alter table funcionarios drop column fecha_caixa;
+update funcionarios set nome = 'Luciano Souza' where nome = 'Luciano';
+update funcionarios set nome = 'NETO' where nome = 'Neto';
+delete from funcionarios where nome = 'Brenner';
+\i migration_v16_quem_fechou.sql
+select public.t_confere((select string_agg(nome, ', ' order by lower(nome)) = 'Brenner, Diogo, Luciano Souza, NETO' from funcionarios where fecha_caixa),
+  'marca pelo cadastro que já existe (com sobrenome ou em maiúsculas) e só cadastra quem falta');
+-- Rodar de novo não remarca quem foi tirado em Cadastros.
+update funcionarios set fecha_caixa = false where nome = 'Diogo';
+\i migration_v16_quem_fechou.sql
+select public.t_confere((select not fecha_caixa from funcionarios where nome = 'Diogo'), 'rodar de novo não desfaz o que foi mudado em Cadastros');
+rollback;
 
 -- ---------------- Cópias de segurança (v6) ----------------
 select public.t_confere((select count(*) >= 1 from copias_seguranca), 'migração já deixa uma cópia pronta');

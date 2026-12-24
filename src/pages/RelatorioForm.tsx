@@ -52,8 +52,10 @@ import EstoqueForm from '../components/EstoqueForm'
 import type { ConsumoItem, EstoqueSnapshot, Fechamento, MarmitaItem, Sangria, Turno, Vale } from '../types/fechamento'
 import { diaDaSemana, formatarDataBr } from '../lib/datas'
 import { useAuth } from '../lib/auth'
-import { diaAoTrocarTurno, diaDoTurno, parametroTurno, turnoDoFormulario } from '../lib/turno'
-import EscolhaTurno, { NotaMadrugada } from '../components/EscolhaTurno'
+import { diaDoTurno, DO_TURNO, parametroTurno, turnoDoFormulario } from '../lib/turno'
+import EscolhaResponsavel from '../components/EscolhaResponsavel'
+import NotaMadrugada from '../components/NotaMadrugada'
+import { SeloManha } from '../components/ui'
 
 const ESTOQUE_VAZIO: EstoqueSnapshot = { itens: [] }
 
@@ -67,7 +69,7 @@ export default function RelatorioForm() {
   const location = useLocation()
   const editando = Boolean(id)
 
-  // Turno: o login da noite só faz a noite; o dono escolhe (Manhã/Noite). Editando: o do relatório.
+  // Turno: a noite. O dono ainda abre dias antigos da manhã (pelo link do histórico). Editando: o do relatório.
   const { papel } = useAuth()
   const [turno, setTurno] = useState<Turno>(() => turnoDoFormulario(papel, searchParams.get('turno')))
   const noite = turno === 'noite'
@@ -90,6 +92,10 @@ export default function RelatorioForm() {
   const [estoqueQuente, setEstoqueQuente] = useState<EstoqueSnapshot>(ESTOQUE_VAZIO)
   const [imagem1, setImagem1] = useState<string | null>(null)
   const [imagem2, setImagem2] = useState<string | null>(null)
+  const [responsavel, setResponsavel] = useState('')
+  // Mexeu no nome aqui: não volta sozinho para o de quem fechou o caixa enquanto escreve outro.
+  const [nomeMexido, setNomeMexido] = useState(false)
+  const [faltaNome, setFaltaNome] = useState(false)
 
   // Edição: busca o relatório salvo primeiro (para saber de que dia ele é).
   const [registro, setRegistro] = useState<RegistroBanco<ConteudoRelatorio> | null>(null)
@@ -101,6 +107,7 @@ export default function RelatorioForm() {
   const [info, setInfo] = useState<string | null>(null)
   const salvandoRef = useRef(false)
   const alertasRef = useRef<HTMLDivElement>(null)
+  const responsavelRef = useRef<HTMLDivElement>(null)
   const [funcionarios, setFuncionarios] = useState<Funcionario[] | undefined>(undefined)
   const [acertoFechado, setAcertoFechado] = useState<{ mes: string; fechado: boolean } | null>(null)
 
@@ -156,6 +163,7 @@ export default function RelatorioForm() {
     estoqueQuente,
     imagem1,
     imagem2,
+    responsavel,
   }
   const aplicar = useCallback((c: ConteudoRelatorio) => {
     setData(c.data)
@@ -172,6 +180,7 @@ export default function RelatorioForm() {
     setEstoqueQuente(c.estoqueQuente)
     setImagem1(c.imagem1)
     setImagem2(c.imagem2)
+    setResponsavel(c.responsavel)
   }, [])
   const sinc = useSincronia<ConteudoRelatorio>({
     chave: dataDocumento && !erroCarregar ? chaveRelatorioDoDia(dataDocumento, turno) : null,
@@ -215,6 +224,9 @@ export default function RelatorioForm() {
   // Com fechamento no dia, vale o dele. Sem fechamento, fica o que já estava salvo no relatório (relatórios antigos).
   const aberturaDoDia = fDia ? fDia.lc.dinheiroAbertura : aberturaCaixa
   const fechamentoDoDiaValor = fDia ? fDia.lc.dinheiroFechamento : fechamentoCaixa
+
+  // Quem fez o relatório: quem fechou o caixa, a não ser que escolham outro nome aqui.
+  const quemFez = responsavel || (nomeMexido ? '' : (fDia?.responsavel ?? ''))
 
   // Dias antigos: as marmitas foram contadas no fechamento (antes da contagem passar para cá).
   const marmitasNoFechamento = marmitas.length === 0 && fDia ? totalMarmitas(fDia.marmitas) : 0
@@ -263,12 +275,13 @@ export default function RelatorioForm() {
     }
   }
 
-  /** Valores que vêm do fechamento do dia (abertura, fechamento do dinheiro, marmitas). */
+  /** Valores que vêm do fechamento do dia (quem fechou, abertura, fechamento do dinheiro, marmitas). */
   function comValoresDoFechamento(c: ConteudoRelatorio): ConteudoRelatorio {
     return {
       ...c,
       aberturaCaixa: fDia ? fDia.lc.dinheiroAbertura : c.aberturaCaixa,
       fechamentoCaixa: fDia ? fDia.lc.dinheiroFechamento : c.fechamentoCaixa,
+      responsavel: c.responsavel.trim() || fDia?.responsavel || '',
       // Marmitas: as contadas aqui; dias antigos, as contadas no fechamento.
       quantidadeVendida:
         c.marmitas.length > 0 ? totalMarmitas(c.marmitas) : fDia && fDia.marmitas.length > 0 ? totalMarmitas(fDia.marmitas) : c.quantidadeVendida,
@@ -307,13 +320,19 @@ export default function RelatorioForm() {
       mostrarAlertas()
       return
     }
+    // Relatório novo precisa do nome (os antigos, já salvos sem nome, continuam podendo ser corrigidos).
+    if (!jaSalvo && !quemFez.trim()) {
+      setFaltaNome(true)
+      requestAnimationFrame(() => responsavelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
+      return
+    }
     if (sangrias.some((s) => s.valor > 0 && !s.motivo.trim())) {
       setErro('Toda sangria (compra, pagamento ou PIX) com valor precisa ter um motivo escrito.')
       mostrarAlertas()
       return
     }
     if (outroId) {
-      setErro(`Já existe um relatório${noite ? ' da noite' : ''} de ${formatarDataBr(data)}. Troque a data ou abra o relatório desse dia.`)
+      setErro(`Já existe um relatório ${DO_TURNO[turno]} de ${formatarDataBr(data)}. Troque a data ou abra o relatório desse dia.`)
       mostrarAlertas()
       return
     }
@@ -431,10 +450,8 @@ export default function RelatorioForm() {
       <header>
         <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">
           {editando || jaSalvo
-            ? `Relatório${noite ? ' da noite' : ''} de ${formatarDataBr(data)}`
-            : noite
-              ? 'Novo relatório da noite'
-              : 'Novo relatório do dia'}
+            ? `Relatório ${DO_TURNO[turno]} de ${formatarDataBr(data)}`
+            : `Novo relatório ${DO_TURNO[turno]}`}
         </h1>
         <p className="text-sm text-gray-500 dark:text-gray-400">
           Preencha só o que aconteceu. O que ficar vazio não sai no PDF.
@@ -450,11 +467,7 @@ export default function RelatorioForm() {
       <AvisosSincronia estado={sinc.estado} nome="relatório" onFecharChegou={sinc.limparAviso} onDescartar={descartarAlteracoes} />
 
       <section className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm p-4 space-y-3">
-        <EscolhaTurno
-          turno={turno}
-          fixo={editando || papel === 'noite'}
-          onTrocar={(t) => navigate(`/relatorios/novo?data=${diaAoTrocarTurno(data, t)}${parametroTurno(t)}`, { replace: true })}
-        />
+        {turno === 'manha' && <SeloManha />}
         <label className="flex flex-col gap-1">
           <span className="text-[13px] font-medium text-gray-600 dark:text-gray-300">Data</span>
           <div className="flex items-center gap-3">
@@ -474,22 +487,35 @@ export default function RelatorioForm() {
           <p className="flex gap-2 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/70 px-3.5 py-2.5 text-sm text-sky-900 dark:text-sky-200">
             <Info size={16} className="shrink-0 mt-0.5" />
             <span>
-              Este dia já tem relatório{noite ? ' da noite' : ''} salvo (antes ou no outro aparelho): você está continuando ele. O
+              Este dia já tem relatório {DO_TURNO[turno]} salvo (antes ou no outro aparelho): você está continuando ele. O
               que mudar aqui é juntado quando salvar.
             </span>
           </p>
         )}
         {outroId && (
           <p role="alert" className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/70 px-3.5 py-2.5 text-sm text-amber-900 dark:text-amber-200">
-            Já existe um relatório{noite ? ' da noite' : ''} de {formatarDataBr(data)}.{' '}
+            Já existe um relatório {DO_TURNO[turno]} de {formatarDataBr(data)}.{' '}
             <Link to={`/relatorios/${outroId}`} className="font-semibold underline">
               Abrir o relatório
             </Link>{' '}
             ou troque a data acima.
           </p>
         )}
+        <div ref={responsavelRef} className="scroll-mt-24">
+          <EscolhaResponsavel
+            titulo="Quem está fazendo o relatório?"
+            value={quemFez}
+            onChange={(nome) => {
+              setResponsavel(nome)
+              setNomeMexido(true)
+              setFaltaNome(false)
+            }}
+            erro={faltaNome ? 'Toque no nome de quem está fazendo o relatório e salve de novo.' : null}
+            nota={fDia?.responsavel && quemFez === fDia.responsavel ? 'É quem fechou o caixa. Foi outra pessoa? Toque no nome dela.' : undefined}
+          />
+        </div>
         <div className="rounded-xl bg-gray-50 dark:bg-gray-800/60 px-3.5 py-3 space-y-2" aria-label="Dados do fechamento do dia">
-          <p className="text-[13px] font-medium text-gray-600 dark:text-gray-300">Do fechamento do caixa{noite ? ' da noite' : ''}</p>
+          <p className="text-[13px] font-medium text-gray-600 dark:text-gray-300">Do fechamento {DO_TURNO[turno]}</p>
           {!fechamentoAtual ? (
             <p className="text-sm text-gray-400 dark:text-gray-500">Buscando o fechamento do dia...</p>
           ) : fDia ? (
@@ -524,12 +550,12 @@ export default function RelatorioForm() {
               <p className="text-sm text-gray-600 dark:text-gray-300">
                 {fechamentoAtual.erro
                   ? 'Não consegui buscar o fechamento do dia agora (sem internet?).'
-                  : `Ainda não há fechamento do caixa${noite ? ' da noite' : ''} em ${formatarDataBr(data)}.`}{' '}
+                  : `Ainda não há fechamento ${DO_TURNO[turno]} em ${formatarDataBr(data)}.`}{' '}
                 A abertura, o suprimento e o fechamento do dinheiro vêm de lá automaticamente.
               </p>
               {!fechamentoAtual.erro && (
                 <Link to={`/novo?data=${data}${parametroTurno(turno)}`} className="inline-block text-sm font-semibold text-gray-900 dark:text-gray-100 underline">
-                  Fazer o fechamento do caixa{noite ? ' da noite' : ''}
+                  Fazer o fechamento {DO_TURNO[turno]}
                 </Link>
               )}
               {/* Relatórios antigos tinham esses valores digitados aqui (antes de virem do fechamento). */}
@@ -544,7 +570,7 @@ export default function RelatorioForm() {
         </div>
       </section>
 
-      {/* Marmitas: só na manhã (à noite vendem hambúrguer e ninguém conta). */}
+      {/* Marmitas: só nos dias antigos da manhã (à noite vendem hambúrguer e ninguém conta). */}
       {!noite && (
         <>
           <TituloGrupo>Vendas</TituloGrupo>

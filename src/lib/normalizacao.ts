@@ -31,6 +31,9 @@ function limparConsumo(itens: ConsumoItem[]): ConsumoItem[] {
     .filter((c) => c.pessoa || c.item || c.valor > 0)
 }
 
+/** Nome de quem fechou o caixa / fez o relatório (sem espaços sobrando). */
+const nomePessoa = (v: string | undefined) => (v ?? '').trim().replace(/\s+/g, ' ').slice(0, 80)
+
 /** Limpa o relatório antes de gravar (sem negativos, sem linhas vazias, textos com limite). */
 export function normalizarRelatorio(input: RelatorioDiarioInput): RelatorioDiarioInput {
   return {
@@ -50,6 +53,7 @@ export function normalizarRelatorio(input: RelatorioDiarioInput): RelatorioDiari
     estoqueQuente: {
       itens: input.estoqueQuente.itens.map((i) => ({ produto: i.produto, quantidade: inteiro(i.quantidade) })),
     },
+    responsavel: nomePessoa(input.responsavel),
   }
 }
 
@@ -90,6 +94,7 @@ export function normalizarFechamento(input: NovoFechamentoInput): NovoFechamento
     suprimento: dinheiro(input.suprimento ?? 0),
     suprimentoObs: (input.suprimentoObs ?? '').trim().slice(0, 300),
     brendiObs: (input.brendiObs ?? '').trim().slice(0, 500),
+    responsavel: nomePessoa(input.responsavel),
   }
 }
 

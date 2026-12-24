@@ -16,7 +16,10 @@ export const DOC_RELATORIO: TipoDocumento<ConteudoRelatorio> = {
   vazio: RELATORIO_VAZIO,
   completar: (c, data) => completarRelatorio(c as Partial<ConteudoRelatorio>, data),
   mesclar: mesclarRelatorio,
-  normalizar: (c) => ({ ...c, ...normalizarRelatorio(c), imagem1: c.imagem1 ?? null, imagem2: c.imagem2 ?? null }),
+  normalizar: (c) => {
+    const n = normalizarRelatorio(c)
+    return { ...c, ...n, imagem1: c.imagem1 ?? null, imagem2: c.imagem2 ?? null, responsavel: n.responsavel ?? '' }
+  },
   camposFoto: ['imagem1', 'imagem2'],
 }
 
@@ -40,6 +43,7 @@ export const DOC_FECHAMENTO: TipoDocumento<ConteudoFechamento> = {
       suprimento: n.suprimento,
       suprimentoObs: n.suprimento > 0 ? n.suprimentoObs : '',
       brendiObs: n.brendiObs ?? '',
+      responsavel: n.responsavel ?? '',
     }
   },
   camposFoto: [],

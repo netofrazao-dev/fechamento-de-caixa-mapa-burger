@@ -79,6 +79,14 @@ describe('busca do Histórico', () => {
     ])
   })
 
+  it('acha pelo nome de quem fechou o caixa ou fez o relatório', () => {
+    const f = { ...fechamento, turno: 'noite', responsavel: 'Brenner' } as unknown as Fechamento
+    const r = { ...relatorio, turno: 'noite', responsavel: 'Diogo' } as unknown as RelatorioDiario
+    const lista = itensDoDia({ fechamentos: [f], relatorio: r, vales: [] })
+    expect(buscarItens(lista, 'brenner')).toEqual([{ rotulo: 'Quem fechou o caixa', texto: 'Brenner' }])
+    expect(buscarItens(lista, 'quem diogo')).toEqual([{ rotulo: 'Quem fez o relatório', texto: 'Diogo' }])
+  })
+
   it('acha a observação do Brendi', () => {
     const f = { ...fechamento, brendiObs: 'Comanda 1234 fechada no Brendi, paga no balcão' } as unknown as Fechamento
     expect(buscarItens(itensDoDia({ fechamentos: [f], vales: [] }), 'comanda 1234')).toEqual([

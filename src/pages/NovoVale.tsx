@@ -11,7 +11,7 @@ import {
   listarValesDoMes,
   mensagemDeErro,
 } from '../lib/valeService'
-import { hojeLocal as hoje } from '../lib/datas'
+import { hojeDaLoja as hoje } from '../lib/turno'
 import { formatarMoeda } from '../lib/calculations'
 import {
   avisosVale,

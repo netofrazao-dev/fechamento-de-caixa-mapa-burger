@@ -103,6 +103,8 @@ export interface Fechamento {
   suprimentoObs: string
   /** Observação da parte do Brendi (ex.: comanda fechada num lugar e paga em outro). Só informação. */
   brendiObs: string
+  /** Quem fechou o caixa ('' nos fechamentos antigos, de antes de marcar o nome). */
+  responsavel: string
 
   resultado: ResultadoCalculado
 }
@@ -123,6 +125,8 @@ export interface NovoFechamentoInput {
   suprimentoObs: string
   /** Observação do Brendi (opcional). */
   brendiObs?: string
+  /** Quem está fechando o caixa. */
+  responsavel?: string
 }
 
 // ============================================================
@@ -157,6 +161,8 @@ export interface RelatorioDiario {
   data: string // YYYY-MM-DD
   /** Turno do relatório (um da manhã e um da noite por dia). Antigos: manhã. */
   turno: Turno
+  /** Quem fez o relatório ('' nos antigos). */
+  responsavel: string
 
   aberturaCaixa: number
   fechamentoCaixa: number
@@ -187,6 +193,7 @@ export interface RelatorioDiarioInput {
   data: string
   /** Padrão: manhã. */
   turno?: Turno
+  responsavel?: string
   aberturaCaixa: number
   fechamentoCaixa: number
   quantidadeVendida: number
@@ -208,6 +215,8 @@ export interface Funcionario {
   nome: string
   /** false = desativado (saiu da empresa): some da lista, histórico continua. */
   ativo: boolean
+  /** Aparece nos nomes de quem fecha o caixa. */
+  fechaCaixa: boolean
 }
 
 /** Uma linha da auditoria geral (fechamentos, relatórios, cadastros). */
@@ -250,7 +259,7 @@ export interface ValeInput {
   data: string
   valor: number
   observacao: string
-  /** Só ao criar (padrão: manhã). Editar não muda o turno. */
+  /** Só ao criar (padrão: noite, o turno que funciona). Editar não muda o turno. */
   turno?: Turno
 }
 

@@ -7,19 +7,11 @@ import { formatarMoeda, STATUS_COLOR, STATUS_LABEL, totalVendasDoDia } from '../
 import { listarRascunhosAbertos, rascunhosDoAparelho, type RascunhoAberto } from '../lib/rascunhosAbertos'
 import { useAtualizacaoAutomatica, veioDaAtualizacao } from '../lib/useAtualizarAoVoltar'
 import { diaAnterior, diaDaSemana, formatarDataBr, formatarDiaMes, somarDias } from '../lib/datas'
-import { diaDoTurno, HORA_FIM_DA_NOITE, noitePassouDaMeiaNoite } from '../lib/turno'
-import CartoesTurno from '../components/CartoesTurno'
+import { diaDoTurno, noitePassouDaMeiaNoite, saudacao } from '../lib/turno'
+import CartoesNoite from '../components/CartoesNoite'
 import { CaixaErro } from '../components/Avisos'
 import { IconeBloco } from '../components/ui'
 import type { Fechamento, RelatorioDiario } from '../types/fechamento'
-
-function saudacao(): string {
-  const h = new Date().getHours()
-  if (h < HORA_FIM_DA_NOITE) return 'Boa noite'
-  if (h < 12) return 'Bom dia'
-  if (h < 18) return 'Boa tarde'
-  return 'Boa noite'
-}
 
 /** Início do login da noite: o fechamento e o relatório da noite de hoje e as últimas noites. */
 export default function HojeNoite() {
@@ -59,10 +51,10 @@ export default function HojeNoite() {
   const relatorioOntem = dados?.relatorios.find((r) => r.data === ontem)
   const pendencias: { texto: string; link: string; acao: string }[] = []
   if (usaNoite && !fechamentoOntem) {
-    pendencias.push({ texto: `Ontem (${formatarDiaMes(ontem)}) à noite ficou sem fechamento.`, link: `/novo?data=${ontem}&turno=noite`, acao: 'Lançar' })
+    pendencias.push({ texto: `Ontem (${formatarDiaMes(ontem)}) à noite ficou sem fechamento.`, link: `/novo?data=${ontem}`, acao: 'Lançar' })
   }
   if (usaNoite && fechamentoOntem && !relatorioOntem) {
-    pendencias.push({ texto: `Ontem (${formatarDiaMes(ontem)}) à noite ficou sem relatório.`, link: `/relatorios/novo?data=${ontem}&turno=noite`, acao: 'Criar' })
+    pendencias.push({ texto: `Ontem (${formatarDiaMes(ontem)}) à noite ficou sem relatório.`, link: `/relatorios/novo?data=${ontem}`, acao: 'Criar' })
   }
   const ultimas = (dados?.fechamentos ?? []).filter((f) => f.data < hoje).slice(0, 7)
 
@@ -89,8 +81,7 @@ export default function HojeNoite() {
       <h2 className="titulo-bloco px-1 pt-1 flex items-center gap-1.5">
         <Moon size={13} aria-hidden /> {madrugada ? `Noite de ${formatarDiaMes(hoje)}` : 'Hoje à noite'}
       </h2>
-      <CartoesTurno
-        turno="noite"
+      <CartoesNoite
         dia={hoje}
         fechamento={fechamentoHoje}
         relatorio={relatorioHoje}
@@ -140,6 +131,7 @@ export default function HojeNoite() {
                     </p>
                     <p className="text-xs text-gray-500 dark:text-gray-400 tabular-nums">
                       {vendas !== null ? `Vendas ${formatarMoeda(vendas)}` : `Caixa ${formatarMoeda(f.resultado.totalCaixa)}`}
+                      {f.responsavel && ` · ${f.responsavel}`}
                     </p>
                   </div>
                   <span className={`shrink-0 text-[10px] font-semibold rounded-full border px-2 py-0.5 ${STATUS_COLOR[f.resultado.status]}`}>

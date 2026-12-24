@@ -24,7 +24,8 @@ import { useAtualizarAoVoltar } from '../lib/useAtualizarAoVoltar'
 import { carregarPdf } from '../lib/pdfSobDemanda'
 import { baixarArquivo, podeCompartilharArquivos } from '../lib/arquivos'
 import { mesValido, nomeMes, rotuloMes } from '../lib/vales'
-import { formatarDataHora, formatarDiaMes, limitesDoMes, mesLocal } from '../lib/datas'
+import { formatarDataHora, formatarDiaMes, limitesDoMes } from '../lib/datas'
+import { mesDaLoja } from '../lib/turno'
 import type { AcertoFechado, Funcionario, RelatorioDiario, Vale } from '../types/fechamento'
 import { SeletorMes } from '../components/ui'
 
@@ -119,7 +120,7 @@ function CorrigirConsumo({
 export default function Acerto() {
   const [params, setParams] = useSearchParams()
   const mesUrl = params.get('mes')
-  const mes = mesUrl && mesValido(mesUrl) ? mesUrl : mesLocal()
+  const mes = mesUrl && mesValido(mesUrl) ? mesUrl : mesDaLoja()
 
   const [dados, setDados] = useState<Dados | null>(null)
   const [erro, setErro] = useState<{ mes: string; mensagem: string } | null>(null)

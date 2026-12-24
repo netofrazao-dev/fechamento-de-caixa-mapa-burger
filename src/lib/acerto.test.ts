@@ -3,9 +3,9 @@ import { calcularAcerto, consumosDoMes, divergenciasAcerto, gerarCsvAcerto, reso
 import type { Funcionario, Vale } from '../types/fechamento'
 
 const funcs: Funcionario[] = [
-  { id: 'n', nome: 'Neto', ativo: true },
-  { id: 'p', nome: 'Pâmela', ativo: true },
-  { id: 'd', nome: 'Diogo', ativo: false },
+  { id: 'n', nome: 'Neto', ativo: true, fechaCaixa: false },
+  { id: 'p', nome: 'Pâmela', ativo: true, fechaCaixa: false },
+  { id: 'd', nome: 'Diogo', ativo: false, fechaCaixa: false },
 ]
 let k = 0
 const vale = (p: Partial<Vale>): Vale => ({

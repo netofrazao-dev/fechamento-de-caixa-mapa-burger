@@ -53,6 +53,7 @@ const NOITE_SEGUINTE = '2026-11-05T02:00:00Z' // 04/11 23:00
     const db = criarDb2()
     const n = await aparelho(db, 'noite@teste.com', 'senha-noite-123', NOITE_2350)
     await n.fechar()
+    await n.page.getByRole('group', { name: 'Quem está fechando o caixa?' }).getByRole('button', { name: 'Neto', exact: true }).click()
     await n.preencher(n.campo('Dinheiro no fechamento'), '300')
     await n.hora(MADRUGADA); await n.voltar()
     v(await n.data() === '2026-11-03' && await n.campo('Dinheiro no fechamento').inputValue() === '300,00', 'passou da meia-noite: a data e o que foi digitado continuam')
@@ -83,6 +84,7 @@ const NOITE_SEGUINTE = '2026-11-05T02:00:00Z' // 04/11 23:00
     await n.fechar()
     v(await n.data() === '2026-11-03' && (await n.texto()).includes('até as 5h vale a noite que começou em 03/11/2026'), '"Fechar" às 00h20 abre a noite de 03/11 e explica')
     await n.page.screenshot({ path: `${SHOTS}/71-madrugada-fechamento.png` })
+    await n.page.getByRole('group', { name: 'Quem está fechando o caixa?' }).getByRole('button', { name: 'Neto', exact: true }).click()
     await n.preencher(n.campo('Dinheiro no fechamento'), '300')
     await n.preencher(n.campo('Total LC Sistema'), '300')
     await n.preencher(n.campo('Total de vendas (LC)'), '300')
@@ -108,14 +110,9 @@ const NOITE_SEGUINTE = '2026-11-05T02:00:00Z' // 04/11 23:00
     const d = await aparelho(criarDb2(), 'dono@teste.com', 'senha-forte-123', MADRUGADA)
     await d.esperar('NOITE DE 03/11')
     await d.fechar()
-    v(await d.data() === '2026-11-04', 'dono: a manhã segue o calendário (04/11)')
-    await d.page.getByRole('radio', { name: 'Noite' }).click()
-    await d.page.waitForURL(/data=2026-11-03&turno=noite/)
-    v(true, 'dono: ao tocar em "Noite", vai para a noite de 03/11')
-    await d.page.goto(`${BASE}/novo?data=2026-10-20`); await d.campo('Dinheiro no fechamento').waitFor()
-    await d.page.getByRole('radio', { name: 'Noite' }).click()
-    await d.page.waitForURL(/data=2026-10-20&turno=noite/)
-    v(true, 'dono: num dia antigo, trocar de turno mantém o dia')
+    v(await d.data() === '2026-11-03', 'dono: "Fechar" de madrugada também abre a noite de 03/11')
+    await d.page.goto(`${BASE}/novo?data=2026-10-20&turno=manha`); await d.campo('Dinheiro no fechamento').waitFor()
+    v(await d.data() === '2026-10-20' && (await d.page.getByRole('heading', { level: 1 }).innerText()).includes('manhã'), 'dono: um dia antigo da manhã continua abrindo como manhã')
     return linhas
   }
 

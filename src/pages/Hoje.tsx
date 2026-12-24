@@ -9,7 +9,7 @@ import { copiaAtrasada as calcularCopiaAtrasada, ultimaCopiaBaixada } from '../l
 import { comMarmitasDoRelatorio, formatarMoeda } from '../lib/calculations'
 import { compararMeses, variacao } from '../lib/comparacao'
 import GraficoVendasDia from '../components/GraficoVendasDia'
-import CartoesTurno from '../components/CartoesTurno'
+import CartoesNoite from '../components/CartoesNoite'
 import { IconeBloco } from '../components/ui'
 import { statusPorDiferenca } from '../lib/relatorioResumo'
 import { useInstalarApp } from '../lib/instalar'
@@ -18,8 +18,8 @@ import { mensagemErro } from '../lib/erros'
 import { listarRascunhosAbertos, rascunhosDoAparelho, type RascunhoAberto } from '../lib/rascunhosAbertos'
 import { useAtualizacaoAutomatica, veioDaAtualizacao } from '../lib/useAtualizarAoVoltar'
 import { nomeMes, rotuloMes, somarMeses, somarValores } from '../lib/vales'
-import { diaDoTurno } from '../lib/turno'
-import { datasEntre, diaAnterior, diaDaSemana, formatarDataBr, formatarDiaMes, hojeLocal, limitesDoMes } from '../lib/datas'
+import { hojeDaLoja, noitePassouDaMeiaNoite, saudacao } from '../lib/turno'
+import { datasEntre, diaAnterior, diaDaSemana, formatarDataBr, formatarDiaMes, limitesDoMes } from '../lib/datas'
 import type { AcertoFechado, Fechamento, RelatorioDiario, Vale } from '../types/fechamento'
 
 interface Dados {
@@ -30,13 +30,6 @@ interface Dados {
   valesAnterior: Vale[] | null
   acertoAnterior: AcertoFechado | null | 'indisponivel'
   fechados: DiaLojaFechada[]
-}
-
-function saudacao(): string {
-  const h = new Date().getHours()
-  if (h < 12) return 'Bom dia'
-  if (h < 18) return 'Boa tarde'
-  return 'Boa noite'
 }
 
 const caixa = 'rounded-2xl bg-white dark:bg-gray-900 shadow-sm'
@@ -76,7 +69,9 @@ export default function Hoje() {
     }
   }
 
-  const hoje = hojeLocal()
+  // Depois da meia-noite, a noite em andamento ainda é a do dia anterior.
+  const hoje = hojeDaLoja()
+  const madrugada = noitePassouDaMeiaNoite()
   const mes = hoje.slice(0, 7)
   const mesAnterior = somarMeses(mes, -1)
   const ontem = diaAnterior(hoje)
@@ -118,13 +113,11 @@ export default function Hoje() {
   }, [mes, mesAnterior, tentativa, versaoAuto])
 
   const todosFechamentos = useMemo(() => (dados ? [...dados.fechamentosAnterior, ...dados.fechamentos] : []), [dados])
-  // Manhã (o turno principal) e noite, separados. Fechamentos e relatórios antigos não têm turno: são da manhã.
-  const daManha = (x: { turno?: string }) => x.turno !== 'noite'
-  const daNoite = (x: { turno?: string }) => x.turno === 'noite'
-  const fechamentoHoje = todosFechamentos.find((f) => f.data === hoje && daManha(f))
-  const fechamentoOntem = todosFechamentos.find((f) => f.data === ontem && daManha(f))
-  const relatorioHoje = dados?.relatorios.find((r) => r.data === hoje && daManha(r))
-  const relatorioOntem = dados?.relatorios.find((r) => r.data === ontem && daManha(r))
+  const daNoite = (data: string) => (x: { data: string; turno: string }) => x.data === data && x.turno === 'noite'
+  const fechamentoHoje = todosFechamentos.find(daNoite(hoje))
+  const fechamentoOntem = todosFechamentos.find(daNoite(ontem))
+  const relatorioHoje = dados?.relatorios.find(daNoite(hoje))
+  const relatorioOntem = dados?.relatorios.find(daNoite(ontem))
 
   const comparacao = useMemo(
     () => (dados ? compararMeses({ mes, fechamentos: dados.fechamentos, fechamentosAnterior: dados.fechamentosAnterior, hoje }) : null),
@@ -168,17 +161,12 @@ export default function Hoje() {
   const media7 = comVenda7.length ? Math.round((somarValores(comVenda7.map((d) => d.vendas ?? 0)) / comVenda7.length) * 100) / 100 : 0
   const vVendas = comparacao ? variacao(comparacao.atual.vendas, comparacao.anterior.vendas) : null
 
-  // Depois da meia-noite, a noite em andamento ainda é a do dia anterior.
-  const diaDaNoite = diaDoTurno('noite')
-  const fechamentoNoite = todosFechamentos.find((f) => f.data === diaDaNoite && daNoite(f))
-  const relatorioNoite = dados?.relatorios.find((r) => r.data === diaDaNoite && daNoite(r))
-
   const ontemLojaFechada = Boolean(dados?.fechados.some((f) => f.data === ontem))
   const pendencias: { texto: string; link: string; acao: string; lojaFechada?: string }[] = []
   if (dados && !fechamentoOntem && !ontemLojaFechada) {
     pendencias.push({ texto: `Ontem (${formatarDiaMes(ontem)}) ficou sem fechamento de caixa.`, link: `/novo?data=${ontem}`, acao: 'Lançar', lojaFechada: ontem })
   }
-  if (dados && fechamentoOntem && !relatorioOntem) pendencias.push({ texto: `Ontem (${formatarDiaMes(ontem)}) ficou sem relatório do dia.`, link: `/relatorios/novo?data=${ontem}`, acao: 'Criar' })
+  if (dados && fechamentoOntem && !relatorioOntem) pendencias.push({ texto: `Ontem (${formatarDiaMes(ontem)}) ficou sem relatório.`, link: `/relatorios/novo?data=${ontem}`, acao: 'Criar' })
   if (diasSemFechamento.length > 1) pendencias.push({ texto: `${diasSemFechamento.length} dias sem fechamento em ${rotuloMes(mes)}.`, link: `/mensal?mes=${mes}`, acao: 'Ver' })
   if (acertoAnteriorAberto) pendencias.push({ texto: `O acerto de ${nomeAnterior} (vales + consumo) ainda está aberto. Feche depois de descontar na folha.`, link: `/acerto?mes=${mesAnterior}`, acao: 'Abrir' })
 
@@ -189,7 +177,7 @@ export default function Hoje() {
           {saudacao()}!
         </h1>
         <p className="text-sm text-gray-500 dark:text-gray-400">
-          {diaDaSemana(hoje).charAt(0).toUpperCase() + diaDaSemana(hoje).slice(1)}, {formatarDataBr(hoje)}
+          {madrugada ? `Noite de ${diaDaSemana(hoje)}` : diaDaSemana(hoje).charAt(0).toUpperCase() + diaDaSemana(hoje).slice(1)}, {formatarDataBr(hoje)}
         </p>
       </header>
 
@@ -210,31 +198,16 @@ export default function Hoje() {
         </div>
       )}
 
-      {/* Hoje */}
-      <h2 className="titulo-bloco px-1 pt-1">Hoje</h2>
-      <CartoesTurno
-        turno="manha"
+      <h2 className="titulo-bloco px-1 pt-1 flex items-center gap-1.5">
+        <Moon size={13} aria-hidden /> {madrugada ? `Noite de ${formatarDiaMes(hoje)}` : 'Hoje à noite'}
+      </h2>
+      <CartoesNoite
         dia={hoje}
         fechamento={fechamentoHoje}
         relatorio={relatorioHoje}
         rascunhos={rascunhos}
         carregando={!dados}
         falhou={falhou}
-      />
-
-      {/* Turno da noite (feito pelo login da noite ou por você) */}
-      <h2 className="titulo-bloco px-1 pt-2 flex items-center gap-1.5">
-        <Moon size={13} aria-hidden /> {diaDaNoite === hoje ? 'Noite' : `Noite de ${formatarDiaMes(diaDaNoite)}`}
-      </h2>
-      <CartoesTurno
-        turno="noite"
-        dia={diaDaNoite}
-        fechamento={fechamentoNoite}
-        relatorio={relatorioNoite}
-        rascunhos={rascunhos}
-        carregando={!dados}
-        falhou={falhou}
-        destaque={false}
       />
 
       {/* Pendências */}

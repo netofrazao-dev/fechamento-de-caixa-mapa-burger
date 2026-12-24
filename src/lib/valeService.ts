@@ -9,6 +9,7 @@ import type {
   ValeInput,
 } from '../types/fechamento'
 import { limitesDoMes } from './datas'
+import { TURNO_PADRAO } from './turno'
 import { limparNome, mesValido, validarVale } from './vales'
 import { ErroAmigavel, mensagemErro } from './erros'
 import { buscarTodasAsPaginas } from './paginacao'
@@ -202,7 +203,7 @@ export async function criarVale(input: ValeInput): Promise<Vale> {
   try {
     const { data, error } = await supabase
       .from('vales')
-      .insert({ ...inputParaRow(input), turno: input.turno ?? 'manha' })
+      .insert({ ...inputParaRow(input), turno: input.turno ?? TURNO_PADRAO })
       .select(COLUNAS_VALE)
       .single()
     if (error) throw error

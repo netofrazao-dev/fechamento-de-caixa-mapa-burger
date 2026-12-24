@@ -10,7 +10,7 @@ interface Props {
   /** Dia do relatório (data dos vales lançados aqui). */
   data: string
   /** Turno do relatório (os vales lançados aqui saem do caixa deste turno). */
-  turno?: Turno
+  turno: Turno
   /** Vales do dia (vêm da tabela de vales; null = carregando). */
   vales: Vale[] | null
   erroVales?: string | null
@@ -22,7 +22,7 @@ interface Props {
  * (saem do dinheiro do caixa e entram no total) e PIX (pago no PIX do patrão:
  * fica só registrado, fora do total de sangrias).
  */
-export default function SangriasRelatorio({ value, onChange, data, turno = 'manha', vales, erroVales, onValesMudou }: Props) {
+export default function SangriasRelatorio({ value, onChange, data, turno, vales, erroVales, onValesMudou }: Props) {
   const resumo = resumoSangrias(value, vales ?? [])
 
   function trocarGrupo(tipo: TipoSangria, lista: Sangria[]) {

@@ -1,7 +1,7 @@
 # Mapa Burger — Fechamento de Caixa
 
-Sistema em React + TypeScript + Vite + Supabase: fechamento de caixa (turno da manhã),
-marmitas por prato, histórico, relatório mensal, relatório diário escrito, vales
+Sistema em React + TypeScript + Vite + Supabase: fechamento de caixa da noite,
+quem fechou o caixa, histórico, relatório mensal, relatório diário escrito, vales
 (adiantamento de salário), PDFs (impressão térmica e envio por WhatsApp), modo escuro
 e rascunho automático.
 
@@ -15,7 +15,7 @@ Os arquivos ficam em `supabase/`. Qualquer um pode ser rodado de novo, mesmo soz
 certo e sem apagar dados (o teste do banco confere isso arquivo por arquivo). Use sempre a versão deste repositório:
 as consultas antigas salvas no SQL Editor do Supabase podem reabrir o acesso ou desligar as cópias automáticas.
 
-**Se um arquivo antigo foi rodado por engano:** rode os arquivos de A a M de novo, nesta ordem, na versão daqui. O banco
+**Se um arquivo antigo foi rodado por engano:** rode os arquivos de A a N de novo, nesta ordem, na versão daqui. O banco
 volta ao estado certo. Na v4, use os mesmos e-mails de dono de antes.
 
 **Banco novo (vazio):** rode `schema.sql`, depois os passos A a D abaixo.
@@ -80,6 +80,15 @@ O app tem uma página **Ajuda** (menu de baixo do login da noite, e no menu da c
 ganha um campo de **observação** (ex.: "comanda 1234 fechada no Brendi, mas paga no balcão"). É só informação:
 não mexe em conta nenhuma e não precisa de ajuste. Aparece no detalhe do fechamento, no recibo, no PDF do dia e
 na busca do Histórico. **Precisa dessa migração** para salvar fechamentos nesta versão.
+
+**N. Quem fechou o caixa:** rode `migration_v16_quem_fechou.sql` (depois da v15) **antes** de publicar esta versão: sem
+ela o app novo não abre os relatórios nem salva. (A versão que está no ar continua funcionando com ela rodada.) O
+fechamento e o relatório passam a pedir **quem está fazendo**: um toque no nome. O nome aparece no histórico, na busca, no recibo e no PDF. A migração
+já deixa marcados Brenner, Neto, Diogo e Luciano; para mudar, **Cadastros → Funcionários → botão Caixa**. Os fechamentos
+antigos ficam sem nome.
+
+Todos podem usar o mesmo login (o nome é escolhido a cada fechamento) ou cada um pode ter o seu: crie um login da noite
+para cada pessoa, como no passo L. Aí o "Histórico de alterações" do fechamento também mostra o e-mail de quem mexeu.
 
 Para incluir alguém depois: crie o login (passo B) e rode
 `insert into public.usuarios_autorizados (email, nome) values ('email@exemplo.com', 'Nome');`

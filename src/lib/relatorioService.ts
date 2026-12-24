@@ -4,6 +4,7 @@ import { normalizarRelatorio } from './normalizacao'
 import { buscarTodasAsPaginas } from './paginacao'
 import { ErroAmigavel } from './erros'
 import { formatarDataBr } from './datas'
+import { DO_TURNO } from './turno'
 import type { AdaptadorBanco, RegistroBanco } from './sincronia'
 import type { ConteudoRelatorio } from './mesclagem'
 import type { ConsumoItem, EstoqueSnapshot, MarmitaItem, RelatorioDiario, RelatorioDiarioInput, Sangria, Turno } from '../types/fechamento'
@@ -27,6 +28,7 @@ interface RelatorioRow {
   estoque_quente: EstoqueSnapshot
   imagem1: string | null
   imagem2: string | null
+  responsavel?: string | null
   created_at: string
   updated_at: string
 }
@@ -51,6 +53,7 @@ function rowToRelatorio(row: RelatorioRow): RelatorioDiario {
     estoqueQuente: row.estoque_quente ?? ESTOQUE_VAZIO,
     imagem1: row.imagem1 ?? null,
     imagem2: row.imagem2 ?? null,
+    responsavel: row.responsavel ?? '',
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
@@ -59,7 +62,7 @@ function rowToRelatorio(row: RelatorioRow): RelatorioDiario {
 /** Colunas para listas e para a cópia de segurança: tudo menos as imagens (que são pesadas). */
 export const COLUNAS_LISTA =
   'id, data, turno, abertura_caixa, fechamento_caixa, quantidade_vendida, marmitas, estragou, funcionarios_que_comeram, ' +
-  'consumo_loja_mensal, consumo_loja_motoboys, cortesia_clientes, sangrias, estoque_quente, created_at, updated_at'
+  'consumo_loja_mensal, consumo_loja_motoboys, cortesia_clientes, sangrias, estoque_quente, responsavel, created_at, updated_at'
 
 function inputToRow(entrada: RelatorioDiarioInput) {
   const input = normalizarRelatorio(entrada)
@@ -79,6 +82,7 @@ function inputToRow(entrada: RelatorioDiarioInput) {
     estoque_quente: input.estoqueQuente,
     imagem1: input.imagem1 ?? null,
     imagem2: input.imagem2 ?? null,
+    responsavel: input.responsavel || null,
   }
 }
 
@@ -168,6 +172,7 @@ export function conteudoDoRelatorio(r: RelatorioDiario): ConteudoRelatorio {
     estoqueQuente: r.estoqueQuente,
     imagem1: r.imagem1 ?? null,
     imagem2: r.imagem2 ?? null,
+    responsavel: r.responsavel,
   }
 }
 
@@ -233,7 +238,7 @@ export function adaptadorRelatorio(opts: { manterConsumoFuncionarios: boolean; t
       if (error) {
         if (error.code === '23505') {
           throw new ErroAmigavel(
-            `Já existe outro relatório${turno === 'noite' ? ' da noite' : ''} em ${formatarDataBr(conteudo.data)}. Troque a data ou abra o relatório desse dia.`,
+            `Já existe outro relatório ${DO_TURNO[turno]} em ${formatarDataBr(conteudo.data)}. Troque a data ou abra o relatório desse dia.`,
           )
         }
         throw comStatus(error, status)

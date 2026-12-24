@@ -63,11 +63,12 @@ const FOTO2 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQ
   const pc = await aparelho('PC', { width: 1280, height: 900 }, 'dono@teste.com', 'senha-forte-123', { bloquearFotos: () => fotosBloqueadasNoPc })
   const cel = await aparelho('celular', { width: 390, height: 844 }, 'dono@teste.com', 'senha-forte-123')
 
+  // 1 a 4: um dia antigo da manhã (o dono ainda abre); 5: a noite, no login da noite.
   console.log('1. Os dois abertos no relatório: PC digitando o consumo enquanto o celular conta os refrigerantes')
-  await pc.page.goto(`${BASE}/relatorios/novo`)
-  await pc.page.getByRole('heading', { name: 'Novo relatório do dia' }).waitFor()
-  await cel.page.goto(`${BASE}/relatorios/novo`)
-  await cel.page.getByRole('heading', { name: 'Novo relatório do dia' }).waitFor()
+  await pc.page.goto(`${BASE}/relatorios/novo?turno=manha`)
+  await pc.page.getByRole('heading', { name: 'Novo relatório da manhã' }).waitFor()
+  await cel.page.goto(`${BASE}/relatorios/novo?turno=manha`)
+  await cel.page.getByRole('heading', { name: 'Novo relatório da manhã' }).waitFor()
   await pc.abrir('Consumo de funcionários')
   await cel.abrir('Estoque quente')
   // PC digita devagar (como uma pessoa) enquanto o celular conta o estoque.
@@ -112,6 +113,7 @@ const FOTO2 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQ
   await cel.context.setOffline(true)
   await cel.esperar('Sem internet')
   await cel.preencher(cel.page.getByLabel('Quantidade de Coca KS'), '15')
+  await pc.page.getByRole('group', { name: 'Quem está fazendo o relatório?' }).getByRole('button', { name: 'Neto', exact: true }).click()
   await pc.abrir('Sangrias')
   await pc.page.getByRole('button', { name: 'Adicionar compra', exact: true }).click()
   await pc.preencher(pc.campo('Valor da compra 1'), '10')
@@ -156,9 +158,12 @@ const FOTO2 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQ
   await npc.page.getByRole('heading', { name: 'Novo relatório da noite' }).waitFor()
   await ncel.page.goto(`${BASE}/relatorios/novo`)
   await ncel.page.getByRole('heading', { name: 'Novo relatório da noite' }).waitFor()
+  await npc.page.getByRole('group', { name: 'Quem está fazendo o relatório?' }).getByRole('button', { name: 'Brenner', exact: true }).click()
   await npc.abrir('Consumo dos motoboys')
   await npc.page.getByRole('button', { name: /Adicionar/ }).first().click()
   await npc.page.getByLabel('Motoboy da linha 1').fill('Carlos')
+  await ncel.page.getByRole('button', { name: 'Brenner', exact: true, pressed: true }).waitFor({ timeout: 20000 })
+  ok(true, 'noite: o nome escolhido no PC aparece marcado no celular')
   await ncel.abrir('Estoque quente')
   await ncel.preencher(ncel.page.getByLabel('Quantidade de Coca KS'), '9')
   await ncel.abrir('Anexos')
@@ -174,7 +179,7 @@ const FOTO2 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQ
   await npc.page.getByRole('button', { name: 'Salvar', exact: true }).click()
   await npc.esperar('Relatório salvo.')
   const noite = db.relatorios.find((r) => r.data === DIA && r.turno === 'noite')
-  ok(noite && noite.consumo_loja_motoboys.some((c) => c.pessoa === 'Carlos') && noite.estoque_quente.itens.some((i) => i.produto === 'Coca KS' && i.quantidade === 9) &&
+  ok(noite && noite.responsavel === 'Brenner' && noite.consumo_loja_motoboys.some((c) => c.pessoa === 'Carlos') && noite.estoque_quente.itens.some((i) => i.produto === 'Coca KS' && i.quantidade === 9) &&
     String(noite.imagem1).startsWith('data:image/jpeg'), 'noite salva com o que foi feito nos dois aparelhos')
   ok(db.relatorios.find((r) => r.data === DIA && r.turno === 'manha').estoque_quente.itens.some((i) => i.produto === 'Coca KS' && i.quantidade === 15),
     'o relatório da manhã continua igual (a noite não mexeu nele)')

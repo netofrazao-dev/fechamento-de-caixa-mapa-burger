@@ -5,7 +5,7 @@ import { listarRelatorios } from '../lib/relatorioService'
 import { mensagemErro } from '../lib/erros'
 import { mesValido, nomeMes, rotuloMes, somarValores } from '../lib/vales'
 import { formatarMoeda } from '../lib/calculations'
-import { diaDaSemana, formatarDataBr, limitesDoMes, mesLocal } from '../lib/datas'
+import { diaDaSemana, formatarDataBr, limitesDoMes } from '../lib/datas'
 import { CaixaErro } from '../components/Avisos'
 import type { RelatorioDiario, Vale } from '../types/fechamento'
 import { listarValesDoMes } from '../lib/valeService'
@@ -18,14 +18,13 @@ import {
   rascunhosDoAparelho,
   type RascunhoAberto,
 } from '../lib/rascunhosAbertos'
-import { SeletorMes, SeloNoite } from '../components/ui'
-import { useAuth } from '../lib/auth'
+import { SeletorMes, SeloManha } from '../components/ui'
+import { DO_TURNO, mesDaLoja } from '../lib/turno'
 
 export default function Relatorios() {
-  const { papel } = useAuth()
   const [params, setParams] = useSearchParams()
   const mesUrl = params.get('mes')
-  const mes = mesUrl && mesValido(mesUrl) ? mesUrl : mesLocal()
+  const mes = mesUrl && mesValido(mesUrl) ? mesUrl : mesDaLoja()
 
   const [dados, setDados] = useState<{ mes: string; lista: RelatorioDiario[]; vales: Vale[] } | null>(null)
   const [erro, setErro] = useState<{ mes: string; mensagem: string } | null>(null)
@@ -95,12 +94,8 @@ export default function Relatorios() {
     <div className="max-w-2xl mx-auto p-4 space-y-3 pb-24">
       <header className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">
-            {papel === 'noite' ? 'Relatórios da noite' : 'Relatórios diários'}
-          </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            {papel === 'noite' ? 'Um por noite: consumo, estoque, prints e mais.' : 'Um por dia e turno: consumo, estoque, prints e mais.'}
-          </p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">Relatórios da noite</h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Um por noite: consumo, estoque, prints e mais.</p>
         </div>
         <Link
           to="/relatorios/novo"
@@ -116,10 +111,10 @@ export default function Relatorios() {
         <section
           key={r.chave}
           className="rounded-2xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 space-y-2"
-          aria-label={`Relatório${r.turno === 'noite' ? ' da noite' : ''} de ${formatarDataBr(r.data)} em andamento`}
+          aria-label={`Relatório ${DO_TURNO[r.turno ?? 'manha']} de ${formatarDataBr(r.data)} em andamento`}
         >
           <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-900 dark:text-amber-200">
-            <PencilLine size={15} /> Relatório{r.turno === 'noite' ? ' da noite' : ''} de {formatarDataBr(r.data)} em andamento
+            <PencilLine size={15} /> Relatório {DO_TURNO[r.turno ?? 'manha']} de {formatarDataBr(r.data)} em andamento
           </p>
           <p className="text-xs text-amber-800 dark:text-amber-300">
             Começado e ainda não salvo (rascunho salvo {formatarHoraRascunho(r.salvoEm)}).
@@ -186,10 +181,11 @@ export default function Relatorios() {
             >
               <p className="font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-1.5 flex-wrap">
                 {formatarDataBr(r.data)} <span className="text-xs font-normal text-gray-400">{diaDaSemana(r.data)}</span>
-                {r.turno === 'noite' && <SeloNoite />}
+                {r.turno === 'manha' && <SeloManha />}
               </p>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                 {[
+                  r.responsavel ? `feito por ${r.responsavel}` : '',
                   r.turno === 'noite' ? '' : `${r.quantidadeVendida} vendidas`,
                   r.turno === 'noite' ? '' : `${r.funcionariosQueComeram.length} funcionário(s) comeram`,
                   consumo > 0 ? `consumo/cortesia ${formatarMoeda(consumo)}` : '',

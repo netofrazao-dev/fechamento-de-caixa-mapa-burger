@@ -36,7 +36,7 @@ function Dica({ children }: { children: ReactNode }) {
   )
 }
 
-/** Guia do turno da noite (o que o login da noite usa). O dono também pode abrir para conferir. */
+/** Guia de quem fecha o caixa. O dono também pode abrir para conferir. */
 export default function Ajuda() {
   const { papel } = useAuth()
   const noite = papel === 'noite'
@@ -45,15 +45,17 @@ export default function Ajuda() {
     <div className="max-w-2xl mx-auto p-4 space-y-3 pb-24">
       <header>
         <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">Como usar</h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400">Guia rápido do turno da noite. Leva 3 minutos.</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400">Guia rápido do fechamento e do relatório da noite. Leva 3 minutos.</p>
       </header>
 
       {!noite && (
         <p className="flex gap-2 rounded-xl bg-gray-100 dark:bg-gray-800 px-3.5 py-2.5 text-sm text-gray-700 dark:text-gray-200">
           <Moon size={16} className="shrink-0 mt-0.5" aria-hidden />
           <span>
-            Este é o guia de quem usa o <strong>login da noite</strong>. Ele vê só o turno da noite: o fechamento e o relatório
-            da noite. Os vales, o acerto, os resumos e os cadastros continuam só com você.
+            Este é o guia de quem fecha o caixa. Os nomes que aparecem em "Quem está fechando o caixa?" você escolhe em{' '}
+            <Link to="/cadastros" className="font-semibold underline">Cadastros</Link> → Funcionários → <strong>Caixa</strong>. O{' '}
+            <strong>login da noite</strong> vê só o fechamento e o relatório da noite: os vales, o acerto, os resumos e os
+            cadastros continuam só com você.
           </span>
         </p>
       )}
@@ -62,7 +64,8 @@ export default function Ajuda() {
         <ol className="space-y-4">
           <Passo n={1} titulo="Faça o fechamento do caixa">
             <p>
-              Toque em <strong>Fechar</strong>, preencha os valores do LC e do Brendi e toque em <strong>Salvar e gerar PDF</strong>.
+              Toque em <strong>Fechar</strong>, toque no <strong>seu nome</strong>, preencha os valores do LC e do Brendi e toque em{' '}
+              <strong>Salvar e gerar PDF</strong>.
               O recibo é baixado na hora.
             </p>
           </Passo>
@@ -90,11 +93,17 @@ export default function Ajuda() {
           Confira a <strong>data</strong> no topo. Se fechar depois da meia-noite, não precisa mudar: até as {HORA_FIM_DA_NOITE}h o
           sistema já usa o dia em que a noite começou.
         </Dica>
+        <ul className="space-y-1.5 list-disc pl-5">
+          <Campo nome="Quem está fechando o caixa?">
+            toque no seu nome. Fica marcado no histórico, no recibo e no PDF. Não está na lista? Toque em{' '}
+            <strong>Outra pessoa</strong> e escreva.
+          </Campo>
+        </ul>
         <div className="space-y-1.5">
           <p className="titulo-bloco">1. Caixa LC</p>
           <ul className="space-y-1.5 list-disc pl-5">
             <Campo nome="Dinheiro no fechamento">
-              o dinheiro em espécie que ficou na gaveta no fim (com o troco). É o que fica para o próximo turno.
+              o dinheiro em espécie que ficou na gaveta no fim (com o troco). É o que fica para a noite seguinte.
             </Campo>
             <Campo nome="PIX, Débito, Crédito, Consumo da loja, A prazo, Ticket">
               os valores que o LC mostra. O <strong>+</strong> ao lado do campo soma comprovantes um a um.
@@ -140,6 +149,9 @@ export default function Ajuda() {
           Preencha só o que aconteceu: o que ficar vazio não sai no PDF. Toque no nome de cada parte para abrir.
         </p>
         <ul className="space-y-1.5 list-disc pl-5">
+          <Campo nome="Quem está fazendo o relatório?">
+            já vem com o nome de quem fechou o caixa. Se for outra pessoa, toque no nome dela.
+          </Campo>
           <Campo nome="Consumo de funcionários">
             o que um funcionário consumiu. Escolha o nome na lista: é descontado do salário dele no fim do mês.
           </Campo>

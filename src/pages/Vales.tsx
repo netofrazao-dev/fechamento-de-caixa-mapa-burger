@@ -30,7 +30,7 @@ import { useAtualizarAoVoltar } from '../lib/useAtualizarAoVoltar'
 import { baixarArquivo } from '../lib/arquivos'
 import AbasPessoal from '../components/AbasPessoal'
 import BarrasHorizontais from '../components/graficos/BarrasHorizontais'
-import { mesLocal } from '../lib/datas'
+import { mesDaLoja } from '../lib/turno'
 import {
   agruparPorFuncionario,
   descreverHistorico,
@@ -83,7 +83,7 @@ const campoTexto =
 export default function Vales() {
   const [searchParams, setSearchParams] = useSearchParams()
   const mesUrl = searchParams.get('mes')
-  const mes = mesUrl && mesValido(mesUrl) ? mesUrl : mesLocal()
+  const mes = mesUrl && mesValido(mesUrl) ? mesUrl : mesDaLoja()
 
   const [dados, setDados] = useState<DadosMes | null>(null)
   const [carregando, setCarregando] = useState(true)

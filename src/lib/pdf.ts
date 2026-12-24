@@ -115,9 +115,15 @@ class ReciboTermico {
 
 }
 
+/** Quem fez o relatório, quando não foi a mesma pessoa que fechou o caixa. */
+function outroAutor(rel: RelatorioDiario, fechamentos: Fechamento[]): string {
+  return fechamentos.some((f) => f.responsavel === rel.responsavel) ? '' : rel.responsavel
+}
+
 /** Escreve o bloco completo de um fechamento (LC, Brendi, Resultado) no recibo. */
 function escreverFechamento(r: ReciboTermico, f: Fechamento) {
   r.linha(`Fechamento - ${TURNO_LABEL[f.turno]}`, { negrito: true, centro: true })
+  if (f.responsavel) r.linha(`Quem fechou: ${f.responsavel}`, { centro: true })
   r.separador()
 
   r.linha('LC', { negrito: true })
@@ -199,8 +205,11 @@ function escreverFechamento(r: ReciboTermico, f: Fechamento) {
  * Abertura/fechamento do dinheiro e marmitas já saem no bloco do fechamento do caixa;
  * aqui só aparecem se o dia não tiver fechamento salvo (relatórios antigos).
  */
-function escreverRelatorio(r: ReciboTermico, rel: RelatorioDiario, temFechamento: boolean, vales: ValeDaSangria[] = []) {
+function escreverRelatorio(r: ReciboTermico, rel: RelatorioDiario, fechamentos: Fechamento[], vales: ValeDaSangria[] = []) {
+  const temFechamento = fechamentos.length > 0
   r.linha('RELATORIO DIARIO', { negrito: true, centro: true })
+  const autor = outroAutor(rel, fechamentos)
+  if (autor) r.linha(`Feito por: ${autor}`, { centro: true })
   r.separador()
   let escreveuAlgo = false
 
@@ -292,7 +301,7 @@ export function montarReciboDiaCompleto(params: ParamsDiaCompleto): jsPDF {
     r.espaco(2)
   })
 
-  escreverRelatorio(r, relatorio, fechamentos.length > 0, vales)
+  escreverRelatorio(r, relatorio, fechamentos, vales)
   return r.montar()
 }
 
@@ -433,7 +442,7 @@ export async function gerarPdfMensal(params: {
   const cards = [
     ...(vendas.diasCom > 0 ? [{ label: 'Total de vendas', valor: formatarMoeda(vendas.total) }] : []),
     { label: 'Dias com fechamento', valor: String(linhas.length) },
-    { label: 'Marmitas vendidas', valor: String(totalMarmitasMes) },
+    ...(totalMarmitasMes > 0 ? [{ label: 'Marmitas vendidas', valor: String(totalMarmitasMes) }] : []),
   ]
   const larguraCard = (larguraUtil - (cards.length - 1) * 4) / cards.length
   cards.forEach((c, i) =>
@@ -1085,7 +1094,12 @@ export async function gerarPdfWhatsApp(params: {
   const dataLonga = `${DIAS_SEMANA[diaSemanaNumero(rel.data)]}, ${formatarData(rel.data)}`
   const noite = rel.turno === 'noite'
   const nomeRelatorio = noite ? 'Relatório da noite' : 'Relatório do dia'
-  let y = cabecalhoComLogo(doc, margem, nomeRelatorio, dataLonga)
+  const autor = outroAutor(rel, fechamentos)
+  const quem = [
+    ...fechamentos.filter((f) => f.responsavel).map((f) => `caixa fechado por ${f.responsavel}`),
+    ...(autor ? [`relatório feito por ${autor}`] : []),
+  ]
+  let y = cabecalhoComLogo(doc, margem, nomeRelatorio, [dataLonga, ...quem].join(' · '))
 
   const quebra = criarQuebra(doc)
   const garantir = (altura: number) => {

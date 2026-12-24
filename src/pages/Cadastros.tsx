@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Check, CircleUserRound, CupSoda, DatabaseBackup, Download, Pencil, Plus, Users, UtensilsCrossed, X, type LucideIcon } from 'lucide-react'
+import { Check, CircleUserRound, CupSoda, DatabaseBackup, Download, Pencil, Plus, Users, X, type LucideIcon } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { CabecalhoBloco } from '../components/ui'
 import { mensagemErro } from '../lib/erros'
 import { normalizarNome } from '../lib/vales'
 import { atualizarFuncionario, criarFuncionario, listarFuncionarios } from '../lib/funcionarioService'
-import { atualizarPrato, criarPrato, listarPratos } from '../lib/pratoService'
 import { atualizarProdutoEstoque, criarProdutoEstoque, listarProdutosEstoque } from '../lib/produtoEstoqueService'
 import {
   baixarCopiaAutomatica,
@@ -22,23 +21,20 @@ interface ItemCadastro {
   id: string
   nome: string
   ativo: boolean
+  /** Só funcionários: aparece nos nomes de quem fecha o caixa. */
+  fechaCaixa?: boolean
 }
 
 interface ServicoCadastro {
   listar: () => Promise<ItemCadastro[]>
   criar: (nome: string) => Promise<ItemCadastro>
-  atualizar: (id: string, campos: { nome?: string; ativo?: boolean }) => Promise<ItemCadastro>
+  atualizar: (id: string, campos: { nome?: string; ativo?: boolean; fechaCaixa?: boolean }) => Promise<ItemCadastro>
 }
 
 const servicoFuncionarios: ServicoCadastro = {
   listar: () => listarFuncionarios({ incluirInativos: true }),
   criar: criarFuncionario,
   atualizar: atualizarFuncionario,
-}
-const servicoPratos: ServicoCadastro = {
-  listar: () => listarPratos({ incluirInativos: true }),
-  criar: criarPrato,
-  atualizar: atualizarPrato,
 }
 const servicoProdutosEstoque: ServicoCadastro = {
   listar: () => listarProdutosEstoque({ incluirInativos: true }),
@@ -139,9 +135,9 @@ function ListaCadastro({
     })
   }
 
-  function alternarAtivo(item: ItemCadastro) {
+  function alternar(item: ItemCadastro, campos: { ativo?: boolean; fechaCaixa?: boolean }) {
     executar(async () => {
-      const atualizado = await servico.atualizar(item.id, { ativo: !item.ativo })
+      const atualizado = await servico.atualizar(item.id, campos)
       setItens((l) => (l ?? []).map((i) => (i.id === atualizado.id ? atualizado : i)))
     })
   }
@@ -179,6 +175,20 @@ function ListaCadastro({
             <span className={`flex-1 text-sm ${item.ativo ? 'text-gray-800 dark:text-gray-200' : 'text-gray-400 line-through'}`}>
               {item.nome}
             </span>
+            {item.ativo && item.fechaCaixa !== undefined && (
+              <button
+                type="button"
+                disabled={ocupado}
+                aria-pressed={item.fechaCaixa}
+                aria-label={`${item.nome} fecha o caixa`}
+                onClick={() => alternar(item, { fechaCaixa: !item.fechaCaixa })}
+                className={`flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg disabled:opacity-50 ${
+                  item.fechaCaixa ? 'bg-marca-700 text-white' : 'border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300'
+                }`}
+              >
+                {item.fechaCaixa && <Check size={13} aria-hidden />} Caixa
+              </button>
+            )}
             {item.ativo && (
               <button
                 type="button"
@@ -192,7 +202,7 @@ function ListaCadastro({
             <button
               type="button"
               disabled={ocupado}
-              onClick={() => alternarAtivo(item)}
+              onClick={() => alternar(item, { ativo: !item.ativo })}
               className="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 disabled:opacity-50"
             >
               {item.ativo ? 'Desativar' : 'Reativar'}
@@ -487,16 +497,9 @@ export default function Cadastros() {
       <ListaCadastro
         titulo="Funcionários"
         icone={Users}
-        explicacao="Aparecem nos vales e no relatório. Desativar tira da lista, mas guarda os vales e relatórios antigos."
+        explicacao="Aparecem nos vales e no relatório. Toque em Caixa em quem fecha o caixa: são os nomes que aparecem no fechamento. Desativar tira da lista, mas guarda os vales e relatórios antigos."
         rotuloInativo="desativados"
         servico={servicoFuncionarios}
-      />
-      <ListaCadastro
-        titulo="Pratos (marmitas)"
-        icone={UtensilsCrossed}
-        explicacao="Aparecem no contador de marmitas do relatório. Desativar tira do contador, sem mexer nos dias antigos."
-        rotuloInativo="desativados"
-        servico={servicoPratos}
       />
       <ListaCadastro
         id="produtos-estoque"

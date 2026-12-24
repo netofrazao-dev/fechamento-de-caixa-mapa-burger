@@ -1,4 +1,5 @@
-// PC e celular mexendo no mesmo relatório/fechamento ao mesmo tempo (o uso do dia a dia):
+// PC e celular mexendo no mesmo relatório/fechamento ao mesmo tempo. Usa a manhã (dias antigos, só o dono
+// abre) porque ela tem tudo que a noite tem e mais as marmitas; a noite é testada em teste-pc-celular:
 // o que um preenche aparece no outro, e salvar num não apaga o que o outro fez.
 const fs = require('fs')
 const { chromium } = require('playwright')
@@ -64,18 +65,19 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   const cel = await aparelho('celular', { width: 390, height: 844 })
 
   console.log('1. Relatório novo aberto no PC e no celular')
-  await pc.page.goto(`${BASE}/relatorios/novo`)
-  await pc.page.getByRole('heading', { name: 'Novo relatório do dia' }).waitFor()
+  await pc.page.goto(`${BASE}/relatorios/novo?turno=manha`)
+  await pc.page.getByRole('heading', { name: 'Novo relatório da manhã' }).waitFor()
   ok(await pc.page.getByRole('button', { name: /^Estragou/ }).count() === 0, 'relatório não tem mais a parte "Estragou"')
+  await pc.page.getByRole('group', { name: 'Quem está fazendo o relatório?' }).getByRole('button', { name: 'Diogo', exact: true }).click()
   await pc.abrir('Cortesia a clientes')
   await pc.page.getByRole('button', { name: /Adicionar/ }).first().click()
   await pc.page.getByLabel('Cliente da linha 1').fill('Maria')
   ok(await noBanco(() => rascunhoRel()?.conteudo?.cortesiaClientes?.some((c) => c.pessoa === 'Maria'), 'PC mandar o rascunho'), 'PC: o que foi digitado vai para a nuvem sozinho (sem salvar)')
 
-  await cel.page.goto(`${BASE}/relatorios/novo`)
-  await cel.page.getByRole('heading', { name: 'Novo relatório do dia' }).waitFor()
+  await cel.page.goto(`${BASE}/relatorios/novo?turno=manha`)
+  await cel.page.getByRole('heading', { name: 'Novo relatório da manhã' }).waitFor()
   await cel.esperar('1 lançamento(s)')
-  ok(true, 'celular: abre o relatório do dia já com o que o PC preencheu')
+  ok(await cel.page.getByRole('button', { name: 'Diogo', exact: true, pressed: true }).count() === 1, 'celular: abre o relatório do dia já com o que o PC preencheu (e o nome de quem está fazendo)')
   await cel.abrir('Estoque quente')
   await cel.preencher(cel.page.getByLabel('Quantidade de Coca KS'), '12')
   await cel.abrir('Anexos')
@@ -112,7 +114,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   'celular salvou tudo junto: o que veio do PC (cortesia, sangria) + estoque e foto')
   ok(!rascunhoRel() && !db.rascunhos.some((r) => r.chave.startsWith('mapa-burger-foto-')), 'depois de salvar, o rascunho e a cópia da foto saem da nuvem')
 
-  await pc.page.getByRole('heading', { name: 'Relatório de 03/11/2026' }).waitFor({ timeout: 15000 })
+  await pc.page.getByRole('heading', { name: 'Relatório da manhã de 03/11/2026' }).waitFor({ timeout: 15000 })
   await pc.esperar('Tudo salvo')
   ok(true, 'PC: percebe sozinho que o celular salvou ("Tudo salvo")')
   await pc.page.getByRole('button', { name: /Adicionar/ }).first().click()
@@ -130,7 +132,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await cel.preencher(cel.page.getByLabel('Quantidade de Coca KS'), '15')
   await cel.page.getByRole('button', { name: 'Salvar', exact: true }).click()
   await pc.abrir('Funcionários que comeram')
-  await pc.page.getByRole('button', { name: 'Neto', exact: true }).click()
+  await pc.page.getByRole('button', { name: 'Neto', exact: true }).nth(1).click() // o de cima é "quem está fazendo o relatório"
   await pc.page.getByRole('button', { name: 'Salvar', exact: true }).click()
   await cel.esperar('Relatório salvo.')
   await pc.esperar('Relatório salvo.')
@@ -159,14 +161,15 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     'celular: total de marmitas atualiza para 5 sozinho')
 
   console.log('4. Fechamento: valores no PC e suprimento no celular')
-  await pc.page.goto(`${BASE}/novo`)
-  await pc.page.getByRole('heading', { name: 'Fechamento do caixa' }).waitFor()
+  await pc.page.goto(`${BASE}/novo?turno=manha`)
+  await pc.page.getByRole('heading', { name: 'Fechamento da manhã' }).waitFor()
+  await pc.page.getByRole('group', { name: 'Quem está fechando o caixa?' }).getByRole('button', { name: 'Neto', exact: true }).click()
   await pc.preencher(pc.campo('Dinheiro no fechamento'), '150,50')
   await pc.preencher(pc.campo('Total LC Sistema'), '150,50')
   await pc.preencher(pc.campo('Total de vendas (LC)'), '120')
   await noBanco(() => db.rascunhos.find((r) => r.chave === `mapa-burger-rascunho-fechamento-do-dia-${DIA}`)?.dados?.conteudo?.lc?.dinheiroFechamento === 150.5, 'PC mandar o fechamento')
-  await cel.page.goto(`${BASE}/novo`)
-  await cel.page.getByRole('heading', { name: 'Fechamento do caixa' }).waitFor()
+  await cel.page.goto(`${BASE}/novo?turno=manha`)
+  await cel.page.getByRole('heading', { name: 'Fechamento da manhã' }).waitFor()
   await cel.page.waitForFunction(() => [...document.querySelectorAll('input')].some((i) => i.value === '150,50'), null, { timeout: 15000 })
   await cel.page.waitForFunction(() => [...document.querySelectorAll('input')].some((i) => i.value === '120,00'), null, { timeout: 15000 })
   ok(true, 'celular: abre o fechamento do dia com os valores que o PC digitou (inclusive o total de vendas do LC)')
@@ -182,7 +185,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   const f = db.fechamentos.find((x) => x.data === DIA)
   ok(f && f.dinheiro_fechamento === 150.5 && f.suprimento === 30 && f.suprimento_obs === 'troco trazido pelo patrão' && f.total_lc === 150.5 && f.total_vendas_lc === 120,
     'fechamento salvo com os valores do PC e o suprimento do celular (suprimento não entra no total)')
-  await cel.page.getByRole('heading', { name: 'Fechamento de 03/11/2026' }).waitFor({ timeout: 15000 })
+  await cel.page.getByRole('heading', { name: 'Fechamento da manhã de 03/11/2026' }).waitFor({ timeout: 15000 })
   ok(true, 'celular: percebe que o PC salvou o fechamento do dia')
 
   console.log('5. Relatório do celular mostra o fechamento feito no PC (atualiza sozinho)')
@@ -197,7 +200,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     localStorage.setItem('mapa-burger-rascunho-relatorio-novo-2026-11-02', JSON.stringify({ dados: { data: '2026-11-02', cortesiaClientes: [{ pessoa: 'do rascunho antigo', item: '', valor: 0 }] }, salvoEm: '2026-11-02T22:00:00.000Z' }))
     localStorage.setItem('mapa-burger-rascunho-fechamento', JSON.stringify({ dados: { data: '2026-11-02', lc: { pix: 33 }, marmitas: [] }, salvoEm: '2026-11-02T22:00:00.000Z' }))
   })
-  await pc.page.goto(`${BASE}/relatorios/novo?data=2026-11-02`)
+  await pc.page.goto(`${BASE}/relatorios/novo?data=2026-11-02&turno=manha`)
   await pc.esperar('Rascunho restaurado')
   await pc.esperar('1 lançamento(s)')
   ok(await pc.page.waitForFunction(() => localStorage.getItem('mapa-burger-rascunho-relatorio-novo-2026-11-02') === null &&
@@ -206,13 +209,13 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   'relatório: rascunho antigo (antes da sincronia) passa para o rascunho novo do dia')
   ok(await noBanco(() => db.rascunhos.some((r) => r.chave === 'mapa-burger-rascunho-relatorio-do-dia-2026-11-02'), 'rascunho antigo ir para a nuvem'),
     'e já vai para a nuvem (o outro aparelho vê)')
-  await pc.page.goto(`${BASE}/novo?data=2026-11-02`)
+  await pc.page.goto(`${BASE}/novo?data=2026-11-02&turno=manha`)
   await pc.esperar('Rascunho restaurado')
   ok(await pc.campo('PIX').first().inputValue() === '33,00' && await pc.page.evaluate(() => localStorage.getItem('mapa-burger-rascunho-fechamento') === null),
     'fechamento: rascunho antigo do dia também é aproveitado')
 
   console.log('7. Relatório novo: trocar a data leva junto o que foi preenchido')
-  await pc.page.goto(`${BASE}/relatorios/novo?data=2026-11-02`)
+  await pc.page.goto(`${BASE}/relatorios/novo?data=2026-11-02&turno=manha`)
   await pc.esperar('1 lançamento(s)')
   await pc.page.locator('input[type="date"]').fill('2026-11-01')
   await pc.page.waitForURL(/data=2026-11-01/)

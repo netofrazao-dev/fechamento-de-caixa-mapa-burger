@@ -20,7 +20,7 @@ function fechamentoDaFoto(): Fechamento {
       { prato: 'carne assada de panela', quantidade: 3 },
       { prato: 'parmegiana de frango', quantidade: 2 },
     ],
-    totalLCSistema: 700, totalVendasLC: 0, ajuste, suprimento: 0, suprimentoObs: '', brendiObs: '',
+    totalLCSistema: 700, totalVendasLC: 0, ajuste, suprimento: 0, suprimentoObs: '', brendiObs: '', responsavel: '',
     observacoes: 'o vale da valeria de 100 eu acabei lancando 50 por engano ao inves de 100. por isso acabou faltando 50. ai descontando, fica sobrando 1$ no caixa final.',
     resultado: calcularResultado({ lc, brendi, totalLCSistema: 700, ajuste }),
   }
@@ -55,6 +55,26 @@ describe('recibo térmico', () => {
     expect(linhas.find((l) => l.startsWith('TOTAL DE VENDAS'))).toMatch(/ R\$ 1\.254,24$/)
     expect(linhas.find((l) => l.startsWith('TOTAL BRENDI'))).toMatch(/ R\$ 500,24$/)
     linhas.forEach((l) => expect(l.length).toBeLessThanOrEqual(COLUNAS_RECIBO))
+  })
+
+  it('quem fechou sai no recibo; quem fez o relatório só quando foi outra pessoa', () => {
+    const f = { ...fechamentoDaFoto(), turno: 'noite' as const, responsavel: 'Brenner' }
+    expect(textoDoPdf(montarReciboFechamento(f).output()).filter((l) => l.includes('Brenner')).map((l) => l.trim())).toEqual(['Quem fechou: Brenner'])
+    // fechamento antigo, sem nome: nada muda
+    expect(textoDoPdf(montarReciboFechamento(fechamentoDaFoto()).output()).some((l) => l.includes('Quem fechou'))).toBe(false)
+
+    const nomes = (responsavel: string, fechamentos: Fechamento[]) => {
+      const rel = {
+        id: 'r', data: '2026-11-03', turno: 'noite', responsavel, createdAt: '', updatedAt: '', aberturaCaixa: 0, fechamentoCaixa: 0, quantidadeVendida: 0,
+        estragou: [], funcionariosQueComeram: [], consumoLojaMensal: [], consumoLojaMotoboys: [], cortesiaClientes: [],
+        sangrias: [], estoqueQuente: { itens: [] }, imagem1: null, imagem2: null,
+      } as unknown as RelatorioDiario
+      return textoDoPdf(montarReciboDiaCompleto({ relatorio: rel, fechamentos }).output()).map((l) => l.trim()).filter((l) => /^(Quem fechou|Feito por)/.test(l))
+    }
+    expect(nomes('Brenner', [f])).toEqual(['Quem fechou: Brenner'])
+    expect(nomes('Diogo', [f])).toEqual(['Quem fechou: Brenner', 'Feito por: Diogo'])
+    expect(nomes('Diogo', [])).toEqual(['Feito por: Diogo'])
+    expect(nomes('', [f])).toEqual(['Quem fechou: Brenner'])
   })
 
   it('dia completo: uma página só, mesmo com fechamento + relatório', () => {

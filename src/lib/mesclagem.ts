@@ -47,6 +47,8 @@ export interface ConteudoRelatorio {
   /** Foto/print: data URL no aparelho, ou "foto:<assinatura>" no rascunho da nuvem. */
   imagem1: string | null
   imagem2: string | null
+  /** Quem fez o relatório. */
+  responsavel: string
 }
 
 /** O que o fechamento do caixa guarda. */
@@ -67,6 +69,8 @@ export interface ConteudoFechamento {
   suprimentoObs: string
   /** Observação do Brendi (só informação). */
   brendiObs: string
+  /** Quem está fechando o caixa. */
+  responsavel: string
 }
 
 /**
@@ -101,6 +105,7 @@ export const RELATORIO_VAZIO = (data: string): ConteudoRelatorio => ({
   estoqueQuente: { itens: [] },
   imagem1: null,
   imagem2: null,
+  responsavel: '',
 })
 
 export const LC_VAZIO: DadosLC = {
@@ -129,6 +134,7 @@ export const FECHAMENTO_VAZIO = (data: string): ConteudoFechamento => ({
   suprimento: 0,
   suprimentoObs: '',
   brendiObs: '',
+  responsavel: '',
 })
 
 // ─── Comparação ───────────────────────────────────────────────
@@ -335,6 +341,7 @@ export const ROTULOS_RELATORIO: Record<keyof ConteudoRelatorio, string> = {
   estoqueQuente: 'Estoque',
   imagem1: 'Print 1',
   imagem2: 'Print 2',
+  responsavel: 'Quem fez o relatório',
 }
 
 /** Garante todos os campos (rascunhos antigos podem não ter algum). */
@@ -356,6 +363,7 @@ export function completarRelatorio(c: Partial<ConteudoRelatorio> | null | undefi
     estoqueQuente: x.estoqueQuente && Array.isArray(x.estoqueQuente.itens) ? x.estoqueQuente : { itens: [] },
     imagem1: typeof x.imagem1 === 'string' && x.imagem1 ? x.imagem1 : null,
     imagem2: typeof x.imagem2 === 'string' && x.imagem2 ? x.imagem2 : null,
+    responsavel: typeof x.responsavel === 'string' ? x.responsavel : '',
   }
 }
 
@@ -388,6 +396,7 @@ export function mesclarRelatorio(
     estoqueQuente: a.campo(R.estoqueQuente, mesclarEstoque(base.estoqueQuente, meu.estoqueQuente, deles.estoqueQuente)),
     imagem1: a.campo(R.imagem1, mesclarFoto(base.imagem1, meu.imagem1, deles.imagem1)),
     imagem2: a.campo(R.imagem2, mesclarFoto(base.imagem2, meu.imagem2, deles.imagem2)),
+    responsavel: a.campo(R.responsavel, mesclarValor(base.responsavel, meu.responsavel, deles.responsavel)),
   }
   return { resultado, deFora: a.deFora, conflitos: a.conflitos }
 }
@@ -427,6 +436,7 @@ export function completarFechamento(c: Partial<ConteudoFechamento> | null | unde
     suprimento: Number(x.suprimento) || 0,
     suprimentoObs: typeof x.suprimentoObs === 'string' ? x.suprimentoObs : '',
     brendiObs: typeof x.brendiObs === 'string' ? x.brendiObs : '',
+    responsavel: typeof x.responsavel === 'string' ? x.responsavel : '',
   }
 }
 
@@ -477,6 +487,7 @@ export function mesclarFechamento(
       'Observação do Brendi',
       mesclarValor(base.brendiObs, meu.brendiObs, deles.brendiObs, (x, y) => x.trim() === y.trim()),
     ),
+    responsavel: a.campo('Quem fechou o caixa', mesclarValor(base.responsavel, meu.responsavel, deles.responsavel)),
   }
   return { resultado, deFora: a.deFora, conflitos: a.conflitos }
 }

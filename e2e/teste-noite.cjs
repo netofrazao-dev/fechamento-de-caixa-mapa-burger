@@ -1,5 +1,5 @@
 // Turno da noite: login próprio (só vê e grava a noite), fechamento e relatório da noite,
-// vale lançado na noite, e o dono vendo manhã e noite separados.
+// vale lançado na noite, e o dono vendo a mesma noite.
 const { execSync } = require('child_process')
 const { chromium } = require('playwright')
 const { criarDb2, handle2 } = require('./simulacao.cjs')
@@ -50,7 +50,7 @@ const DIA = '2026-11-03'
   const menu = await n.page.getByRole('navigation', { name: 'Navegação principal' }).innerText()
   ok(['Início', 'Fechar', 'Relatórios', 'Histórico', 'Ajuda'].every((x) => menu.includes(x)) && !menu.includes('Vales') && !menu.includes('Resumos'),
     'menu da noite: Início, Fechar, Relatórios, Histórico e Ajuda (sem Vales e Resumos)')
-  ok((await n.texto()).includes('Turno da noite') && (await n.texto()).includes('Fazer o fechamento da noite'), 'início mostra "Turno da noite" e o botão do fechamento da noite')
+  ok((await n.texto()).includes('Fazer o fechamento da noite'), 'início mostra o botão do fechamento da noite')
   await n.shot('60-noite-inicio')
   for (const rota of ['/vales', '/mensal', '/cadastros', '/acerto']) {
     await n.page.goto(`${BASE}${rota}`)
@@ -61,7 +61,8 @@ const DIA = '2026-11-03'
   console.log('2. Fechamento da noite')
   await n.page.getByRole('link', { name: /Fazer o fechamento da noite/ }).click()
   await n.page.getByRole('heading', { name: 'Fechamento da noite' }).waitFor()
-  ok((await n.texto()).includes('Turno da noite') && (await n.page.getByRole('radio', { name: 'Manhã' }).count()) === 0, 'turno da noite fixo (sem escolher manhã)')
+  ok((await n.page.getByRole('radio').count()) === 0 && !(await n.texto()).includes('Manhã'), 'não pergunta o turno: é sempre a noite')
+  await n.page.getByRole('group', { name: 'Quem está fechando o caixa?' }).getByRole('button', { name: 'Brenner', exact: true }).click()
   await n.preencher(n.campo('Dinheiro no fechamento'), '300')
   await n.preencher(n.campo('PIX').first(), '200')
   await n.page.getByRole('button', { name: /^2\. Brendi/ }).click()
@@ -78,8 +79,8 @@ const DIA = '2026-11-03'
   ok(f && f.turno === 'noite' && f.total_lc === 500 && f.total_vendas_lc === 450, 'gravado como turno da noite (LC 500, vendas 450)')
   ok(f && f.total_brendi === 60 && f.total_caixa === 560 && f.total_sistema === 560, 'a conta do caixa não mudou: dinheiro do Brendi só no sistema (560 = 560)')
   ok(/\+ Brendi \(com o dinheiro\)\s+R\$ 100,00/.test(await n.texto()) && /= Total de vendas do dia\s+R\$ 550,00/.test(await n.texto()), 'detalhe: vendas do Brendi R$ 100,00 e total de vendas R$ 550,00')
-  ok((await n.texto()).includes('Noite') && (await n.page.getByRole('button', { name: 'Excluir fechamento' }).count()) === 0 &&
-    !(await n.texto()).includes('Histórico de alterações'), 'detalhe: selo "Noite", sem excluir e sem auditoria (são do dono)')
+  ok((await n.texto()).includes('Quem fechou: Brenner') && (await n.page.getByRole('button', { name: 'Excluir fechamento' }).count()) === 0 &&
+    !(await n.texto()).includes('Histórico de alterações'), 'detalhe: quem fechou, sem excluir e sem auditoria (são do dono)')
 
   console.log('3. Relatório da noite (sem estragos, marmitas e funcionários que comeram)')
   await n.page.goto(`${BASE}/relatorios/novo`)
@@ -97,7 +98,7 @@ const DIA = '2026-11-03'
   await n.page.getByLabel('Item da linha 1').fill('Coca lata')
   await n.abrir('Sangrias')
   await n.page.getByRole('button', { name: 'Lançar vale' }).click()
-  await n.page.getByRole('button', { name: 'Neto', exact: true }).click()
+  await n.page.getByRole('group', { name: 'Para quem é o vale?' }).getByRole('button', { name: 'Neto', exact: true }).click()
   await n.preencher(n.campo('Valor do vale'), '20')
   await n.page.getByRole('button', { name: /Lançar vale$/ }).last().click()
   await n.esperar('Vale de Neto (R$ 20,00) lançado')
@@ -121,33 +122,26 @@ const DIA = '2026-11-03'
   ok((await n.texto()).includes('Fechamento da noite, campo por campo'), 'página de ajuda com o passo a passo')
   await n.shot('62-noite-ajuda')
 
-  console.log('5. O dono vê manhã e noite separados')
+  console.log('5. O dono vê a mesma noite')
   const d = await aparelho('dono@teste.com', 'senha-forte-123')
-  await d.esperar('Fazer o fechamento de hoje')
   await d.esperar('vendas da noite')
   const tHoje = await d.texto()
-  ok(tHoje.includes('NOITE') && tHoje.includes('Fechamento feito') && tHoje.includes('Relatório feito') && tHoje.includes('vendas da noite'),
-    'início do dono: manhã a fazer e a noite feita (fechamento e relatório)')
+  ok(tHoje.includes('HOJE À NOITE') && tHoje.includes('Fechamento feito') && tHoje.includes('Relatório feito') && !/manhã/i.test(tHoje),
+    'início do dono: só a noite (fechamento e relatório feitos)')
   await d.shot('63-dono-inicio-com-noite')
-  await d.page.goto(`${BASE}/relatorios/novo?data=${DIA}`)
-  await d.page.getByRole('heading', { name: 'Novo relatório do dia' }).waitFor()
-  const botoesDono = await d.page.getByRole('button').allInnerTexts()
-  ok(botoesDono.some((b) => b.startsWith('Marmitas vendidas')) && !botoesDono.some((b) => b.startsWith('Estragou')),
-    'relatório da manhã: com marmitas e sem estragou')
+  await d.page.goto(`${BASE}/relatorios/novo`)
+  await d.page.getByRole('heading', { name: 'Relatório da noite de 03/11/2026' }).waitFor()
   await d.abrir('Sangrias')
-  ok(!(await d.texto()).includes('Neto'), 'o vale da noite não entra nas sangrias da manhã')
-  await d.page.getByRole('radio', { name: 'Noite' }).click()
-  await d.page.waitForURL(/turno=noite/)
-  await d.page.getByRole('heading', { name: /Relatório da noite de 03\/11\/2026/ }).waitFor()
-  ok(true, 'dono troca para a noite no mesmo dia e abre o relatório da noite salvo')
-  await d.page.goto(`${BASE}/historico?de=${DIA}&ate=${DIA}`)
-  await d.esperar('Lançar fechamento')
-  const tHist = await d.texto()
-  ok(tHist.includes('MANHÃ') && tHist.includes('NOITE'), 'histórico: linha da manhã e da noite no mesmo dia')
+  await d.page.getByLabel('Vales do dia').getByText('Neto').waitFor()
+  ok(true, 'dono abre o relatório da noite salvo, com o vale do Neto')
+  // Quem usava "?turno=noite" num link guardado continua caindo no lugar certo.
+  await d.page.goto(`${BASE}/novo?data=${DIA}&turno=noite`)
+  await d.page.getByRole('heading', { name: 'Fechamento da noite de 03/11/2026' }).waitFor()
+  ok(true, 'link antigo com "turno=noite" continua funcionando')
   await d.page.goto(`${BASE}/vales?mes=2026-11`)
   await d.page.getByRole('button', { name: /Neto/ }).first().click()
-  await d.esperar('noite')
-  ok(true, 'vales: o vale da noite aparece com a marca "noite"')
+  await d.esperar('R$ 20,00')
+  ok(true, 'vales: o vale lançado à noite está na conta do Neto')
 
   ok(erros.length === 0, 'sem erros de JavaScript: ' + (erros.join(' | ') || 'nenhum'))
   await browser.close()

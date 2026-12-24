@@ -2,21 +2,24 @@ import type { Turno } from '../types/fechamento'
 import type { Papel } from './auth'
 import { dataLocal, hojeLocal } from './datas'
 
-/** "Manhã" / "Noite". */
-export const NOME_TURNO: Record<Turno, string> = { manha: 'Manhã', noite: 'Noite' }
-
 /**
- * Turno de um formulário novo: o login da noite só trabalha na noite;
- * o dono escolhe pelo link (?turno=noite), e o padrão é a manhã.
+ * Turno em que a loja funciona: hoje só a noite (a manhã fechou por tempo
+ * indeterminado). Tudo que é novo nasce neste turno; o que foi feito na manhã
+ * continua no histórico e nos resumos, com o selo "Manhã".
  */
+export const TURNO_PADRAO: Turno = 'noite'
+
+/** "da manhã" / "da noite" (títulos: "Fechamento da noite"). */
+export const DO_TURNO: Record<Turno, string> = { manha: 'da manhã', noite: 'da noite' }
+
+/** Turno de um formulário novo: sempre a noite, a não ser que o dono abra um dia antigo da manhã (?turno=manha). */
 export function turnoDoFormulario(papel: Papel | null, doLink: string | null): Turno {
-  if (papel === 'noite') return 'noite'
-  return doLink === 'noite' ? 'noite' : 'manha'
+  return papel !== 'noite' && doLink === 'manha' ? 'manha' : TURNO_PADRAO
 }
 
-/** Pedaço de link com o turno (vazio na manhã, que é o padrão). */
+/** Pedaço de link com o turno (vazio na noite, que é o padrão). */
 export function parametroTurno(turno: Turno, separador: '?' | '&' = '&'): string {
-  return turno === 'noite' ? `${separador}turno=noite` : ''
+  return turno === TURNO_PADRAO ? '' : `${separador}turno=${turno}`
 }
 
 /** Até esta hora da madrugada, a noite ainda é a que começou no dia anterior. */
@@ -32,13 +35,25 @@ export function diaDoTurno(turno: Turno, agora: Date = new Date()): string {
   return dataLocal(new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - 1))
 }
 
+/** "Hoje" para a loja: na madrugada ainda é o dia em que a noite começou. */
+export function hojeDaLoja(): string {
+  return diaDoTurno(TURNO_PADRAO)
+}
+
+/** Mês (YYYY-MM) em que a loja está: na madrugada do dia 1º ainda é o mês anterior. */
+export function mesDaLoja(): string {
+  return hojeDaLoja().slice(0, 7)
+}
+
 /** true na madrugada, quando a noite em andamento é a do dia anterior. */
 export function noitePassouDaMeiaNoite(): boolean {
   return diaDoTurno('noite') !== hojeLocal()
 }
 
-/** Dia ao trocar de turno no formulário: o mesmo, a não ser que esse turno ainda não tenha chegado nele. */
-export function diaAoTrocarTurno(dia: string, turno: Turno): string {
-  const atual = diaDoTurno(turno)
-  return dia > atual ? atual : dia
+export function saudacao(agora: Date = new Date()): string {
+  const h = agora.getHours()
+  if (h < HORA_FIM_DA_NOITE) return 'Boa noite'
+  if (h < 12) return 'Bom dia'
+  if (h < 18) return 'Boa tarde'
+  return 'Boa noite'
 }

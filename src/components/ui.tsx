@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { CalendarDays, ChevronLeft, ChevronRight, Moon, type LucideIcon } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, Sun, type LucideIcon } from 'lucide-react'
 import { formatarMoeda } from '../lib/calculations'
 import { somarMeses } from '../lib/vales'
 
@@ -119,11 +119,11 @@ export function SeletorMes({
   )
 }
 
-/** Selo "Noite" ao lado da data (fechamentos e relatórios do turno da noite). */
-export function SeloNoite() {
+/** Selo "Manhã" nos fechamentos e relatórios antigos (a loja hoje só abre à noite, que não precisa de selo). */
+export function SeloManha() {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-gray-900 dark:bg-gray-700 px-2 py-0.5 text-[11px] font-bold text-white">
-      <Moon size={11} aria-hidden /> Noite
+    <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 dark:bg-gray-800 px-2 py-0.5 text-[11px] font-bold text-gray-700 dark:text-gray-200">
+      <Sun size={11} aria-hidden /> Manhã
     </span>
   )
 }

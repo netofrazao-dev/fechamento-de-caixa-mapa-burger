@@ -51,6 +51,7 @@ interface FechamentoRow {
   suprimento?: number | null
   suprimento_obs?: string | null
   brendi_obs?: string | null
+  responsavel?: string | null
   total_vendas_lc?: number | null
   sangrias?: { id: string; valor: number; motivo: string }[]
 }
@@ -88,6 +89,7 @@ function rowToFechamento(row: FechamentoRow): Fechamento {
     suprimento: Number(row.suprimento) || 0,
     suprimentoObs: row.suprimento_obs ?? '',
     brendiObs: row.brendi_obs ?? '',
+    responsavel: row.responsavel ?? '',
     resultado: {
       totalLC: row.total_lc,
       totalBrendi: row.total_brendi,
@@ -135,6 +137,7 @@ function montarLinha(input: NovoFechamentoInput, resultado: ResultadoCalculado) 
     suprimento: input.suprimento || 0,
     suprimento_obs: input.suprimento > 0 ? input.suprimentoObs || null : null,
     brendi_obs: input.brendiObs || null,
+    responsavel: input.responsavel || null,
   }
 }
 
@@ -289,6 +292,7 @@ export function conteudoDoFechamento(f: Fechamento): ConteudoFechamento {
     suprimento: f.suprimento,
     suprimentoObs: f.suprimentoObs,
     brendiObs: f.brendiObs,
+    responsavel: f.responsavel,
   }
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dataLocal, inicioDoMesLocal, limitesDoMes, mesLocal } from './datas'
+import { dataLocal, limitesDoMes } from './datas'
 
 describe('datas locais', () => {
   it('à noite continua no mesmo dia (o bug do toISOString em UTC)', () => {
@@ -10,11 +10,6 @@ describe('datas locais', () => {
 
   it('completa mês e dia com zero à esquerda', () => {
     expect(dataLocal(new Date(2026, 0, 5))).toBe('2026-01-05')
-  })
-
-  it('início do mês e mês no formato YYYY-MM', () => {
-    expect(inicioDoMesLocal(new Date(2026, 9, 17))).toBe('2026-10-01')
-    expect(mesLocal(new Date(2026, 9, 17))).toBe('2026-10')
   })
 
   it('limites do mês, incluindo fevereiro e ano bissexto', () => {
