@@ -85,6 +85,13 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   await campo('Débito').first().pressSequentially('1.446,50')
   await campo('Débito').first().press('Tab')
   ok((await campo('Débito').first().inputValue()) === '1.446,50', 'campo de dinheiro: "1.446,50" digitado com ponto de milhar fica R$ 1.446,50')
+  // Aparelho lento, e a pessoa digita assim que entra no campo: troca o valor todo e não perde nenhum número.
+  await page.evaluate(() => { window.__quadro = window.requestAnimationFrame; window.requestAnimationFrame = (f) => setTimeout(() => window.__quadro(f), 150) })
+  await campo('Débito').first().click()
+  await page.keyboard.type('2345,67', { delay: 60 })
+  await page.keyboard.press('Tab')
+  ok((await campo('Débito').first().inputValue()) === '2.345,67', 'aparelho lento: o que se digita logo ao entrar no campo não se perde')
+  await page.evaluate(() => { window.requestAnimationFrame = window.__quadro })
   // Apaga do jeito de uma pessoa (selecionar tudo e apagar).
   await campo('Débito').first().click()
   await page.keyboard.press('ControlOrMeta+A')
