@@ -28,6 +28,11 @@ export function mensagemErroAoBuscar(e: unknown, padrao: string): string {
   return mensagemErro(e, padrao).replace('Nada foi salvo — confira a conexão', 'Confira a conexão')
 }
 
+/** Ao copiar a mensagem escrita, copia primeiro e salva depois: diz as duas coisas se salvar der errado. */
+export function mensagemErroDepoisDeCopiar(e: unknown, padrao: string): string {
+  return `A mensagem foi copiada, mas não deu para salvar tudo. ${mensagemErroAoBuscar(e, padrao)}`
+}
+
 export function mensagemErro(e: unknown, padrao = 'Algo deu errado. Tente de novo.'): string {
   if (!e) return padrao
   const err = (typeof e === 'object' ? e : {}) as ErroBanco

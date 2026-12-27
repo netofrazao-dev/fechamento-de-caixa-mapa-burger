@@ -126,6 +126,8 @@ A mesma pessoa faz os dois ao mesmo tempo, indo e voltando, e entrega antes de i
   sozinho, e o rodapé com o resultado fica sempre à vista. Enviar continua numa tela só dela.
 - **Enviar** mostra o resumo da noite, o que falta (com um botão que leva até o lugar) e um botão só, **Salvar e enviar**: salva o
   fechamento, depois o relatório (que copia dele a abertura, o fechamento do dinheiro e o nome) e manda o PDF.
+- **Copiar mensagem** faz as mesmas conferências (menos a dos prints), copia o relatório escrito, para colar no WhatsApp, e salva.
+  Copia antes de salvar porque o iPhone só deixa copiar logo depois do toque. O que marca a noite como enviada é o PDF.
 - **Só salvar** (em Outras opções) grava o que foi preenchido, sem enviar. O relatório ainda vazio fica de fora: gravado em branco,
   pareceria que já foi feito.
 - O que falta e o que pede confirmação está em `src/lib/noite.ts` (com testes). A marca de "noite enviada" fica no aparelho e na
@@ -185,6 +187,9 @@ o estoque, relatório, enviar, vale). O service worker guarda só os arquivos do
 - **Relatório do dia (PDF WhatsApp):** página 1 em linguagem simples (resultado do caixa numa frase,
   como o dinheiro entrou, destaques do dia, marmitas); depois os detalhes para conferência e os prints.
   No celular, o botão abre direto o "Compartilhar" (WhatsApp).
+- **Relatório escrito (Copiar mensagem):** o mesmo dia em texto, para colar no WhatsApp além do PDF: caixa, vendas,
+  dinheiro, formas de pagamento, consumo, cortesias, sangrias, vales e estoque (`src/lib/mensagemWhatsApp.ts`). Os
+  números vêm do mesmo lugar que os do PDF (`resumoDoDia`, em `src/lib/relatorioResumo.ts`).
 - **Relatório do mês:** resultado, resumo em frases, comparação com o mês anterior (no mês em
   andamento, com os mesmos dias), gráfico de vendas por dia com médias, formas de pagamento,
   dia a dia e pratos. Botão **Enviar** no celular.

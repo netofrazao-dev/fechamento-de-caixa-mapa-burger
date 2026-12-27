@@ -21,10 +21,11 @@ import { DestinoContext, idDoLugar, type Lugar } from '../lib/destino'
 import { chaveFechamentoDoDia, chaveRelatorioDoDia, DOC_FECHAMENTO, DOC_RELATORIO } from '../lib/documentos'
 import { formatarHoraRascunho } from '../lib/draft'
 import { assinaturaVales, situacaoDoEnvio, type SituacaoEnvio } from '../lib/envioNoite'
-import { ErroAmigavel, mensagemErro } from '../lib/erros'
+import { ErroAmigavel, mensagemErro, mensagemErroDepoisDeCopiar } from '../lib/erros'
 import { buscarIdFechamento } from '../lib/fechamentoService'
 import { montarLinhasEstoque } from '../lib/estoque'
 import { enterVaiParaOProximo } from '../lib/foco'
+import { mensagemDoDia } from '../lib/mensagemWhatsApp'
 import { ehReferenciaFoto, textoJuntou, type ConteudoFechamento, type ConteudoRelatorio } from '../lib/mesclagem'
 import {
   abaDaRota,
@@ -48,6 +49,7 @@ import { levarParaOutroDia } from '../lib/sincronia'
 import { localNavegador } from '../lib/sincroniaSupabase'
 import { diaDoTurno, hojeDaLoja } from '../lib/turno'
 import { useAtualizarAoVoltar } from '../lib/useAtualizarAoVoltar'
+import { useCopia } from '../lib/useCopia'
 import { useEnvioNoite } from '../lib/useEnvioNoite'
 import { useFormFechamento, type FormFechamento } from '../lib/useFormFechamento'
 import { useFormRelatorio, type FormRelatorio } from '../lib/useFormRelatorio'
@@ -218,7 +220,11 @@ function NoiteAberta({ dia, aba, contando, f, r, valePelaMetade, setValePelaMeta
     recentes: f.recentes,
     produtosEstoque: produtos.nomes,
   }).filter((i) => i.tipo === 'falta' || !aceitos.includes(i.texto))
-  const itensDe = (acao: AcaoNoite | null) => (acao === 'salvar' ? itens.filter((i) => !i.soNoEnvio) : itens)
+  const itensDe = (acao: AcaoNoite | null) => {
+    if (acao === 'salvar') return itens.filter((i) => !i.soNoEnvio)
+    // A mensagem escrita não leva os prints.
+    return acao === 'copiar' ? itens.filter((i) => i.lugar !== 'prints-enviar') : itens
+  }
 
   // ─── Trocar de aba e pular para um lugar ────────────────────
   const [pulo, setPulo] = useState<{ aba: AbaNoite; lugar: Lugar; vez: number } | null>(null)
@@ -256,6 +262,21 @@ function NoiteAberta({ dia, aba, contando, f, r, valePelaMetade, setValePelaMeta
   if (faltaNome && !faltavaNome) setFaltavaNome(true)
   const perguntarNome = !f.jaSalvo && (faltavaNome || !quemFechou)
 
+  /** O relatório escrito, para colar no WhatsApp: os mesmos dados do PDF, com o que está na tela agora. */
+  const escreverMensagem = (semSistema = false) =>
+    mensagemDoDia({
+      relatorio: relatorioDoConteudo(comValoresDoFechamento(r.c, semCaixa ? null : f.c, quemFechou), TURNO, null),
+      fechamentos: semCaixa ? [] : [fechamentoDoConteudo(f.c, TURNO, null)],
+      vales,
+      // Numa noite que já passou não dá mais para contar: sai só o que foi contado.
+      produtosEstoque: antiga ? null : produtos.nomes,
+      faltaSistema: semSistema,
+    })
+  const mensagem = aba === 'enviar' && !vazia ? escreverMensagem() : null
+  // Copia na hora do toque, sem tempo de buscar nada: antes disso espera chegar tudo o que vai nela.
+  const buscandoMensagem = !r.vales || !produtos.nomes || esperandoNuvem(f) || esperandoNuvem(r)
+  const copia = useCopia(mensagem)
+
   // Ao trocar de aba, some a pergunta que estava aberta.
   const [ultimaAba, setUltimaAba] = useState(aba)
   if (ultimaAba !== aba) {
@@ -266,6 +287,7 @@ function NoiteAberta({ dia, aba, contando, f, r, valePelaMetade, setValePelaMeta
     if (ultimaAba === 'enviar') {
       setErro(null)
       setAviso(null)
+      copia.limparAviso()
     }
   }
 
@@ -319,7 +341,7 @@ function NoiteAberta({ dia, aba, contando, f, r, valePelaMetade, setValePelaMeta
 
   /**
    * Salva o que ainda não está salvo: primeiro o fechamento, depois o relatório (que copia valores dele).
-   * No meio da noite ("Só salvar"), o relatório vazio fica de fora: gravado em branco, pareceria que já foi feito.
+   * Sem mandar o PDF, o relatório vazio fica de fora: gravado em branco, pareceria que já foi feito.
    */
   async function salvarTudo(acao: AcaoNoite): Promise<NoiteSalva> {
     const salvos: string[] = []
@@ -411,11 +433,12 @@ function NoiteAberta({ dia, aba, contando, f, r, valePelaMetade, setValePelaMeta
     })
   }
 
-  /** Um botão só: confere, salva o que falta e manda o PDF. */
+  /** Um botão só: confere, salva o que falta e entrega (manda o PDF ou copia a mensagem escrita). */
   async function entregar(acao: AcaoNoite, confirmado = false) {
     if (ocupadoRef.current) return
     setErro(null)
     setAviso(null)
+    copia.limparAviso()
     const conferir = situacaoEnvio === 'enviado' ? [] : itensDe(acao)
     const faltas = conferir.filter((i) => i.tipo === 'falta')
     if (faltas.length > 0 || (!confirmado && conferir.length > 0)) {
@@ -425,14 +448,31 @@ function NoiteAberta({ dia, aba, contando, f, r, valePelaMetade, setValePelaMeta
     }
     setAceitos((a) => [...a, ...conferir.map((i) => i.texto)])
     setPerguntando(null)
+    if (acao === 'copiar' && (!r.vales || r.erroVales)) {
+      r.onValesMudou({}) // busca de novo
+      setErro('Não consegui buscar os vales do dia, e eles vão na mensagem. Confira a internet e toque de novo em Copiar mensagem.')
+      mostrarTopo()
+      return
+    }
     ocupadoRef.current = true
+    let copiou = false
     try {
+      if (acao === 'copiar') {
+        // Antes de salvar: o iPhone só deixa copiar logo depois do toque.
+        copiou = await copia.copiar(escreverMensagem())
+        r.onValesMudou({}) // confere os vales: se mudaram agora há pouco, a tela avisa que a mensagem mudou
+        if (tudoSalvo) return
+      }
       if (acao === 'enviar' && pdfValido) {
         await mandar(pdfValido)
         return
       }
       setEtapa('salvando')
       const salvo = await salvarTudo(acao)
+      if (acao === 'copiar') {
+        setAviso({ texto: salvo.texto, salvo: true })
+        return
+      }
       if (acao === 'salvar' || !salvo.relatorio) {
         const quando = semRelatorio ? 'Quando terminar o relatório' : semCaixa ? 'Quando terminar o fechamento' : 'Quando quiser'
         setAviso({ texto: `${salvo.texto} ${quando}, toque em Enviar.`, salvo: true })
@@ -447,11 +487,13 @@ function NoiteAberta({ dia, aba, contando, f, r, valePelaMetade, setValePelaMeta
       }
       await mandar(pdf)
     } catch (e) {
-      setErro(mensagemErro(e, 'Não consegui salvar.'))
+      setErro((copiou ? mensagemErroDepoisDeCopiar : mensagemErro)(e, 'Não consegui salvar.'))
+      if (acao === 'copiar') mostrarTopo()
     } finally {
       ocupadoRef.current = false
       setEtapa(null)
-      mostrarTopo()
+      // Quem copiou continua onde estava: o aviso aparece embaixo do botão.
+      if (acao !== 'copiar') mostrarTopo()
     }
   }
 
@@ -460,6 +502,7 @@ function NoiteAberta({ dia, aba, contando, f, r, valePelaMetade, setValePelaMeta
     if (ocupadoRef.current) return
     setErro(null)
     setAviso(null)
+    copia.limparAviso()
     ocupadoRef.current = true
     setEtapa('gerando')
     try {
@@ -621,6 +664,9 @@ function NoiteAberta({ dia, aba, contando, f, r, valePelaMetade, setValePelaMeta
                 aviso={aviso && !(aviso.salvo && faltaSalvar) ? aviso.texto : null}
                 dono={papel !== 'noite'}
                 produtosEstoque={produtos.nomes}
+                mensagem={mensagem && faltaSistema ? escreverMensagem(true) : mensagem}
+                copia={copia.situacao}
+                jaCopiou={copia.jaCopiou}
                 onIr={irOuContar}
                 onNome={trocarQuemFechou}
                 onSalvar={() => void entregar('salvar')}
@@ -648,8 +694,11 @@ function NoiteAberta({ dia, aba, contando, f, r, valePelaMetade, setValePelaMeta
           confirmar={confirmar}
           textoEnviar={pdfValido ? 'Enviar o PDF' : situacaoEnvio === 'enviado' ? 'Enviar de novo' : tudoSalvo ? 'Enviar' : 'Salvar e enviar'}
           jaEnviado={situacaoEnvio === 'enviado'}
+          copia={copia.situacao}
+          buscandoMensagem={buscandoMensagem}
           onIr={irPara}
           onEnviar={() => void entregar('enviar')}
+          onCopiar={() => void entregar('copiar')}
           onCorrigir={() => setPerguntando(null)}
           onConfirmar={(acao) => void entregar(acao, true)}
         />

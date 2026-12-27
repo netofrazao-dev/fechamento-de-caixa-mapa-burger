@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { formasDePagamento, notaDinheiroGaveta, resumoDoMes, resumoPorPessoa, situacaoDoCaixa } from './relatorioResumo'
+import { formasDePagamento, notaDinheiroGaveta, resumoDoDia, resumoDoMes, resumoPorPessoa, situacaoDoCaixa } from './relatorioResumo'
 import { calcularResultado } from './calculations'
-import type { Fechamento } from '../types/fechamento'
+import type { Fechamento, RelatorioDiario } from '../types/fechamento'
 
 const sem = (s: string) => s.replace(/ /g, ' ')
 
@@ -25,6 +25,37 @@ describe('formasDePagamento', () => {
     expect(itens.find((i) => i.rotulo === 'PIX')?.valor).toBe(1740.9)
     expect(itens.some((i) => i.rotulo.startsWith('A prazo'))).toBe(false)
     expect(itens[0].rotulo).toBe('PIX') // maior primeiro
+  })
+})
+
+describe('resumoDoDia', () => {
+  const rel = (extra: Partial<RelatorioDiario> = {}) => ({ responsavel: '', marmitas: [], sangrias: [], ...extra }) as unknown as RelatorioDiario
+  const antigo: Fechamento = { ...fechamento(), sangrias: [{ valor: 40, motivo: 'gás' }], marmitas: [{ prato: 'Bife', quantidade: 3 }, { prato: 'Frango', quantidade: 9 }] }
+
+  it('sangrias: as do relatório mais os vales, com o PIX do patrão fora do total', () => {
+    const sangrias: RelatorioDiario['sangrias'] = [
+      { valor: 20.1, motivo: 'gelo', tipo: 'compra' },
+      { valor: 80, motivo: 'pão', tipo: 'pix' },
+      { valor: 70.2, motivo: 'diária', tipo: 'pagamento' },
+    ]
+    const dia = resumoDoDia(rel({ sangrias }), [antigo], [{ funcionario: 'Neto', valor: 50, observacao: '' }])
+    expect(dia.sangrias.map((s) => s.motivo)).toEqual(['gelo', 'diária'])
+    expect([dia.totalSangrias, dia.totalPix]).toEqual([140.3, 80])
+  })
+
+  it('dias antigos: as sangrias e as marmitas que ficavam no fechamento', () => {
+    const dia = resumoDoDia(rel(), [antigo], [])
+    expect([dia.sangrias[0].motivo, dia.totalSangrias, dia.marmitas]).toEqual(['gás', 40, 12])
+    expect(dia.pratos).toEqual([['Frango', 9], ['Bife', 3]])
+    expect(resumoDoDia(rel({ marmitas: [{ prato: 'Peixe', quantidade: 2 }] }), [antigo], []).marmitas).toBe(2) // contou no relatório: vale ele
+  })
+
+  it('vendas só quando o total do LC foi informado; o autor só quando foi outra pessoa', () => {
+    expect(resumoDoDia(rel(), [fechamento()], []).vendas).toBeNull()
+    expect(resumoDoDia(rel(), [], []).vendas).toBeNull()
+    const comVendas = { ...fechamento(), totalVendasLC: 4000, responsavel: 'Diogo' }
+    expect(resumoDoDia(rel({ responsavel: 'Diogo' }), [comVendas], [])).toMatchObject({ vendas: 4735.5, outroAutor: '' })
+    expect(resumoDoDia(rel({ responsavel: 'Neto' }), [comVendas], []).outroAutor).toBe('Neto')
   })
 })
 
