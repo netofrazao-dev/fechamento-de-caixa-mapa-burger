@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ErroAmigavel, mensagemErro } from './erros'
+import { ErroAmigavel, mensagemErro, mensagemErroDepoisDeCopiar } from './erros'
 
 describe('mensagens de erro', () => {
   it('traduz os erros mais comuns do banco e da internet', () => {
@@ -9,6 +9,12 @@ describe('mensagens de erro', () => {
     expect(mensagemErro({ code: '23514', message: 'violates check constraint suprimento_obs' })).toMatch(/suprimento precisa/)
     expect(mensagemErro(new ErroAmigavel('Pronto.'))).toBe('Pronto.')
     expect(mensagemErro(null, 'Padrão.')).toBe('Padrão.')
+  })
+
+  it('copiou a mensagem e não conseguiu salvar: diz as duas coisas, sem "nada foi salvo"', () => {
+    expect(mensagemErroDepoisDeCopiar({ message: 'Failed to fetch' }, 'Não consegui salvar.')).toBe(
+      'A mensagem foi copiada, mas não deu para salvar tudo. Sem conexão com a internet. Confira a conexão e tente de novo.',
+    )
   })
 
   it('arquivo da versão antiga (depois de atualizar o sistema) não aparece como "sem internet"', () => {

@@ -1,13 +1,24 @@
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import type { ConsumoItem, Fechamento, RelatorioDiario, Sangria, StatusFechamento } from '../types/fechamento'
-import { agregarVendasPorPrato, formatarMoeda, STATUS_LABEL, totalMarmitas, totalVendasDoDia, vendasDoBrendi } from './calculations'
+import { formatarMoeda, STATUS_LABEL, totalMarmitas, totalVendasDoDia, vendasDoBrendi } from './calculations'
 import { plural, semAcento } from './texto'
 import { descricaoVale, infoTipoSangria, resumoSangrias, tipoDaSangria, type RetiradasPeriodo, type ValeDaSangria } from './sangrias'
 import { centralizar, COLUNAS_RECIBO, linhaComValor, quebrarTexto, separadorTexto } from './reciboTexto'
 import { LOGO_MAPA_BURGER_JPEG } from './brand'
 import { compartilharOuBaixar, tituloDoArquivo, type ResultadoEntrega } from './arquivos'
-import { formasDePagamento, notaDinheiroGaveta, resumoDoMes, situacaoDoCaixa, vendasDoPeriodo, type ItemPagamento, type ResumoPessoa } from './relatorioResumo'
+import {
+  formasDePagamento,
+  notaDinheiroGaveta,
+  outroAutor,
+  resumoDoDia,
+  resumoDoMes,
+  situacaoDoCaixa,
+  vendasDoPeriodo,
+  vendasDosFechamentos,
+  type ItemPagamento,
+  type ResumoPessoa,
+} from './relatorioResumo'
 
 function formatarData(iso: string): string {
   const [ano, mes, dia] = iso.split('-')
@@ -113,11 +124,6 @@ class ReciboTermico {
     return doc
   }
 
-}
-
-/** Quem fez o relatório, quando não foi a mesma pessoa que fechou o caixa. */
-function outroAutor(rel: RelatorioDiario, fechamentos: Fechamento[]): string {
-  return fechamentos.some((f) => f.responsavel === rel.responsavel) ? '' : rel.responsavel
 }
 
 /** Escreve o bloco completo de um fechamento (LC, Brendi, Resultado) no recibo. */
@@ -317,13 +323,6 @@ export interface LinhaRelatorioMensal {
   totalCaixaDia: number
   totalSistemaDia: number
   diferencaFinalDia: number
-}
-
-/** Total de vendas de vários fechamentos (null se algum não tem o total de vendas do LC). */
-function vendasDosFechamentos(fechamentos: Fechamento[]): number | null {
-  if (fechamentos.length === 0) return null
-  const valores = fechamentos.map((f) => totalVendasDoDia(f))
-  return valores.some((v) => v === null) ? null : somaCentavos(valores as number[])
 }
 
 function somaCentavos(valores: number[]): number {
@@ -1144,10 +1143,10 @@ async function montarPdfWhatsApp(params: ParamsWhatsApp): Promise<{ doc: jsPDF; 
   const dataLonga = `${DIAS_SEMANA[diaSemanaNumero(rel.data)]}, ${formatarData(rel.data)}`
   const noite = rel.turno === 'noite'
   const nomeRelatorio = noite ? 'Relatório da noite' : 'Relatório do dia'
-  const autor = outroAutor(rel, fechamentos)
+  const dia = resumoDoDia(rel, fechamentos, vales)
   const quem = [
     ...fechamentos.filter((f) => f.responsavel).map((f) => `caixa fechado por ${f.responsavel}`),
-    ...(autor ? [`relatório feito por ${autor}`] : []),
+    ...(dia.outroAutor ? [`relatório feito por ${dia.outroAutor}`] : []),
   ]
   let y = cabecalhoComLogo(doc, margem, nomeRelatorio, [dataLonga, ...quem].join(' · '))
 
@@ -1157,34 +1156,20 @@ async function montarPdfWhatsApp(params: ParamsWhatsApp): Promise<{ doc: jsPDF; 
   }
 
   // ---------- Página 1: resumo ----------
-  const diferenca = somaCentavos(fechamentos.map((f) => f.resultado.diferencaFinal))
-  const ajuste = somaCentavos(fechamentos.map((f) => f.resultado.ajusteAplicado))
-  // As sangrias agora são lançadas no relatório; fechamentos antigos podem ter as suas.
-  // Compras, pagamentos e vales saíram do caixa; o PIX do patrão fica fora do total.
-  const sangriasDoFechamento = fechamentos.flatMap((f) => f.sangrias)
-  const resumoRel = resumoSangrias(rel.sangrias, vales)
-  const sangriasCaixaRel = [...resumoRel.compras, ...resumoRel.pagamentos]
-  const sangrias = sangriasCaixaRel.length > 0 ? sangriasCaixaRel : sangriasDoFechamento
-  const totalSangrias = somaCentavos([...sangrias.map((s) => s.valor), resumoRel.totalVales])
-  // Marmitas: contadas no relatório do dia (dias antigos: no fechamento).
-  const marmitasDoDia = rel.marmitas?.length ? [{ marmitas: rel.marmitas }] : fechamentos
-  const marmitas = marmitasDoDia.reduce((acc, f) => acc + totalMarmitas(f.marmitas), 0)
-
   if (fechamentos.length === 0) {
     y = faixaSituacao(doc, margem, y, larguraUtil, 'SEM FECHAMENTO DE CAIXA', null, 'O fechamento de caixa deste dia não foi salvo no sistema.')
   } else {
-    const s = situacaoDoCaixa(diferenca, ajuste)
+    const s = situacaoDoCaixa(dia.diferenca, dia.ajuste)
     y = faixaSituacao(doc, margem, y, larguraUtil, s.titulo, s.status, s.frase)
   }
 
   // Os totais do caixa e do sistema ficam só na conferência (página 2), do jeito que foram preenchidos.
   // Total de vendas do dia = "Total de vendas" do LC + vendas do Brendi (só quando o do LC foi informado).
-  const vendasDoDia = vendasDosFechamentos(fechamentos)
   const cards = [
-    ...(vendasDoDia !== null ? [{ label: noite ? 'Total de vendas da noite' : 'Total de vendas do dia', valor: formatarMoeda(vendasDoDia) }] : []),
+    ...(dia.vendas !== null ? [{ label: noite ? 'Total de vendas da noite' : 'Total de vendas do dia', valor: formatarMoeda(dia.vendas) }] : []),
     // À noite não se contam marmitas.
-    ...(noite ? [] : [{ label: 'Marmitas vendidas', valor: String(marmitas || rel.quantidadeVendida || 0) }]),
-    { label: 'Retiradas (sangrias)', valor: formatarMoeda(totalSangrias) },
+    ...(noite ? [] : [{ label: 'Marmitas vendidas', valor: String(dia.marmitas || rel.quantidadeVendida || 0) }]),
+    { label: 'Retiradas (sangrias)', valor: formatarMoeda(dia.totalSangrias) },
   ]
   const larguraCard = (larguraUtil - (cards.length - 1) * 4) / cards.length
   cards.forEach((c, i) =>
@@ -1217,18 +1202,18 @@ async function montarPdfWhatsApp(params: ParamsWhatsApp): Promise<{ doc: jsPDF; 
   // Destaques do dia
   const destaques: string[] = []
   const listaSangrias = (l: Sangria[]) => l.map((s) => `${s.motivo || 'sem motivo'} (${formatarMoeda(s.valor)})`).join('; ')
-  if (sangrias.length > 0 || vales.length > 0) {
-    const g = resumoSangrias(sangrias)
+  if (dia.sangrias.length > 0 || vales.length > 0) {
+    const g = resumoSangrias(dia.sangrias)
     const partes = [
       g.compras.length ? `compras: ${listaSangrias(g.compras)}` : '',
       g.pagamentos.length ? `pagamentos: ${listaSangrias(g.pagamentos)}` : '',
       vales.length ? `vales: ${vales.map((v) => `${v.funcionario} (${formatarMoeda(v.valor)})`).join('; ')}` : '',
     ].filter(Boolean)
-    destaques.push(`Retiradas do caixa (sangrias): ${formatarMoeda(totalSangrias)} — ${partes.join(' · ')}.`)
+    destaques.push(`Retiradas do caixa (sangrias): ${formatarMoeda(dia.totalSangrias)} — ${partes.join(' · ')}.`)
   }
-  if (resumoRel.pix.length > 0) {
+  if (dia.pix.length > 0) {
     destaques.push(
-      `Compras no PIX do patrão (não saíram do caixa, fora do total de sangrias): ${formatarMoeda(resumoRel.totalPix)} — ${listaSangrias(resumoRel.pix)}.`,
+      `Compras no PIX do patrão (não saíram do caixa, fora do total de sangrias): ${formatarMoeda(dia.totalPix)} — ${listaSangrias(dia.pix)}.`,
     )
   }
   for (const f of fechamentos) {
@@ -1259,11 +1244,10 @@ async function montarPdfWhatsApp(params: ParamsWhatsApp): Promise<{ doc: jsPDF; 
   y = listaComMarcadores(doc, destaques, margem, y + 1, larguraUtil, quebra)
   y += 3
 
-  const vendasPorPrato = agregarVendasPorPrato(marmitasDoDia)
-  if (vendasPorPrato.length > 0) {
-    garantir(22 + vendasPorPrato.length * 6)
+  if (dia.pratos.length > 0) {
+    garantir(22 + dia.pratos.length * 6)
     y = tituloSecaoPdf(doc, 'Marmitas vendidas por prato', y, margem, larguraUtil)
-    y = tabelaPratos(doc, vendasPorPrato, margem, y)
+    y = tabelaPratos(doc, dia.pratos, margem, y)
   }
 
   // ---------- Detalhes para conferência ----------
@@ -1456,8 +1440,8 @@ async function montarPdfWhatsApp(params: ParamsWhatsApp): Promise<{ doc: jsPDF; 
 
   // Tabela das sangrias do relatório (as do fechamento antigo já saíram na parte do caixa) + vales do dia.
   const linhasSangria: [string, string, number][] = [
-    ...(sangriasCaixaRel.length > 0 && !mesmasSangrias(sangriasCaixaRel, sangriasDoFechamento)
-      ? sangriasCaixaRel.map((s): [string, string, number] => [infoTipoSangria(tipoDaSangria(s)).rotulo, s.motivo || '—', s.valor])
+    ...(dia.sangriasDoRelatorio.length > 0 && !mesmasSangrias(dia.sangriasDoRelatorio, dia.sangriasDoFechamento)
+      ? dia.sangriasDoRelatorio.map((s): [string, string, number] => [infoTipoSangria(tipoDaSangria(s)).rotulo, s.motivo || '—', s.valor])
       : []),
     ...vales.map((v): [string, string, number] => ['Vale', descricaoVale(v).replace(/^Vale — /, ''), v.valor]),
   ]
@@ -1478,15 +1462,15 @@ async function montarPdfWhatsApp(params: ParamsWhatsApp): Promise<{ doc: jsPDF; 
     y = finalY(doc) + 6
   }
 
-  if (resumoRel.pix.length > 0) {
+  if (dia.pix.length > 0) {
     garantir(25)
     y = tituloSecaoPdf(doc, 'Compras no PIX do patrão (não saem do caixa)', y, margem, larguraUtil)
     autoTable(doc, {
       startY: y,
       margin: { left: margem, right: margem },
       head: [['O que foi comprado', { content: 'Valor', styles: { halign: 'right' } }]],
-      body: resumoRel.pix.map((s) => [s.motivo || '—', formatarMoeda(s.valor)]),
-      foot: [['Total no PIX (fora do total de sangrias)', { content: formatarMoeda(resumoRel.totalPix), styles: { halign: 'right' } }]],
+      body: dia.pix.map((s) => [s.motivo || '—', formatarMoeda(s.valor)]),
+      foot: [['Total no PIX (fora do total de sangrias)', { content: formatarMoeda(dia.totalPix), styles: { halign: 'right' } }]],
       styles: { fontSize: 9, cellPadding: 1.4 },
       headStyles: { fillColor: [37, 99, 235] },
       footStyles: { fillColor: [235, 242, 254], textColor: [0, 0, 0], fontStyle: 'bold' },

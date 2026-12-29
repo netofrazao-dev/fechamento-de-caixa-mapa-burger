@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { arredondarCentavos, lerMoeda, sanitizarDigitacao, textoFormatado, textoParaEdicao } from '../lib/moeda'
 
@@ -42,7 +42,21 @@ export default function CampoMoeda({
 
   const texto = editando ?? textoFormatado(value)
 
+  /**
+   * Ao entrar no campo, o texto todo fica selecionado (o que for digitado entra no lugar dele). É no
+   * próximo quadro, porque o clique ainda põe o cursor onde tocou. Num aparelho lento a primeira tecla
+   * pode vir antes: aí seleciona nela, e não depois (apagaria o começo do número).
+   */
+  const porSelecionar = useRef(false)
+  function selecionar(campo: HTMLInputElement) {
+    // select() também puxa o foco: sem conferir, dois campos tocados em seguida ficavam "roubando"
+    // o foco um do outro (e o que foi digitado se perdia).
+    if (porSelecionar.current && document.activeElement === campo) campo.select()
+    porSelecionar.current = false
+  }
+
   function digitar(bruto: string) {
+    porSelecionar.current = false
     const limpo = sanitizarDigitacao(bruto)
     setEditando(limpo)
     const n = lerMoeda(limpo)
@@ -90,15 +104,12 @@ export default function CampoMoeda({
           className={`campo-dinheiro w-full min-w-0 px-2 ${altura} text-sm text-right tabular-nums outline-none bg-transparent placeholder:text-gray-300 dark:placeholder:text-gray-600 disabled:text-gray-400`}
           value={texto}
           onFocus={(e) => {
-            setEditando(textoParaEdicao(value))
-            // Seleciona o texto no próximo quadro, mas só se o campo ainda estiver em foco:
-            // select() também puxa o foco, e sem essa conferência dois campos tocados em
-            // seguida ficavam "roubando" o foco um do outro (e o que foi digitado se perdia).
             const campo = e.currentTarget
-            requestAnimationFrame(() => {
-              if (document.activeElement === campo) campo.select()
-            })
+            setEditando(textoParaEdicao(value))
+            porSelecionar.current = true
+            requestAnimationFrame(() => selecionar(campo))
           }}
+          onKeyDown={(e) => selecionar(e.currentTarget)}
           onBlur={() => setEditando(null)}
           onChange={(e) => digitar(e.target.value)}
         />

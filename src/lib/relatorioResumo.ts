@@ -2,10 +2,55 @@
  * Textos e contas dos relatórios em linguagem simples (pra quem não usa o
  * sistema no dia a dia entender: patrões, contador).
  */
-import type { Fechamento, StatusFechamento } from '../types/fechamento'
-import { formatarMoeda, totalVendasDoDia } from './calculations'
+import type { Fechamento, RelatorioDiario, StatusFechamento } from '../types/fechamento'
+import { agregarVendasPorPrato, formatarMoeda, totalMarmitas, totalVendasDoDia } from './calculations'
+import { resumoSangrias, type ValeDaSangria } from './sangrias'
 import { plural } from './texto'
 import { normalizarNome, somarValores } from './vales'
+
+/** Quem fez o relatório, quando não foi a mesma pessoa que fechou o caixa ('' = foi a mesma). */
+export function outroAutor(rel: Pick<RelatorioDiario, 'responsavel'>, fechamentos: Fechamento[]): string {
+  return fechamentos.some((f) => f.responsavel === rel.responsavel) ? '' : rel.responsavel
+}
+
+/** Total de vendas de vários fechamentos (null se algum não tem o total de vendas do LC). */
+export function vendasDosFechamentos(fechamentos: Fechamento[]): number | null {
+  if (fechamentos.length === 0) return null
+  const valores = fechamentos.map((f) => totalVendasDoDia(f))
+  return valores.some((v) => v === null) ? null : somarValores(valores as number[])
+}
+
+/** Os números do dia que vão para o WhatsApp: o PDF e a mensagem escrita usam estes mesmos. */
+export function resumoDoDia(rel: RelatorioDiario, fechamentos: Fechamento[], vales: ValeDaSangria[]) {
+  // As sangrias são lançadas no relatório; fechamentos antigos podem ter as suas.
+  // Compras, pagamentos e vales saíram do caixa; o PIX do patrão fica fora do total.
+  const sangriasDoFechamento = fechamentos.flatMap((f) => f.sangrias)
+  const { compras, pagamentos, pix, totalPix, totalVales } = resumoSangrias(rel.sangrias, vales)
+  const sangriasDoRelatorio = [...compras, ...pagamentos]
+  const sangrias = sangriasDoRelatorio.length > 0 ? sangriasDoRelatorio : sangriasDoFechamento
+  // Marmitas: contadas no relatório do dia (dias antigos: no fechamento).
+  const contagens = rel.marmitas?.length ? [{ marmitas: rel.marmitas }] : fechamentos
+  return {
+    outroAutor: outroAutor(rel, fechamentos),
+    /** O que sobrou (+) ou faltou (-) no caixa, já com o ajuste manual. */
+    diferenca: somarValores(fechamentos.map((f) => f.resultado.diferencaFinal)),
+    ajuste: somarValores(fechamentos.map((f) => f.resultado.ajusteAplicado)),
+    /** null = o total de vendas do LC não foi informado (dias antigos). */
+    vendas: vendasDosFechamentos(fechamentos),
+    /** Compras e pagamentos feitos com dinheiro do caixa. */
+    sangrias,
+    sangriasDoRelatorio,
+    sangriasDoFechamento,
+    /** Compras + pagamentos + vales. */
+    totalSangrias: somarValores([...sangrias.map((s) => s.valor), totalVales]),
+    /** Compras no PIX do patrão: só registradas, não saíram do caixa. */
+    pix,
+    totalPix,
+    /** Marmitas de cada prato, do mais vendido para o menos vendido. */
+    pratos: agregarVendasPorPrato(contagens),
+    marmitas: contagens.reduce((acc, x) => acc + totalMarmitas(x.marmitas), 0),
+  }
+}
 
 export interface ItemPagamento {
   rotulo: string

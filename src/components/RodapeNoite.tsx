@@ -4,10 +4,12 @@ import { podeCompartilharArquivos } from '../lib/arquivos'
 import { formatarMoeda, STATUS_LABEL } from '../lib/calculations'
 import type { AbaNoite } from '../lib/noite'
 import { useChegou } from '../lib/useChegou'
+import type { SituacaoCopia } from '../lib/useCopia'
 import type { FormFechamento } from '../lib/useFormFechamento'
 import type { FormRelatorio } from '../lib/useFormRelatorio'
 import type { ResultadoCalculado } from '../types/fechamento'
 import type { AcaoNoite } from './EnviarNoite'
+import { AvisoCopia, BotaoCopiar } from './MensagemEscrita'
 import { AvisoConflitos, LinhaChegou } from './StatusSincronia'
 
 const COR_STATUS = {
@@ -37,8 +39,13 @@ interface Props {
   confirmar: AcaoNoite | null
   textoEnviar: string
   jaEnviado: boolean
+  /** Como ficou a cópia da mensagem escrita. */
+  copia: SituacaoCopia
+  /** Ainda está chegando alguma coisa que vai na mensagem. */
+  buscandoMensagem: boolean
   onIr: (aba: AbaNoite) => void
   onEnviar: () => void
+  onCopiar: () => void
   onCorrigir: () => void
   onConfirmar: (acao: AcaoNoite) => void
 }
@@ -67,7 +74,7 @@ export default function RodapeNoite(p: Props) {
             <ResultadoCurto resultado={f.resultado} faltaSistema={p.faltaSistema} />
           </p>
         )}
-        <div className={`space-y-2 lg:shrink-0 xl:w-80 ${enviando && confirmar ? 'lg:w-80' : 'lg:w-64'}`}>
+        <div className={`space-y-2 lg:shrink-0 ${enviando ? 'lg:w-96' : 'lg:w-64 xl:w-80'}`}>
           {enviando ? (
             <Enviar {...p} />
           ) : ladoALado ? (
@@ -99,8 +106,8 @@ function Seguinte({ disabled, onClick, children }: { disabled?: boolean; onClick
   )
 }
 
-/** Os botões da aba Enviar: começar, confirmar ou salvar e enviar. */
-function Enviar({ vazia, buscando, confirmar, etapa, textoEnviar, jaEnviado, onIr, onEnviar, onCorrigir, onConfirmar }: Props) {
+/** Os botões da aba Enviar: começar, confirmar ou entregar (a mensagem escrita e o PDF). */
+function Enviar({ vazia, buscando, confirmar, etapa, textoEnviar, jaEnviado, copia, buscandoMensagem, onIr, onEnviar, onCopiar, onCorrigir, onConfirmar }: Props) {
   if (vazia) {
     return (
       <Seguinte disabled={buscando} onClick={() => onIr('fechamento')}>
@@ -111,13 +118,20 @@ function Enviar({ vazia, buscando, confirmar, etapa, textoEnviar, jaEnviado, onI
   if (confirmar) return <EstaCerto acao={confirmar} onCorrigir={onCorrigir} onConfirmar={() => onConfirmar(confirmar)} />
   return (
     <>
-      <button type="button" disabled={etapa !== null} onClick={onEnviar} className={`${jaEnviado ? 'botao-secundario' : 'botao-primario'} ${BOTAO} w-full`}>
-        <Send size={16} aria-hidden />
-        {etapa === 'salvando' ? 'Salvando...' : etapa === 'gerando' ? 'Gerando o PDF...' : textoEnviar}
-      </button>
-      <p className="text-center text-xs text-gray-600 dark:text-gray-300">
-        {podeCompartilharArquivos() ? 'Abre a lista de aplicativos: escolha o WhatsApp.' : 'Baixa o PDF, para você anexar no WhatsApp.'}
-      </p>
+      <div className="flex gap-2">
+        <BotaoCopiar copia={copia} disabled={etapa !== null || buscandoMensagem} onClick={onCopiar} className={`${BOTAO} flex-1`} />
+        <button type="button" disabled={etapa !== null} onClick={onEnviar} className={`${jaEnviado ? 'botao-secundario' : 'botao-primario'} ${BOTAO} flex-1`}>
+          <Send size={16} aria-hidden />
+          {etapa === 'salvando' ? 'Salvando...' : etapa === 'gerando' ? 'Gerando o PDF...' : textoEnviar}
+        </button>
+      </div>
+      <AvisoCopia copia={copia} salvando={etapa === 'salvando'}>
+        {buscandoMensagem
+          ? 'Buscando tudo o que vai na mensagem...'
+          : podeCompartilharArquivos()
+            ? 'Enviar manda o PDF: escolha o WhatsApp na lista.'
+            : 'Enviar baixa o PDF, para você anexar no WhatsApp.'}
+      </AvisoCopia>
     </>
   )
 }
@@ -138,7 +152,7 @@ function EstaCerto({ acao, onCorrigir, onConfirmar }: { acao: AcaoNoite; onCorri
           Vou corrigir
         </button>
         <button type="button" disabled={!liberado} onClick={onConfirmar} className={`botao-primario ${BOTAO} flex-1`}>
-          {acao === 'salvar' ? 'Está certo, salvar' : 'Está certo, enviar'}
+          Está certo, {acao}
         </button>
       </div>
     </div>

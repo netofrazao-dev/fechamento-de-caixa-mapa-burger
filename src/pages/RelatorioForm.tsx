@@ -5,6 +5,7 @@ import CamposRelatorio from '../components/CamposRelatorio'
 import DadosDoFechamento from '../components/DadosDoFechamento'
 import EscolhaResponsavel from '../components/EscolhaResponsavel'
 import { CampoDia, RodapeFormulario } from '../components/FormularioAvulso'
+import MensagemEscrita, { AvisoCopia, BotaoCopiar } from '../components/MensagemEscrita'
 import MiniaturasPrints from '../components/MiniaturasPrints'
 import Secao from '../components/Secao'
 import { BotaoExcluir, CaixaErro } from '../components/Avisos'
@@ -14,8 +15,9 @@ import { useAuth } from '../lib/auth'
 import { comMarmitasDoRelatorio, formatarMoeda, totalMarmitas } from '../lib/calculations'
 import { formatarDataBr } from '../lib/datas'
 import { chaveRelatorioDoDia, DOC_RELATORIO } from '../lib/documentos'
-import { ErroAmigavel, mensagemErro } from '../lib/erros'
+import { ErroAmigavel, mensagemErro, mensagemErroDepoisDeCopiar } from '../lib/erros'
 import { buscarPrintsDoFechamento, listarFechamentos } from '../lib/fechamentoService'
+import { mensagemDoDia } from '../lib/mensagemWhatsApp'
 import { ehReferenciaFoto, textoJuntou } from '../lib/mesclagem'
 import { ROTAS } from '../lib/navegacao'
 import { comValoresDoFechamento, linkDaNoite, relatorioDoConteudo } from '../lib/noite'
@@ -28,6 +30,7 @@ import { localNavegador } from '../lib/sincroniaSupabase'
 import { plural } from '../lib/texto'
 import { diaDoTurno, DO_TURNO, hojeDaLoja, parametroTurno, turnoDoFormulario } from '../lib/turno'
 import { useAtualizarAoVoltar, useEsquecerAvisoDaNavegacao } from '../lib/useAtualizarAoVoltar'
+import { useCopia } from '../lib/useCopia'
 import { useFormRelatorio } from '../lib/useFormRelatorio'
 import { usePrintsDoFechamento } from '../lib/usePrintsDoFechamento'
 import { useProdutosEstoque } from '../lib/useProdutosEstoque'
@@ -35,6 +38,7 @@ import { dataValida } from '../lib/vales'
 import type { Fechamento } from '../types/fechamento'
 
 const AOS_RELATORIOS = { para: ROTAS.relatorios, texto: 'Voltar aos relatórios' }
+const BOTAO = 'flex min-h-12 items-center justify-center gap-2 text-sm'
 
 /**
  * Relatório salvo (de qualquer dia) e dias antigos da manhã.
@@ -127,6 +131,21 @@ export default function RelatorioForm() {
   }, [data, dataMudou, id, turno])
   const outroId = dataMudou && outroNaData?.data === data ? outroNaData.id : null
 
+  // O botão laranja é sempre o próximo passo: Salvar e, com tudo salvo, PDF WhatsApp.
+  const tudoSalvo = jaSalvo && !sinc.estado.pendente
+
+  /** O relatório escrito, para colar no WhatsApp (null = sem o fechamento ou os vales do dia, que vão nele). */
+  const mensagem =
+    fechamentoAtual && !fechamentoAtual.erro && form.vales && !form.erroVales
+      ? mensagemDoDia({
+          relatorio: relatorioDoConteudo(comValoresDoFechamento(c, fDia), turno, null),
+          fechamentos: comMarmitasDoRelatorio(fDia ? [fDia] : [], [c]),
+          vales: form.vales,
+          produtosEstoque: data < hojeDaLoja() ? null : produtos.nomes,
+        })
+      : null
+  const copia = useCopia(mensagem)
+
   function mostrarAlertas() {
     requestAnimationFrame(() => alertasRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
   }
@@ -150,32 +169,33 @@ export default function RelatorioForm() {
     navigate(`/relatorios/novo?data=${dia}${parametroTurno(turno)}`, { replace: true })
   }
 
+  /** false = falta arrumar alguma coisa antes de gravar (o motivo já está na tela). */
+  function podeGravar() {
+    // Relatório novo precisa do nome (os antigos, já salvos sem nome, continuam podendo ser corrigidos).
+    if (dataValida(data) && !jaSalvo && !quemFez.trim()) {
+      setFaltaNome(true)
+      requestAnimationFrame(() => responsavelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
+      return false
+    }
+    const motivo = !dataValida(data)
+      ? 'Informe uma data válida.'
+      : sangriaSemMotivo(sangrias)
+        ? 'Toda sangria (compra, pagamento ou PIX) com valor precisa ter um motivo escrito.'
+        : outroId
+          ? `Já existe um relatório ${DO_TURNO[turno]} de ${formatarDataBr(data)}. Troque a data ou abra o relatório desse dia.`
+          : null
+    if (!motivo) return true
+    setErro(motivo)
+    mostrarAlertas()
+    return false
+  }
+
   /** Confere e grava o relatório. null = não gravou (o motivo já está na tela). */
-  async function gravar() {
+  async function gravar(jaCopiou = false) {
     if (salvandoRef.current) return null
     setErro(null)
     setInfo(null)
-    if (!dataValida(data)) {
-      setErro('Informe uma data válida.')
-      mostrarAlertas()
-      return null
-    }
-    // Relatório novo precisa do nome (os antigos, já salvos sem nome, continuam podendo ser corrigidos).
-    if (!jaSalvo && !quemFez.trim()) {
-      setFaltaNome(true)
-      requestAnimationFrame(() => responsavelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
-      return null
-    }
-    if (sangriaSemMotivo(sangrias)) {
-      setErro('Toda sangria (compra, pagamento ou PIX) com valor precisa ter um motivo escrito.')
-      mostrarAlertas()
-      return null
-    }
-    if (outroId) {
-      setErro(`Já existe um relatório ${DO_TURNO[turno]} de ${formatarDataBr(data)}. Troque a data ou abra o relatório desse dia.`)
-      mostrarAlertas()
-      return null
-    }
+    if (!podeGravar()) return null
     salvandoRef.current = true
     setSalvando(true)
     try {
@@ -183,7 +203,7 @@ export default function RelatorioForm() {
       const r = await sinc.salvar((x) => comValoresDoFechamento(x, fDia))
       return { id: r.registro.id, aviso: textoJuntou(r.juntou, r.conflitos) }
     } catch (e) {
-      setErro(mensagemErro(e, 'Não consegui salvar o relatório.'))
+      setErro((jaCopiou ? mensagemErroDepoisDeCopiar : mensagemErro)(e, 'Não consegui salvar o relatório.'))
       mostrarAlertas()
       return null
     } finally {
@@ -193,6 +213,7 @@ export default function RelatorioForm() {
   }
 
   async function salvar() {
+    copia.limparAviso()
     const r = await gravar()
     if (!r) return
     if (!editando) {
@@ -225,7 +246,29 @@ export default function RelatorioForm() {
     }
   }
 
+  async function copiarMensagem() {
+    if (salvandoRef.current) return
+    copia.limparAviso()
+    setErro(null)
+    setInfo(null)
+    if (!tudoSalvo && !podeGravar()) return
+    // Confere o fechamento e os vales: se mudaram agora há pouco, a tela avisa que a mensagem mudou.
+    setVersaoDia((v) => v + 1)
+    form.onValesMudou({})
+    if (!mensagem) {
+      setErro('Não consegui buscar o fechamento e os vales do dia, e eles vão na mensagem. Confira a internet e toque de novo em Copiar mensagem.')
+      mostrarAlertas()
+      return
+    }
+    // Antes de salvar: o iPhone só deixa copiar logo depois do toque.
+    const copiou = await copia.copiar(mensagem)
+    if (tudoSalvo) return
+    const r = await gravar(copiou)
+    if (r) setInfo({ texto: `Relatório salvo.${r.aviso ? ` ${r.aviso}` : ''}`, salvo: true })
+  }
+
   async function imprimir() {
+    copia.limparAviso()
     setErro(null)
     setProcessando(true)
     try {
@@ -244,6 +287,7 @@ export default function RelatorioForm() {
   }
 
   async function baixarPdfWhatsApp() {
+    copia.limparAviso()
     setErro(null)
     setProcessando(true)
     try {
@@ -301,8 +345,6 @@ export default function RelatorioForm() {
   // A noite de hoje, para quem está no caixa, é sempre na tela da noite (com o fechamento e o envio juntos).
   if (editando && papel === 'noite' && registro?.data === hojeDaLoja()) return <Navigate to={linkDaNoite('relatorio', registro.data)} replace />
 
-  // O botão laranja é sempre o próximo passo: Salvar e, com tudo salvo, PDF WhatsApp.
-  const tudoSalvo = jaSalvo && !sinc.estado.pendente
   // Veio de outra tela: relatório recém-criado ou alterações do fechamento feitas a partir daqui.
   const avisoDaNavegacao = estadoNavegacao?.salvo
     ? tudoSalvo && `Relatório salvo.${estadoNavegacao.aviso ? ` ${estadoNavegacao.aviso}` : ''}`
@@ -314,7 +356,7 @@ export default function RelatorioForm() {
   const resumoPrints = totalPrints > 0 ? plural(totalPrints, 'print') : buscandoPrints ? 'Buscando...' : 'Nenhum print'
 
   return (
-    <Pagina rodape>
+    <Pagina rodape="alto">
       <CabecalhoPagina titulo={titulo} subtitulo="Preencha só o que aconteceu. O que ficar vazio não sai no PDF." voltar={AOS_RELATORIOS} />
 
       {avisoDaNavegacao && !info && <Aviso tom="sucesso">{avisoDaNavegacao}</Aviso>}
@@ -439,6 +481,8 @@ export default function RelatorioForm() {
         }
       />
 
+      {mensagem && <MensagemEscrita texto={mensagem} copia={copia.situacao} />}
+
       <div ref={alertasRef} className="scroll-mb-44 space-y-3 empty:hidden">
         {info && (tudoSalvo || !info.salvo) && <Aviso tom="sucesso">{info.texto}</Aviso>}
         {erro && (
@@ -473,35 +517,31 @@ export default function RelatorioForm() {
       )}
 
       <RodapeFormulario sinc={sinc}>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={imprimir}
-            disabled={processando}
-            title="PDF para impressora térmica (80mm)"
-            className="botao-secundario flex min-h-12 shrink-0 items-center justify-center gap-2 px-3.5 text-[13px]"
-          >
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+          <button type="button" onClick={imprimir} disabled={processando} title="PDF para impressora térmica (80mm)" className={`botao-secundario ${BOTAO}`}>
             <Printer size={17} aria-hidden />
             Impressão
           </button>
+          <BotaoCopiar
+            copia={copia.situacao}
+            disabled={salvando || !fechamentoAtual || !form.vales || !produtos.nomes}
+            onClick={() => void copiarMensagem()}
+            className={BOTAO}
+          />
           <button
             type="button"
             onClick={baixarPdfWhatsApp}
             disabled={processando}
             title="PDF completo para enviar no WhatsApp"
-            className={`${noite && tudoSalvo ? 'botao-primario' : 'botao-secundario'} min-h-12 flex-1 text-sm`}
+            className={`${noite && tudoSalvo ? 'botao-primario' : 'botao-secundario'} ${BOTAO}`}
           >
             {processando ? 'Gerando...' : 'PDF WhatsApp'}
           </button>
-          <button
-            type="button"
-            disabled={salvando}
-            onClick={salvar}
-            className={`${noite && tudoSalvo ? 'botao-secundario' : 'botao-primario'} min-h-12 flex-1 text-sm`}
-          >
+          <button type="button" disabled={salvando} onClick={salvar} className={`${noite && tudoSalvo ? 'botao-secundario' : 'botao-primario'} ${BOTAO}`}>
             {salvando ? 'Salvando...' : 'Salvar'}
           </button>
         </div>
+        <AvisoCopia copia={copia.situacao} salvando={salvando} />
       </RodapeFormulario>
     </Pagina>
   )

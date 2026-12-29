@@ -17,13 +17,14 @@ import type { StatusFechamento } from '../types/fechamento'
 
 /**
  * Moldura de toda tela. `larga` = listas e resumos, que aproveitam a tela do computador; sem isso
- * a tela fica na largura boa de ler e preencher. `rodape` = tem botões presos embaixo.
+ * a tela fica na largura boa de ler e preencher. `rodape` = tem botões presos embaixo ('alto' = em
+ * duas linhas no celular).
  */
-export function Pagina({ larga, rodape, children }: { larga?: boolean; rodape?: boolean; children: ReactNode }) {
+export function Pagina({ larga, rodape, children }: { larga?: boolean; rodape?: boolean | 'alto'; children: ReactNode }) {
   return (
     <main
       className={`mx-auto max-w-2xl space-y-3 p-4 lg:px-8 lg:pt-7 ${larga ? 'lg:max-w-6xl lg:space-y-4' : 'lg:max-w-3xl'} ${
-        rodape ? 'pb-44 lg:pb-32' : 'pb-24 lg:pb-12'
+        rodape === 'alto' ? 'pb-60 md:pb-48 lg:pb-36' : rodape ? 'pb-44 lg:pb-32' : 'pb-24 lg:pb-12'
       }`}
     >
       {children}

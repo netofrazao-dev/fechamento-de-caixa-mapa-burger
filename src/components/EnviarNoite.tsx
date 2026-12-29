@@ -8,16 +8,20 @@ import type { EnvioNoite, SituacaoEnvio } from '../lib/envioNoite'
 import type { AbaNoite, ItemNoite } from '../lib/noite'
 import { printsAntigos } from '../lib/prints'
 import { resumoConsumo, resumoEstoque, resumoSecaoSangrias, sangriaSemMotivo } from '../lib/resumosRelatorio'
+import type { SituacaoCopia } from '../lib/useCopia'
 import type { FormFechamento } from '../lib/useFormFechamento'
 import type { FormRelatorio } from '../lib/useFormRelatorio'
+import { useLargo } from '../lib/useLargo'
 import { CaixaErro } from './Avisos'
 import BlocoLugar from './BlocoLugar'
 import BlocoPrints from './BlocoPrints'
 import EscolhaResponsavel from './EscolhaResponsavel'
+import MensagemEscrita from './MensagemEscrita'
 import MiniaturasPrints from './MiniaturasPrints'
 import { Aviso, CabecalhoBloco } from './ui'
 
-export type AcaoNoite = 'enviar' | 'salvar'
+/** O que a pessoa pediu: mandar o PDF, copiar a mensagem escrita ou só salvar. Os três conferem e salvam antes. */
+export type AcaoNoite = 'enviar' | 'copiar' | 'salvar'
 
 interface Props {
   f: FormFechamento
@@ -51,6 +55,10 @@ interface Props {
   dono: boolean
   /** Produtos que entram na contagem do estoque (null = ainda buscando). */
   produtosEstoque: string[] | null
+  /** O relatório escrito, para copiar e colar no WhatsApp (null = não tem nada preenchido). */
+  mensagem: string | null
+  copia: SituacaoCopia
+  jaCopiou: boolean
   onIr: (aba: AbaNoite, lugar: Lugar) => void
   onNome: (nome: string) => void
   onSalvar: () => void
@@ -63,6 +71,8 @@ export default function EnviarNoite(p: Props) {
   const { f, r, vazia, semCaixa, situacao, envio, ocupado } = p
   const nome = f.c.responsavel.trim()
   const antigos = printsAntigos(r.c)
+  const largo = useLargo()
+  const mensagem = p.mensagem && <MensagemEscrita texto={p.mensagem} copia={p.copia} />
 
   return (
     <div className="space-y-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0">
@@ -83,6 +93,7 @@ export default function EnviarNoite(p: Props) {
         )}
 
         <ResumoFechamento f={f} semCaixa={semCaixa} buscando={p.buscando} faltaSistema={p.faltaSistema} onMudar={() => p.onIr('fechamento', 'lc')} />
+        {largo && mensagem}
       </div>
       <div className="space-y-3 lg:space-y-4">
         <ResumoRelatorio r={r} quemFechou={nome} produtosEstoque={p.produtosEstoque} onIr={(lugar) => p.onIr('relatorio', lugar)} />
@@ -100,6 +111,8 @@ export default function EnviarNoite(p: Props) {
                 {antigos.length > 0 && <MiniaturasPrints prints={antigos} />}
               </BlocoPrints>
             </BlocoLugar>
+
+            {!largo && mensagem}
 
             <section className="cartao p-4 space-y-3" aria-label="Outras opções">
               <h2 className="titulo-bloco">Outras opções</h2>
@@ -163,6 +176,11 @@ function Situacao(p: Props) {
               ? `Tudo salvo e PDF baixado ${hora}. Agora é só anexar no WhatsApp.`
               : `Tudo salvo e PDF enviado ${hora}.`}
           </p>
+          {!p.jaCopiou && (
+            <p className="text-sm text-gray-700 dark:text-gray-200">
+              Quer mandar também o relatório escrito? Toque em <strong>Copiar mensagem</strong>, aqui embaixo.
+            </p>
+          )}
           <p className="text-sm font-semibold text-green-700 dark:text-green-400">Bom descanso!</p>
         </section>
       </>
@@ -210,10 +228,8 @@ function Situacao(p: Props) {
   const titulo = !perguntando
     ? 'Antes de enviar'
     : faltas.length > 0
-      ? 'Falta isto para poder salvar'
-      : perguntando === 'enviar'
-        ? 'Confira antes de enviar'
-        : 'Confira antes de salvar'
+      ? `Falta isto para poder ${perguntando === 'copiar' ? 'copiar' : 'salvar'}`
+      : `Confira antes de ${perguntando}`
   const borda = !perguntando ? '' : faltas.length > 0 ? 'ring-2 ring-red-500 dark:ring-red-700' : 'ring-2 ring-amber-500 dark:ring-amber-600'
   return (
     <>

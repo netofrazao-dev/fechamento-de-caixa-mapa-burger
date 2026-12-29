@@ -50,7 +50,8 @@ function TodaNoite() {
       'Confira e envie',
       <>
         Em <strong>Enviar</strong> aparece o resumo da noite e o que ainda falta. Toque em <strong>Salvar e enviar</strong>: salva tudo e abre a lista de
-        aplicativos, para escolher o WhatsApp. No computador, baixa o PDF para você anexar.
+        aplicativos, para escolher o WhatsApp. No computador, baixa o PDF para você anexar. Para mandar também o relatório escrito, toque em{' '}
+        <strong>Copiar mensagem</strong> e cole no WhatsApp.
       </>,
     ],
   ]
@@ -281,6 +282,19 @@ function Enviar() {
             'Está certo mesmo assim?',
             <>
               Uma noite sem nada no relatório, por exemplo: toque em <strong>Está certo, enviar</strong>.
+            </>,
+          ],
+          [
+            'Mandar o relatório escrito',
+            <>
+              Toque em <strong>Copiar mensagem</strong> e cole na conversa: no celular, segure o dedo onde escreve a mensagem e toque em <strong>Colar</strong>; no
+              computador, <strong>Ctrl + V</strong>. Vai tudo escrito: o caixa, quem consumiu, as sangrias, os vales e o estoque. Os prints vão só no PDF.
+            </>,
+          ],
+          [
+            'Mandar o relatório de outro dia',
+            <>
+              Abra a noite no <strong>Histórico</strong> e toque em <strong>Relatório da noite</strong>: lá também tem o PDF e a mensagem para copiar.
             </>,
           ],
           ['Mudou alguma coisa depois de enviar?', 'A tela avisa: é só enviar de novo.'],
