@@ -60,11 +60,10 @@ migração** para salvar relatórios e fechamentos nesta versão.
 login da cozinha foi descontinuada; essa migração tira a tabela de estragos da cozinha e o papel
 "cozinha" da lista de acesso. Pode rodar mesmo sem ter rodado a v11.
 
-**K. Total de vendas:** rode `migration_v13_total_vendas.sql` (depois da v10). O fechamento ganha o campo
-**Total de vendas (LC)**: o valor "Total de vendas" que o LC mostra (ele já desconta a abertura do caixa).
-O sistema calcula **Total de vendas do dia = Total de vendas do LC + todos os valores do Brendi (com o dinheiro)** e mostra isso no
-fechamento, nos PDFs e nos resumos da semana e do mês. **Precisa dessa migração** para salvar fechamentos
-nesta versão. Fechamentos antigos ficam sem o total de vendas (aparece "—").
+**K. Total de vendas:** rode `migration_v13_total_vendas.sql` (depois da v10). O **Total de vendas** saiu do sistema
+em 30/12/2026: o fechamento, os relatórios e os resumos usam só os totais da conferência (caixa e sistema). A coluna
+`total_vendas_lc` continua no banco só para guardar o que já tinha sido preenchido (vai na cópia de segurança; o app
+não lê nem muda), e a v14 ainda pede essa migração antes.
 
 **L. Turno da noite:** rode `migration_v14_turno_noite.sql` (depois da v13). O fechamento e o relatório passam a
 ter **manhã e noite** no mesmo dia (os antigos ficam como manhã), os vales ganham o turno, e a lista de acesso
@@ -187,11 +186,11 @@ o estoque, relatório, enviar, vale). O service worker guarda só os arquivos do
 - **Relatório do dia (PDF WhatsApp):** página 1 em linguagem simples (resultado do caixa numa frase,
   como o dinheiro entrou, destaques do dia, marmitas); depois os detalhes para conferência e os prints.
   No celular, o botão abre direto o "Compartilhar" (WhatsApp).
-- **Relatório escrito (Copiar mensagem):** o mesmo dia em texto, para colar no WhatsApp além do PDF: caixa, vendas,
-  dinheiro, formas de pagamento, consumo, cortesias, sangrias, vales e estoque (`src/lib/mensagemWhatsApp.ts`). Os
+- **Relatório escrito (Copiar mensagem):** o mesmo dia em texto, para colar no WhatsApp além do PDF: caixa, dinheiro
+  (abertura e fechamento), consumo, cortesias, sangrias, vales e estoque (`src/lib/mensagemWhatsApp.ts`). Os
   números vêm do mesmo lugar que os do PDF (`resumoDoDia`, em `src/lib/relatorioResumo.ts`).
 - **Relatório do mês:** resultado, resumo em frases, comparação com o mês anterior (no mês em
-  andamento, com os mesmos dias), gráfico de vendas por dia com médias, formas de pagamento,
+  andamento, com os mesmos dias), gráfico do total do caixa por dia com médias, formas de pagamento,
   dia a dia e pratos. Botão **Enviar** no celular.
 
 ## Esqueci minha senha
@@ -204,7 +203,7 @@ Na tela de login, **Esqueci minha senha** manda um link por e-mail; o link abre
 
 ## Relatório semanal
 Menu **Resumos → Semana**: semana de segunda a domingo, comparada com a semana passada (na
-semana em andamento, com os mesmos dias), gráficos de vendas e de sobra/falta, formas de
+semana em andamento, com os mesmos dias), gráficos do total do caixa e de sobra/falta, formas de
 pagamento, pratos, dia a dia e PDF (botão Enviar no celular).
 
 ## Segurança
@@ -224,7 +223,7 @@ pagamento, pratos, dia a dia e PDF (botão Enviar no celular).
 - `npm run dev` e abra http://localhost:5173
 - **Início**: a noite de hoje e o próximo passo, o que ficou pendente e como vai o mês.
 - **Fechar o caixa**: a noite inteira (fechamento, relatório e enviar). No fechamento: Caixa LC com abertura e suprimento,
-  Brendi, conferência, total de vendas e os dois prints; o resultado aparece ao vivo e o sistema avisa antes de salvar se
+  Brendi, conferência e os dois prints; o resultado aparece ao vivo e o sistema avisa antes de salvar se
   algo parecer errado (Total LC Sistema zerado, data de outro dia, diferença grande sem observação). Valores aceitam
   vírgula ("12,50"). No relatório: consumo, cortesias, sangrias e vales e estoque; abertura, suprimento, fechamento do
   dinheiro e os prints vêm sozinhos do fechamento.

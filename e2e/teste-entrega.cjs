@@ -103,7 +103,6 @@ const relat = (extra = {}) => ({ id: uid(), data: NOITE, turno: 'noite', created
     await n.estoque('Coca KS', 12)
     await n.tela.botao('Fechamento').click()
     await n.preencher(n.campo('Total LC Sistema'), '300')
-    await n.preencher(n.campo('Total de vendas (LC)'), '300')
     await n.tela.colocarPrint(LC, PNG)
     await n.tela.print(LC).waitFor()
     const altura = await n.page.evaluate(() => window.scrollY)
@@ -139,7 +138,7 @@ const relat = (extra = {}) => ({ id: uid(), data: NOITE, turno: 'noite', created
     await n.tela.ir('Enviar')
     const caixa = await n.texto(n.page.getByRole('region', { name: 'Resumo do fechamento' }))
     const relatorio = await n.texto(n.page.getByRole('region', { name: 'Resumo do relatório' }))
-    v(/FALTOU DINHEIRO\s+R\$ 10,00/.test(caixa) && /Vendas da noite\s+R\$ 300,00/.test(caixa) && /Sangrias R\$ 32,50 · 1 vale\b/.test(relatorio) && relatorio.includes('1 de 4 contados'), 'Enviar mostra o resumo das duas partes na mesma tela')
+    v(/FALTOU DINHEIRO\s+R\$ 10,00/.test(caixa) && /Caixa\s+R\$ 290,00\s+Sistema\s+R\$ 300,00/.test(caixa) && /Sangrias R\$ 32,50 · 1 vale\b/.test(relatorio) && relatorio.includes('1 de 4 contados'), 'Enviar mostra o resumo das duas partes na mesma tela')
     lista = await n.tela.lista()
     v(!lista.includes('vale') && lista.includes(`Sem o ${BRENDI}.`) && (await n.laranja('Salvar e enviar')), 'o vale lançado sai da lista; falta o print do Brendi')
     await n.shot('96-enviar', true)
@@ -239,7 +238,6 @@ const relat = (extra = {}) => ({ id: uid(), data: NOITE, turno: 'noite', created
     await n.tela.parte('Fechamento').waitFor()
     await n.preencher(n.campo('Dinheiro no fechamento'), '300')
     await n.preencher(n.campo('Total LC Sistema'), '300')
-    await n.preencher(n.campo('Total de vendas (LC)'), '300')
     await n.tela.ir('Enviar')
     await n.tela.botao('Salvar e enviar').click()
     await n.tela.botao('Está certo, enviar').click()
@@ -408,7 +406,6 @@ const relat = (extra = {}) => ({ id: uid(), data: NOITE, turno: 'noite', created
     await n.preencher(n.campo('Dinheiro de abertura'), '150')
     await n.preencher(n.campo('Dinheiro no fechamento'), '290')
     await n.preencher(n.campo('Total LC Sistema'), '300')
-    await n.preencher(n.campo('Total de vendas (LC)'), '300')
     await n.tela.ir('Relatório')
     const secao = (nome) => n.page.getByRole('button', { name: new RegExp(`^${nome}`) })
     await secao('Consumo de funcionários').click()
@@ -453,10 +450,6 @@ Caixa fechado por Diogo
 *FALTOU R$ 10,00 NO CAIXA*
 Total do caixa: R$ 290,00
 Total do sistema: R$ 300,00
-
-*Total de vendas: R$ 300,00*
-LC: R$ 300,00
-Brendi: R$ 0,00
 
 *Dinheiro no caixa*
 Abertura: R$ 150,00
@@ -546,7 +539,6 @@ Não contado: Sprite 350ml, Água S/G 330ml`
     await r.quem('Neto').click()
     await r.preencher(r.campo('Dinheiro no fechamento'), '300')
     await r.preencher(r.campo('Total LC Sistema'), '300')
-    await r.preencher(r.campo('Total de vendas (LC)'), '300')
     await r.tela.ir('Relatório')
     await r.estoque('Coca KS', 4)
     await r.tela.ir('Enviar')

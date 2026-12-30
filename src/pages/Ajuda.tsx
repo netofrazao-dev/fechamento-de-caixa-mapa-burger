@@ -197,11 +197,7 @@ function CamposDoFechamento() {
         ]}
       />
       <Campos
-        titulo="4. Total de vendas do dia"
-        itens={[['Total de vendas (LC)', 'O valor "Total de vendas" que o LC mostra. O sistema soma com tudo do Brendi, inclusive o dinheiro.']]}
-      />
-      <Campos
-        titulo="5. Prints"
+        titulo="4. Prints"
         itens={[
           ['Print monitor LC', 'A foto ou o print da tela do LC com os totais.'],
           ['Print resumo Brendi', 'A foto ou o print do resumo do Brendi. Os dois vão no PDF.'],

@@ -20,7 +20,7 @@ function fechamentoDaFoto(): Fechamento {
       { prato: 'carne assada de panela', quantidade: 3 },
       { prato: 'parmegiana de frango', quantidade: 2 },
     ],
-    totalLCSistema: 700, totalVendasLC: 0, ajuste, suprimento: 0, suprimentoObs: '', brendiObs: '', responsavel: '',
+    totalLCSistema: 700, ajuste, suprimento: 0, suprimentoObs: '', brendiObs: '', responsavel: '',
     observacoes: 'o vale da valeria de 100 eu acabei lancando 50 por engano ao inves de 100. por isso acabou faltando 50. ai descontando, fica sobrando 1$ no caixa final.',
     resultado: calcularResultado({ lc, brendi, totalLCSistema: 700, ajuste }),
   }
@@ -40,6 +40,7 @@ describe('recibo térmico', () => {
     const linhas = textoDoPdf(doc.output())
     linhas.forEach((l) => expect(l.length).toBeLessThanOrEqual(COLUNAS_RECIBO))
     expect(linhas).toContain('PIX' + ' '.repeat(COLUNAS_RECIBO - 3 - 'R$ 392,00'.length) + 'R$ 392,00')
+    expect(linhas.find((l) => l.startsWith('TOTAL BRENDI'))).toMatch(/ R\$ 500,24$/) // 348,24 + 120 + 32, sem o dinheiro
     // Impressão enxuta: só o total de marmitas, sem a lista de pratos.
     expect(linhas.find((l) => l.startsWith('Marmitas vendidas'))).toMatch(/^Marmitas vendidas +41$/)
     expect(linhas.some((l) => l.includes('iscas de peixe') || l.includes('parmegiana'))).toBe(false)
@@ -47,14 +48,6 @@ describe('recibo térmico', () => {
     expect(linhas.find((l) => l.trim() === 'MAPA BURGER')?.startsWith(' ')).toBe(true) // centralizado com espaços
     expect(linhas).toContain('-'.repeat(COLUNAS_RECIBO)) // separador aparece como texto
     expect(linhas.join(' ')).toContain('fica sobrando 1$ no caixa final.')
-  })
-
-  it('total de vendas = "Total de vendas" do LC + todos os valores do Brendi, com o dinheiro', () => {
-    const linhas = textoDoPdf(montarReciboFechamento({ ...fechamentoDaFoto(), totalVendasLC: 650 }).output())
-    expect(linhas.find((l) => l.startsWith('Brendi (com dinheiro)'))).toMatch(/ R\$ 604,24$/) // 348,24 + 120 + 32 + 104
-    expect(linhas.find((l) => l.startsWith('TOTAL DE VENDAS'))).toMatch(/ R\$ 1\.254,24$/)
-    expect(linhas.find((l) => l.startsWith('TOTAL BRENDI'))).toMatch(/ R\$ 500,24$/)
-    linhas.forEach((l) => expect(l.length).toBeLessThanOrEqual(COLUNAS_RECIBO))
   })
 
   it('quem fechou sai no recibo; quem fez o relatório só quando foi outra pessoa', () => {

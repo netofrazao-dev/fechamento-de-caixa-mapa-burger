@@ -37,7 +37,6 @@ export const DOC_FECHAMENTO: TipoDocumento<ConteudoFechamento> = {
       sangrias: n.sangrias,
       marmitas: n.marmitas,
       totalLCSistema: n.totalLCSistema,
-      totalVendasLC: n.totalVendasLC,
       ajuste: n.ajuste,
       observacoes: n.observacoes,
       suprimento: n.suprimento,

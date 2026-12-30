@@ -4,7 +4,7 @@ import { variacao, type MetricasMes, type Variacao } from './comparacao'
 import { datasEntre, diaAnterior } from './datas'
 import { listarFechamentos } from './fechamentoService'
 import { listarDiasLojaFechada, semDiasFechados, type DiaLojaFechada } from './lojaFechadaService'
-import { resumoPorPessoa, statusPorDiferenca, vendasDoPeriodo } from './relatorioResumo'
+import { resumoPorPessoa, statusPorDiferenca } from './relatorioResumo'
 import { listarRelatorios } from './relatorioService'
 import { retiradasDoPeriodo } from './sangrias'
 import { plural } from './texto'
@@ -89,7 +89,6 @@ export function resumirPeriodo(d: DadosDoPeriodo, { inicio, fim }: Periodo, hoje
     diferenca: somarValores(linhas.map((l) => l.diferencaFinalDia)),
     mediaDia: linhas.length ? Math.round((caixa / linhas.length) * 100) / 100 : 0,
     contagem,
-    vendas: vendasDoPeriodo(d.fechamentos),
     semFechamento: semDiasFechados(inicio <= limite ? datasEntre(inicio, limite).filter((x) => !porDia.has(x)) : [], d.fechados),
     porPessoa: resumoPorPessoa(d.fechamentos),
     retiradas: retiradasDoPeriodo(d),

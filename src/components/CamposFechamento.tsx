@@ -10,7 +10,6 @@ import BlocoPrints from './BlocoPrints'
 import BrendiForm from './BrendiForm'
 import LCForm from './LCForm'
 import ResultadoCard from './ResultadoCard'
-import VendasDiaCard from './VendasDiaCard'
 
 interface Props {
   c: ConteudoFechamento
@@ -20,7 +19,7 @@ interface Props {
   faltaSistema?: boolean
 }
 
-/** Os campos do fechamento do caixa, de cima para baixo (LC, Brendi, conferência, vendas e prints). */
+/** Os campos do fechamento do caixa, de cima para baixo (LC, Brendi, conferência e prints). */
 function CamposFechamento({ c, mudar, resultado, faltaSistema }: Props) {
   const { marmitas, sangrias } = c
   return (
@@ -80,11 +79,8 @@ function CamposFechamento({ c, mudar, resultado, faltaSistema }: Props) {
           faltaSistema={faltaSistema}
         />
       </BlocoLugar>
-      <BlocoLugar lugar="vendas">
-        <VendasDiaCard totalVendasLC={c.totalVendasLC} onTotalVendasLCChange={(totalVendasLC) => mudar({ totalVendasLC })} brendi={c.brendi} />
-      </BlocoLugar>
       <BlocoLugar lugar="prints">
-        <BlocoPrints titulo="5. Prints" subtitulo="Vão junto no PDF do WhatsApp." imagem1={c.imagem1} imagem2={c.imagem2} onChange={mudar} />
+        <BlocoPrints titulo="4. Prints" subtitulo="Vão junto no PDF do WhatsApp." imagem1={c.imagem1} imagem2={c.imagem2} onChange={mudar} />
       </BlocoLugar>
     </>
   )

@@ -1,8 +1,8 @@
 import type { ConsumoItem, EstoqueItem, Fechamento, RelatorioDiario } from '../types/fechamento'
-import { FALTA_SISTEMA, formatarMoeda, vendasDoBrendi } from './calculations'
+import { FALTA_SISTEMA, formatarMoeda } from './calculations'
 import { diaDaSemana, formatarDataBr } from './datas'
 import { montarLinhasEstoque } from './estoque'
-import { formasDePagamento, resumoDoDia, ROTULO_DINHEIRO_CAIXA, situacaoDoCaixa } from './relatorioResumo'
+import { resumoDoDia, situacaoDoCaixa } from './relatorioResumo'
 import { tipoDaSangria, type ValeDaSangria } from './sangrias'
 import { maiuscula } from './texto'
 import { somarValores } from './vales'
@@ -26,7 +26,6 @@ export function mensagemDoDia({ relatorio: rel, fechamentos, vales = [], produto
   const dia = resumoDoDia(rel, fechamentos, vales)
   const soma = (valor: (f: Fechamento) => number) => formatarMoeda(somarValores(fechamentos.map(valor)))
   const { status, titulo } = situacaoDoCaixa(dia.diferenca)
-  const outrasFormas = formasDePagamento(fechamentos).filter((i) => i.rotulo !== ROTULO_DINHEIRO_CAIXA)
   const marmitas = dia.marmitas || rel.quantidadeVendida
 
   return juntar([
@@ -49,9 +48,6 @@ export function mensagemDoDia({ relatorio: rel, fechamentos, vales = [], produto
             ...(f.brendiObs.trim() ? [`Observação do Brendi: ${f.brendiObs.trim()}`] : []),
           ]),
         ],
-    dia.vendas === null
-      ? []
-      : [`*Total de vendas: ${formatarMoeda(dia.vendas)}*`, `LC: ${soma((f) => f.totalVendasLC)}`, `Brendi: ${soma((f) => vendasDoBrendi(f.brendi))}`],
     fechamentos.length > 0
       ? [
           '*Dinheiro no caixa*',
@@ -63,7 +59,6 @@ export function mensagemDoDia({ relatorio: rel, fechamentos, vales = [], produto
         rel.aberturaCaixa || rel.fechamentoCaixa
         ? ['*Dinheiro no caixa*', `Abertura: ${formatarMoeda(rel.aberturaCaixa)}`, `Fechamento: ${formatarMoeda(rel.fechamentoCaixa)}`]
         : [],
-    outrasFormas.length > 0 ? ['*Outras formas de pagamento*', ...outrasFormas.map((i) => `${i.rotulo}: ${formatarMoeda(i.valor)}`)] : [],
     // Só nos dias antigos da manhã.
     marmitas > 0 ? [`*Marmitas vendidas: ${marmitas}*`, ...dia.pratos.map(([prato, quantidade]) => `- ${prato}: ${quantidade}`)] : [],
     rel.estragou.length > 0 ? ['*Estragou*', ...rel.estragou.map((x) => `- ${x}`)] : [],

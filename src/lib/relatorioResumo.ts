@@ -3,7 +3,7 @@
  * sistema no dia a dia entender: patrões, contador).
  */
 import type { Fechamento, RelatorioDiario, StatusFechamento } from '../types/fechamento'
-import { agregarVendasPorPrato, formatarMoeda, totalMarmitas, totalVendasDoDia } from './calculations'
+import { agregarVendasPorPrato, formatarMoeda, totalMarmitas } from './calculations'
 import { resumoSangrias, type ValeDaSangria } from './sangrias'
 import { plural } from './texto'
 import { normalizarNome, somarValores } from './vales'
@@ -11,13 +11,6 @@ import { normalizarNome, somarValores } from './vales'
 /** Quem fez o relatório, quando não foi a mesma pessoa que fechou o caixa ('' = foi a mesma). */
 export function outroAutor(rel: Pick<RelatorioDiario, 'responsavel'>, fechamentos: Fechamento[]): string {
   return fechamentos.some((f) => f.responsavel === rel.responsavel) ? '' : rel.responsavel
-}
-
-/** Total de vendas de vários fechamentos (null se algum não tem o total de vendas do LC). */
-export function vendasDosFechamentos(fechamentos: Fechamento[]): number | null {
-  if (fechamentos.length === 0) return null
-  const valores = fechamentos.map((f) => totalVendasDoDia(f))
-  return valores.some((v) => v === null) ? null : somarValores(valores as number[])
 }
 
 /** Os números do dia que vão para o WhatsApp: o PDF e a mensagem escrita usam estes mesmos. */
@@ -35,8 +28,6 @@ export function resumoDoDia(rel: RelatorioDiario, fechamentos: Fechamento[], val
     /** O que sobrou (+) ou faltou (-) no caixa, já com o ajuste manual. */
     diferenca: somarValores(fechamentos.map((f) => f.resultado.diferencaFinal)),
     ajuste: somarValores(fechamentos.map((f) => f.resultado.ajusteAplicado)),
-    /** null = o total de vendas do LC não foi informado (dias antigos). */
-    vendas: vendasDosFechamentos(fechamentos),
     /** Compras e pagamentos feitos com dinheiro do caixa. */
     sangrias,
     sangriasDoRelatorio,
@@ -141,28 +132,8 @@ export function notaDinheiroGaveta(fechamentos: Fechamento[]): string | null {
   return (
     `${ROTULO_DINHEIRO_CAIXA} = o que foi deixado na gaveta para o próximo turno` +
     (dentro.length ? `. Já inclui ${dentro.join(' e ')}` : '') +
-    ', e já está sem o que saiu em sangrias. Não é o total de vendas.'
+    ', e já está sem o que saiu em sangrias.'
   )
-}
-
-/**
- * Total de vendas de um período: soma, dia a dia, "Total de vendas" do LC + vendas do Brendi (com o dinheiro).
- * Dia sem o total de vendas do LC (fechamentos antigos) fica de fora e é contado em diasSem.
- */
-export function vendasDoPeriodo(fechamentos: Fechamento[]): { total: number; diasCom: number; diasSem: number } {
-  const porDia = new Map<string, (number | null)[]>()
-  for (const f of fechamentos) porDia.set(f.data, [...(porDia.get(f.data) ?? []), totalVendasDoDia(f)])
-  let total = 0
-  let diasCom = 0
-  let diasSem = 0
-  for (const valores of porDia.values()) {
-    if (valores.some((v) => v === null)) diasSem++
-    else {
-      diasCom++
-      total = somarValores([total, ...(valores as number[])])
-    }
-  }
-  return { total, diasCom, diasSem }
 }
 
 /** Um relatório por dia (para tabelas de um dia por linha): o da manhã; sem ele, o da noite. */
