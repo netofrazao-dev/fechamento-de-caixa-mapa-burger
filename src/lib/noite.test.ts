@@ -23,7 +23,7 @@ const FOTO = 'data:image/jpeg;base64,AAAA'
 
 /** Fechamento completo, com o caixa batendo. */
 const pronto = (m: Partial<ConteudoFechamento> = {}): ConteudoFechamento => {
-  const c = caixa({ responsavel: 'Brenner', totalLCSistema: 450, totalVendasLC: 450, imagem1: FOTO, imagem2: FOTO })
+  const c = caixa({ responsavel: 'Brenner', totalLCSistema: 450, imagem1: FOTO, imagem2: FOTO })
   return { ...c, lc: { ...c.lc, dinheiroAbertura: 100, dinheiroFechamento: 300, pix: 150 }, ...m }
 }
 const comConsumo = (m: Partial<ConteudoRelatorio> = {}) =>

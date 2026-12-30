@@ -13,7 +13,6 @@ import {
   Scale,
   Smartphone,
   Store,
-  TrendingUp,
   UtensilsCrossed,
 } from 'lucide-react'
 import { BotaoExcluir, CaixaErro } from '../components/Avisos'
@@ -23,7 +22,7 @@ import { Aviso, Bloco, CabecalhoPagina, Carregando, Pagina } from '../components
 import { mudancasFechamento, ROTULO_OPERACAO_AUDITORIA } from '../lib/auditoria'
 import { listarAuditoria } from '../lib/auditoriaService'
 import { useAuth } from '../lib/auth'
-import { formatarMoeda, STATUS_COLOR, STATUS_LABEL, totalMarmitas, totalVendasDoDia, vendasDoBrendi } from '../lib/calculations'
+import { formatarMoeda, STATUS_COLOR, STATUS_LABEL, totalMarmitas } from '../lib/calculations'
 import { diaDaSemana, formatarDataBr, formatarDataHora, formatarDiaMes, somarDias } from '../lib/datas'
 import { mensagemErro } from '../lib/erros'
 import { buscarFechamentoPorId, excluirFechamento, listarFechamentos } from '../lib/fechamentoService'
@@ -97,7 +96,6 @@ function Detalhe({ f }: { f: Fechamento }) {
   }
 
   const { resultado: r } = f
-  const vendas = totalVendasDoDia(f)
   const nota = notaDinheiroGaveta([f])
   // Marmitas: contadas no relatório do dia (fechamentos antigos: contadas aqui).
   const marmitas = relatorio?.marmitas?.length ? relatorio.marmitas : f.marmitas
@@ -159,16 +157,6 @@ function Detalhe({ f }: { f: Fechamento }) {
       </div>
 
       <div className="space-y-3 lg:columns-2 lg:gap-4 lg:space-y-0 lg:[&>*]:mb-4 lg:[&>*]:break-inside-avoid">
-        {vendas !== null && (
-          <Bloco icone={TrendingUp} titulo="Total de vendas do dia">
-            <dl>
-              <Linha nome="Total de vendas (LC)" valor={f.totalVendasLC} />
-              <Linha nome="+ Brendi (com o dinheiro)" valor={vendasDoBrendi(f.brendi)} />
-              <Linha nome="= Total de vendas do dia" valor={vendas} total />
-            </dl>
-          </Bloco>
-        )}
-
         <Bloco icone={PieChart} titulo="Formas de pagamento">
           <BarrasHorizontais itens={formasDePagamento([f])} porcentagem total rotuloTotal="Total do caixa" descricao="Total do caixa por forma de pagamento" />
           {nota && <p className="text-xs text-gray-600 dark:text-gray-300">{nota}</p>}

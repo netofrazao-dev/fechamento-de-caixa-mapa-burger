@@ -126,16 +126,13 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   await tela.botao('Salvar e enviar').click()
   await page.getByRole('alert').getByText('Confira antes de enviar').waitFor()
   ok((await tela.lista()).includes('Total LC Sistema" está zerado'), 'avisa Total LC Sistema zerado')
-  ok((await tela.lista()).includes('"Total de vendas" do LC está zerado'), 'avisa Total de vendas do LC zerado')
+  ok(!/total de vendas/i.test(await tela.lista()), 'e não pede mais o total de vendas')
   await shot('11-fechamento-avisos')
   await tela.botao('Vou corrigir').click()
   await tela.resolver('Total LC Sistema" está zerado')
   await tela.parte('Fechamento').waitFor()
   await campo('Total LC Sistema').fill('350,50')
   await esperarTexto('CAIXA FECHOU')
-  // Total de vendas do dia = "Total de vendas" do LC (já sem a abertura) + tudo do Brendi, com o dinheiro.
-  await preencher(campo('Total de vendas (LC)'), '300', '300,00')
-  ok((await texto()).includes('Total de vendas do dia') && (await texto()).includes('R$ 300,00'), 'mostra o total de vendas do dia no fechamento')
   // Observação do Brendi: só um texto, sem ajuste.
   await page.getByLabel('Observação do Brendi (opcional)').fill('comanda 1234 fechada no Brendi, paga no balcão')
   await esperarTexto('CAIXA FECHOU')
@@ -152,7 +149,7 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
     ok(/Pages:\s+1\b/.test(info) && alturaMm < 280, `recibo: 1 página da altura do conteúdo (${Math.round(alturaMm)} mm, não 297)`)
     ok(/\(PIX +R\$ 200,00\) Tj/.test(bruto) && /\(Dinheiro fechamento +R\$ 150,50\) Tj/.test(bruto), 'recibo: nome e valor na mesma linha, separados por espaços')
     ok(/\(Suprimento +R\$ 50,00\) Tj/.test(bruto) && bruto.includes('troco trazido pelo patr'), 'recibo: suprimento com a observação')
-    ok(/\(TOTAL DE VENDAS +R\$ 300,00\) Tj/.test(bruto), 'recibo: total de vendas do dia')
+    ok(!/vendas/i.test(bruto), 'recibo: sem total de vendas')
     ok(bruto.includes('Obs. Brendi:') && bruto.includes('comanda 1234'), 'recibo: observação do Brendi')
   }
   const f = db.fechamentos[0]
@@ -160,7 +157,7 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   await page.getByRole('heading', { name: f.data.split('-').reverse().join('/') }).waitFor()
   ok(f && f.dinheiro_fechamento === 150.5 && f.total_lc === 350.5 && f.status === 'fechou', 'gravado: 150,50 + 200 = 350,50, CAIXA FECHOU')
   ok(f && f.turno === 'noite' && f.responsavel === 'Luciano', 'gravado: noite, fechada por Luciano')
-  ok(f && f.total_vendas_lc === 300, 'gravado: total de vendas do LC R$ 300,00')
+  ok(f && !('total_vendas_lc' in f), 'gravado sem mexer no total de vendas do banco (é só dos fechamentos antigos)')
   ok(f && f.brendi_obs === 'comanda 1234 fechada no Brendi, paga no balcão' && !f.ajuste_tipo, 'gravado: observação do Brendi (sem ajuste)')
   ok(/observação do brendi/i.test(await texto()) && (await texto()).includes('comanda 1234 fechada no Brendi'), 'detalhe do fechamento mostra a observação do Brendi')
   ok(f && f.suprimento === 50 && f.suprimento_obs === 'troco trazido pelo patrão', 'suprimento gravado com a observação (fora do total)')
@@ -320,7 +317,7 @@ const CSP = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Po
   const pdfDia = await tela.enviar(/^Enviar$/)
   await pdfDia.saveAs(`${SHOTS}/dia.pdf`)
   const textoDia = require('child_process').execSync(`pdftotext -layout ${SHOTS}/dia.pdf -`).toString().replace(/\u00a0/g, ' ')
-  ok(/TOTAL DE VENDAS DA NOITE/i.test(textoDia) && /= Total de vendas do dia\s+R\$ 300,00/.test(textoDia), 'PDF do dia: total de vendas do dia (LC + Brendi)')
+  ok(!/total de vendas/i.test(textoDia), 'PDF do dia: sem total de vendas')
   ok(textoDia.includes('Observação do Brendi: comanda 1234'), 'PDF do dia: observação do Brendi nos destaques')
   ok(!db.relatorios[0].imagem1 && textoDia.includes('Print monitor LC') && /Pages:\s+3\b/.test(require('child_process').execSync(`pdfinfo ${SHOTS}/dia.pdf`).toString()),
     'print do fechamento vira página extra no PDF do WhatsApp do relatório')

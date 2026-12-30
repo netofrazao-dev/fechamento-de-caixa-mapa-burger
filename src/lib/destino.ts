@@ -8,7 +8,6 @@ export type Lugar =
   | 'suprimento'
   | 'brendi'
   | 'conferencia'
-  | 'vendas'
   | 'prints'
   | 'consumo'
   | 'motoboys'

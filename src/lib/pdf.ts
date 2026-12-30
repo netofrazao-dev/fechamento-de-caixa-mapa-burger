@@ -1,7 +1,7 @@
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import type { ConsumoItem, Fechamento, RelatorioDiario, Sangria, StatusFechamento } from '../types/fechamento'
-import { formatarMoeda, STATUS_LABEL, totalMarmitas, totalVendasDoDia, vendasDoBrendi } from './calculations'
+import { formatarMoeda, STATUS_LABEL, totalMarmitas } from './calculations'
 import { plural, semAcento } from './texto'
 import { descricaoVale, infoTipoSangria, resumoSangrias, tipoDaSangria, type RetiradasPeriodo, type ValeDaSangria } from './sangrias'
 import { centralizar, COLUNAS_RECIBO, linhaComValor, quebrarTexto, separadorTexto } from './reciboTexto'
@@ -14,8 +14,6 @@ import {
   resumoDoDia,
   resumoDoMes,
   situacaoDoCaixa,
-  vendasDoPeriodo,
-  vendasDosFechamentos,
   type ItemPagamento,
   type ResumoPessoa,
 } from './relatorioResumo'
@@ -179,15 +177,6 @@ function escreverFechamento(r: ReciboTermico, f: Fechamento) {
   r.espaco(1)
   r.linha(STATUS_LABEL[f.resultado.status], { negrito: true, centro: true, tamanho: 11 })
   r.separador()
-  const vendas = totalVendasDoDia(f)
-  if (vendas !== null) {
-    r.linha('VENDAS DO DIA', { negrito: true })
-    r.linhaValor('Total vendas LC', f.totalVendasLC)
-    r.linhaValor('Brendi (com dinheiro)', vendasDoBrendi(f.brendi))
-    r.espaco(1)
-    r.linhaTexto('TOTAL DE VENDAS', formatarMoeda(vendas), { negrito: true })
-    r.separador()
-  }
   // Impressão enxuta: só o total de marmitas (o detalhe por prato fica na tela e no PDF do WhatsApp).
   if (totalMarmitas(f.marmitas) > 0) r.linhaTexto('Marmitas vendidas', String(totalMarmitas(f.marmitas)), { negrito: true })
   if (f.suprimento > 0 && f.suprimentoObs) {
@@ -436,12 +425,8 @@ export async function gerarPdfMensal(params: {
   const situacao = situacaoDoCaixa(totalDiferenca)
   y = faixaSituacao(doc, margem, y, larguraUtil, linhas.length ? `${textos.prefixo}: ${situacao.titulo}` : 'SEM FECHAMENTOS NO PERÍODO', linhas.length ? situacao.status : null)
 
-  // Cards
-  // Total de vendas = soma, dia a dia, do "Total de vendas" do LC + vendas do Brendi (com o dinheiro).
-  // (O total do caixa não é somado: o dinheiro contado na gaveta tem o troco de abertura dentro.)
-  const vendas = vendasDoPeriodo(fechamentos)
+  // Cards (sem somar o total do caixa: o dinheiro contado na gaveta tem o troco de abertura dentro)
   const cards = [
-    ...(vendas.diasCom > 0 ? [{ label: 'Total de vendas', valor: formatarMoeda(vendas.total) }] : []),
     { label: 'Dias com fechamento', valor: String(linhas.length) },
     ...(totalMarmitasMes > 0 ? [{ label: 'Marmitas vendidas', valor: String(totalMarmitasMes) }] : []),
   ]
@@ -450,14 +435,6 @@ export async function gerarPdfMensal(params: {
     desenharCardResumo(doc, { x: margem + i * (larguraCard + 4), y, largura: larguraCard, altura: 18, label: c.label, valor: c.valor }),
   )
   y += 24
-  if (vendas.diasCom > 0 && vendas.diasSem > 0) {
-    doc.setFont('helvetica', 'italic')
-    doc.setFontSize(8.5)
-    doc.setTextColor(120)
-    doc.text(`O total de vendas não conta ${plural(vendas.diasSem, 'dia antigo', 'dias antigos')}, sem o "Total de vendas" do LC.`, margem, y - 2)
-    doc.setTextColor(0)
-    y += 4
-  }
 
   // Resumo em frases
   y = tituloSecaoPdf(doc, textos.resumo, y, margem, larguraUtil)
@@ -619,7 +596,6 @@ export async function gerarPdfMensal(params: {
       margin: { left: margem, right: margem },
       head: [[
         'Dia',
-        { content: 'Vendas', styles: { halign: 'right' } },
         { content: 'Total do caixa', styles: { halign: 'right' } },
         { content: 'No sistema', styles: { halign: 'right' } },
         { content: 'Diferença', styles: { halign: 'right' } },
@@ -627,10 +603,6 @@ export async function gerarPdfMensal(params: {
       ]],
       body: linhas.map((l) => [
         `${formatarData(l.data).slice(0, 5)} ${DIAS_CURTOS[diaSemanaNumero(l.data)]}`,
-        (() => {
-          const v = vendasDosFechamentos([l.manha, l.noite].filter(Boolean) as Fechamento[])
-          return v === null ? '—' : formatarMoeda(v)
-        })(),
         formatarMoeda(l.totalCaixaDia),
         formatarMoeda(l.totalSistemaDia),
         formatarMoeda(l.diferencaFinalDia),
@@ -638,18 +610,17 @@ export async function gerarPdfMensal(params: {
       ]),
       styles: { fontSize: 9, cellPadding: 1.6 },
       headStyles: { fillColor: COR_ESCURO },
-      columnStyles: { 1: { halign: 'right', fontStyle: 'bold' }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' } },
+      columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' } },
       didParseCell: (data) => {
-        if (data.section === 'body' && (data.column.index === 4 || data.column.index === 5)) {
+        if (data.section === 'body' && (data.column.index === 3 || data.column.index === 4)) {
           const status = statusPorDiferenca(linhas[data.row.index]?.diferencaFinalDia ?? 0)
           data.cell.styles.textColor = COR_STATUS[status]
-          if (data.column.index === 5) data.cell.styles.fontStyle = 'bold'
+          if (data.column.index === 4) data.cell.styles.fontStyle = 'bold'
         }
       },
-      // Somados só as vendas e a diferença: o total do caixa de cada dia tem o troco de abertura dentro.
+      // Só a diferença é somada: o total do caixa de cada dia tem o troco de abertura dentro.
       foot: [[
-        'TOTAL',
-        { content: vendas.diasCom > 0 ? formatarMoeda(vendas.total) : '', styles: { halign: 'right' } },
+        'SALDO',
         '',
         '',
         { content: formatarMoeda(totalDiferenca), styles: { halign: 'right' } },
@@ -1164,9 +1135,7 @@ async function montarPdfWhatsApp(params: ParamsWhatsApp): Promise<{ doc: jsPDF; 
   }
 
   // Os totais do caixa e do sistema ficam só na conferência (página 2), do jeito que foram preenchidos.
-  // Total de vendas do dia = "Total de vendas" do LC + vendas do Brendi (só quando o do LC foi informado).
   const cards = [
-    ...(dia.vendas !== null ? [{ label: noite ? 'Total de vendas da noite' : 'Total de vendas do dia', valor: formatarMoeda(dia.vendas) }] : []),
     // À noite não se contam marmitas.
     ...(noite ? [] : [{ label: 'Marmitas vendidas', valor: String(dia.marmitas || rel.quantidadeVendida || 0) }]),
     { label: 'Retiradas (sangrias)', valor: formatarMoeda(dia.totalSangrias) },
@@ -1299,32 +1268,6 @@ async function montarPdfWhatsApp(params: ParamsWhatsApp): Promise<{ doc: jsPDF; 
       },
     })
     y = finalY(doc) + 5
-
-    const vendasF = totalVendasDoDia(f)
-    if (vendasF !== null) {
-      garantir(30)
-      y = tituloSecaoPdf(doc, `Total de vendas do dia${sufixo}`, y, margem, larguraUtil)
-      const vendasLinhas: [string, string][] = [
-        linha('Total de vendas no LC (já sem a abertura do caixa)', f.totalVendasLC),
-        linha('+ Brendi (PIX, cartões e dinheiro)', vendasDoBrendi(f.brendi)),
-        linha('= Total de vendas do dia', vendasF),
-      ]
-      autoTable(doc, {
-        startY: y,
-        margin: { left: margem, right: margem },
-        theme: 'plain',
-        body: vendasLinhas,
-        styles: { fontSize: 9.5, cellPadding: { top: 1.2, bottom: 1.2, left: 2, right: 2 } },
-        columnStyles: { 1: { halign: 'right', fontStyle: 'bold' } },
-        didParseCell: (data) => {
-          if (data.row.index === vendasLinhas.length - 1) {
-            data.cell.styles.fontStyle = 'bold'
-            data.cell.styles.fillColor = [242, 242, 244]
-          }
-        },
-      })
-      y = finalY(doc) + 5
-    }
 
     // LC e Brendi lado a lado
     garantir(60)

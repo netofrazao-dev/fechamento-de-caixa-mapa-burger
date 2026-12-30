@@ -13,7 +13,7 @@ import { formatarDataBr } from './datas'
 export const DIFERENCA_RELEVANTE = 20
 
 /** Parte do fechamento onde se arruma o que foi encontrado. */
-export type LugarFechamento = 'data' | 'lc' | 'suprimento' | 'brendi' | 'conferencia' | 'vendas'
+export type LugarFechamento = 'data' | 'lc' | 'suprimento' | 'brendi' | 'conferencia'
 
 export interface ItemConferencia {
   texto: string
@@ -47,14 +47,12 @@ export interface DiaHistorico {
   lc: DadosLC
   brendi: DadosBrendi
   totalLCSistema: number
-  totalVendasLC?: number
 }
 
 /** Precisa de pelo menos tantos dias de histórico para comparar. */
 export const MINIMO_DIAS_HISTORICO = 5
 
-// novo = campo que começou a ser preenchido agora: zerado nos dias antigos não quer dizer "campo errado".
-const CAMPOS: { rotulo: string; valor: (d: DiaHistorico) => number; novo?: boolean; lugar: LugarFechamento }[] = [
+const CAMPOS: { rotulo: string; valor: (d: DiaHistorico) => number; lugar: LugarFechamento }[] = [
   { rotulo: 'Dinheiro no fechamento', valor: (d) => d.lc.dinheiroFechamento, lugar: 'lc' },
   { rotulo: 'PIX (LC)', valor: (d) => d.lc.pix, lugar: 'lc' },
   { rotulo: 'Débito (LC)', valor: (d) => d.lc.debito, lugar: 'lc' },
@@ -68,7 +66,6 @@ const CAMPOS: { rotulo: string; valor: (d: DiaHistorico) => number; novo?: boole
   { rotulo: 'Crédito online (Brendi)', valor: (d) => d.brendi.creditoOnline, lugar: 'brendi' },
   { rotulo: 'Dinheiro do Brendi', valor: (d) => d.brendi.dinheiro, lugar: 'brendi' },
   { rotulo: 'Total LC Sistema', valor: (d) => d.totalLCSistema, lugar: 'conferencia' },
-  { rotulo: 'Total de vendas (LC)', valor: (d) => d.totalVendasLC ?? 0, novo: true, lugar: 'vendas' },
 ]
 
 /** Valor mínimo para avisar (abaixo disso, mesmo que pareça alto, não incomoda). */
@@ -97,7 +94,6 @@ function conferirValoresFora(input: DiaHistorico, historico: DiaHistorico[]): It
     const atual = campo.valor(input)
     if (!(atual > 0)) continue
     const maior = Math.max(...historico.map(campo.valor), 0)
-    if (campo.novo && maior === 0) continue
     if (atual <= Math.max(3 * maior, VALOR_MINIMO_AVISO)) continue
     avisos.push({
       lugar: campo.lugar,
@@ -152,12 +148,6 @@ export function conferirAvisos(
   const semSistema = input.totalLCSistema === 0 && resultado.totalCaixa > 0
   if (semSistema) {
     avisos.push({ texto: 'O "Total LC Sistema" está zerado. Ele vem do computador do LC e é usado na conferência.', lugar: 'conferencia' })
-  }
-  if (!(input.totalVendasLC > 0) && resultado.totalCaixa > 0) {
-    avisos.push({
-      texto: 'O "Total de vendas" do LC está zerado. Ele vem do computador do LC e é usado no total de vendas do dia.',
-      lugar: 'vendas',
-    })
   }
   // Sem o total do sistema a diferença ainda não quer dizer nada (o aviso acima já pede o valor).
   if (!semSistema && Math.abs(resultado.diferencaFinal) >= DIFERENCA_RELEVANTE && !input.observacoes.trim()) {

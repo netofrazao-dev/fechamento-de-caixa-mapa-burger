@@ -54,7 +54,6 @@ interface FechamentoRow {
   responsavel?: string | null
   imagem1?: string | null
   imagem2?: string | null
-  total_vendas_lc?: number | null
   sangrias?: { id: string; valor: number; motivo: string }[]
 }
 
@@ -85,7 +84,6 @@ function rowToFechamento(row: FechamentoRow): Fechamento {
     sangrias: (row.sangrias ?? []).map((s) => ({ id: s.id, valor: s.valor, motivo: s.motivo })),
     marmitas: row.marmitas ?? [],
     totalLCSistema: row.total_lc_sistema,
-    totalVendasLC: Number(row.total_vendas_lc) || 0,
     ajuste: { tipo: row.ajuste_tipo, valor: row.ajuste_valor },
     observacoes: row.observacoes ?? '',
     suprimento: Number(row.suprimento) || 0,
@@ -128,7 +126,6 @@ function montarLinha(input: NovoFechamentoInput, resultado: ResultadoCalculado) 
     total_brendi: resultado.totalBrendi,
     total_caixa: resultado.totalCaixa,
     total_lc_sistema: input.totalLCSistema,
-    total_vendas_lc: input.totalVendasLC || 0,
     total_sistema: resultado.totalSistema,
     diferenca_original: resultado.diferencaOriginal,
     ajuste_tipo: input.ajuste.tipo,
@@ -147,7 +144,11 @@ function montarLinha(input: NovoFechamentoInput, resultado: ResultadoCalculado) 
   }
 }
 
-/** Colunas para telas, listas e cópia de segurança: tudo menos os prints (que são pesados). */
+/**
+ * Colunas para telas, listas e cópia de segurança: tudo menos os prints (que são pesados).
+ * total_vendas_lc saiu do sistema: o app não lê nem grava, então os fechamentos antigos continuam
+ * com o valor deles no banco. Está aqui só para a cópia de segurança ir completa.
+ */
 export const COLUNAS_FECHAMENTO =
   'id, data, turno, created_at, updated_at, dinheiro_abertura, dinheiro_fechamento, pix_lc, debito_lc, credito_lc, consumo_loja, ' +
   'a_prazo, ticket, pix_brendi, debito_brendi, credito_brendi, credito_online_brendi, dinheiro_brendi, total_lc, total_brendi, ' +
@@ -314,7 +315,6 @@ export function conteudoDoFechamento(f: Fechamento): ConteudoFechamento {
     sangrias: f.sangrias.map((s) => ({ valor: s.valor, motivo: s.motivo })),
     marmitas: f.marmitas,
     totalLCSistema: f.totalLCSistema,
-    totalVendasLC: f.totalVendasLC,
     ajuste: f.ajuste.tipo ? { tipo: f.ajuste.tipo, valor: f.ajuste.valor } : { tipo: null, valor: 0 },
     observacoes: f.observacoes,
     suprimento: f.suprimento,

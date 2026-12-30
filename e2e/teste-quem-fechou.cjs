@@ -70,7 +70,6 @@ const relat = (data, turno, extra = {}) => ({ id: uid(), data, turno, created_at
   async function valores(n) {
     await n.preencher(n.campo('Dinheiro no fechamento'), '300')
     await n.preencher(n.campo('Total LC Sistema'), '300')
-    await n.preencher(n.campo('Total de vendas (LC)'), '300')
   }
 
   async function quemFechou() {
@@ -217,7 +216,10 @@ const relat = (data, turno, extra = {}) => ({ id: uid(), data, turno, created_at
     await d.esperar('Confira antes de salvar') // data antiga e valores: pede a confirmação de sempre
     await d.page.getByRole('button', { name: /salvar$/i }).first().click()
     await d.page.waitForURL(new RegExp(`/fechamento/${antigo.id}$`))
-    v(db.fechamentos.find((f) => f.id === antigo.id).observacoes === 'conferido' && db.fechamentos.find((f) => f.id === antigo.id).turno === 'manha', 'fechamento antigo sem nome também pode ser corrigido (continua da manhã)')
+    await d.esperar('Conferência com o sistema')
+    const corrigido = db.fechamentos.find((f) => f.id === antigo.id)
+    v(corrigido.observacoes === 'conferido' && corrigido.turno === 'manha', 'fechamento antigo sem nome também pode ser corrigido (continua da manhã)')
+    v(corrigido.total_vendas_lc === 1850 && !/total de vendas/i.test(await d.texto()), 'o total de vendas que ele tinha não aparece mais, mas continua guardado no banco')
 
     await d.page.goto(`${BASE}/semanal`)
     await d.esperar('Média por dia')

@@ -215,6 +215,11 @@ describe('mesclagem entre aparelhos', () => {
     expect(DOC_FECHAMENTO.normalizar({ ...base, imagem1: foto(1) })).toMatchObject({ imagem1: foto(1), imagem2: null })
   })
 
+  it('rascunho de um aparelho ainda na versão anterior: o total de vendas, que saiu do fechamento, é ignorado', () => {
+    const antigo = { ...FECHAMENTO_VAZIO('2026-11-07'), totalLCSistema: 500, totalVendasLC: 450 }
+    expect(completarFechamento(antigo)).toEqual({ ...FECHAMENTO_VAZIO('2026-11-07'), totalLCSistema: 500 })
+  })
+
   it('rascunho e registro salvo da mesma contagem (idempotente): fica a maior, sem somar duas vezes', () => {
     const vazio = rel()
     const rascunho = rel({ marmitas: [{ prato: 'Estrogonofe', quantidade: 5 }] })

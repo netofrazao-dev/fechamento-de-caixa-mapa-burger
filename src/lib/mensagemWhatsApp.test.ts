@@ -10,7 +10,7 @@ function fechamento(extra: Partial<Fechamento> = {}): Fechamento {
   const brendi = { pix: 200, debito: 0, credito: 200, creditoOnline: 100, dinheiro: 60 }
   const f = {
     id: 'f', data: '2026-12-26', turno: 'noite' as const, createdAt: '', lc, brendi, sangrias: [], marmitas: [],
-    totalLCSistema: 2640, totalVendasLC: 3000, ajuste: SEM_AJUSTE, observacoes: '', suprimento: 0, suprimentoObs: '', brendiObs: '', responsavel: 'Neto', ...extra,
+    totalLCSistema: 2640, ajuste: SEM_AJUSTE, observacoes: '', suprimento: 0, suprimentoObs: '', brendiObs: '', responsavel: 'Neto', ...extra,
   }
   return { ...f, resultado: calcularResultado(f) }
 }
@@ -26,7 +26,7 @@ function relatorio(extra: Partial<RelatorioDiario> = {}): RelatorioDiario {
 const mensagem = (p: Parameters<typeof mensagemDoDia>[0]) => mensagemDoDia(p).replace(/\u00a0/g, ' ')
 
 describe('mensagemDoDia', () => {
-  it('a noite inteira escrita: caixa, vendas, consumo, sangrias, vales, PIX e estoque', () => {
+  it('a noite inteira escrita: caixa, consumo, sangrias, vales, PIX do patrão e estoque', () => {
     const texto = mensagem({
       relatorio: relatorio({
         responsavel: 'Luciano',
@@ -67,20 +67,10 @@ Total do sistema: R$ 3.200,00
 Observação: Troco errado na mesa 4.
 Observação do Brendi: Comanda 1234 paga no balcão.
 
-*Total de vendas: R$ 3.560,00*
-LC: R$ 3.000,00
-Brendi: R$ 560,00
-
 *Dinheiro no caixa*
 Abertura: R$ 200,00
 Suprimento: R$ 100,00 (troco do cofre)
 Fechamento: R$ 450,00
-
-*Outras formas de pagamento*
-PIX: R$ 1.200,00
-Cartão de crédito: R$ 900,00
-Cartão de débito: R$ 550,00
-Crédito online (Brendi): R$ 100,00
 
 *Consumo de funcionários: R$ 43,50*
 - Pâmela: X-Burger e Coca lata (R$ 28,00)
@@ -153,7 +143,7 @@ Não contado: Coca lata, Sprite`)
 
   it('dias antigos da manhã: marmitas, estragou, quem comeu e as sangrias que ficavam no fechamento', () => {
     const f = fechamento({
-      turno: 'manha', responsavel: '', totalVendasLC: 0, sangrias: [{ valor: 10, motivo: 'gás' }],
+      turno: 'manha', responsavel: '', sangrias: [{ valor: 10, motivo: 'gás' }],
       marmitas: [{ prato: 'Bife', quantidade: 5 }, { prato: 'Frango', quantidade: 8 }],
     })
     const r = relatorio({ turno: 'manha', responsavel: '', estragou: ['2 pães'], funcionariosQueComeram: ['Neto', 'Oneide'] })
@@ -161,7 +151,7 @@ Não contado: Coca lata, Sprite`)
     expect(texto.startsWith('*MAPA BURGER*\n*Relatório do dia*\nSábado, 26/12/2026\n\n*CAIXA FECHOU CERTINHO*\n')).toBe(true)
     expect(texto).toContain('*Marmitas vendidas: 13*\n- Frango: 8\n- Bife: 5\n\n*Estragou*\n- 2 pães\n\n*Funcionários que comeram:* Neto, Oneide\n*Consumo de funcionários:* nenhum\n')
     expect(texto).toContain('*Sangrias e vales: R$ 10,00*\n- Compra: gás (R$ 10,00)')
-    expect(texto).not.toMatch(/Total de vendas|fechado por|feito por/)
+    expect(texto).not.toMatch(/fechado por|feito por/)
     // Mais antigos ainda, sem fechamento: os valores que foram digitados no relatório.
     expect(mensagem({ relatorio: { ...r, aberturaCaixa: 150, fechamentoCaixa: 90, quantidadeVendida: 41 }, fechamentos: [] })).toContain(
       '*Dinheiro no caixa*\nAbertura: R$ 150,00\nFechamento: R$ 90,00\n\n*Marmitas vendidas: 41*\n\n*Estragou*',

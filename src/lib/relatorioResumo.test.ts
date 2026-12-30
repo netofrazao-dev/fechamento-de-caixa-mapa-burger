@@ -11,7 +11,7 @@ function fechamento(): Fechamento {
   const ajuste = { tipo: null, valor: 0 }
   return {
     id: 'f', data: '2026-11-03', turno: 'manha', createdAt: '', lc, brendi, sangrias: [], marmitas: [],
-    totalLCSistema: 4020, totalVendasLC: 0, ajuste, observacoes: '', suprimento: 0, suprimentoObs: '', brendiObs: '', responsavel: '',
+    totalLCSistema: 4020, ajuste, observacoes: '', suprimento: 0, suprimentoObs: '', brendiObs: '', responsavel: '',
     resultado: calcularResultado({ lc, brendi, totalLCSistema: 4020, ajuste }),
   }
 }
@@ -50,12 +50,10 @@ describe('resumoDoDia', () => {
     expect(resumoDoDia(rel({ marmitas: [{ prato: 'Peixe', quantidade: 2 }] }), [antigo], []).marmitas).toBe(2) // contou no relatório: vale ele
   })
 
-  it('vendas só quando o total do LC foi informado; o autor só quando foi outra pessoa', () => {
-    expect(resumoDoDia(rel(), [fechamento()], []).vendas).toBeNull()
-    expect(resumoDoDia(rel(), [], []).vendas).toBeNull()
-    const comVendas = { ...fechamento(), totalVendasLC: 4000, responsavel: 'Diogo' }
-    expect(resumoDoDia(rel({ responsavel: 'Diogo' }), [comVendas], [])).toMatchObject({ vendas: 4735.5, outroAutor: '' })
-    expect(resumoDoDia(rel({ responsavel: 'Neto' }), [comVendas], []).outroAutor).toBe('Neto')
+  it('quem fez o relatório só aparece quando foi outra pessoa', () => {
+    const doDiogo = { ...fechamento(), responsavel: 'Diogo' }
+    expect(resumoDoDia(rel({ responsavel: 'Diogo' }), [doDiogo], []).outroAutor).toBe('')
+    expect(resumoDoDia(rel({ responsavel: 'Neto' }), [doDiogo], []).outroAutor).toBe('Neto')
   })
 })
 
@@ -111,7 +109,7 @@ describe('notaDinheiroGaveta', () => {
     ({ lc: { dinheiroAbertura: abertura, dinheiroFechamento: dinheiro }, brendi: { dinheiro: dinheiroBrendi } }) as unknown as Fechamento
   it('explica que é o dinheiro deixado na gaveta (com o troco de abertura e o dinheiro do Brendi)', () => {
     expect(sem(notaDinheiroGaveta([f(150, 30), f(150, 0)])!)).toBe(
-      'Dinheiro em espécie que ficou no caixa no fim = o que foi deixado na gaveta para o próximo turno. Já inclui o troco de abertura (R$ 300,00) e o dinheiro recebido pelo Brendi (R$ 30,00), e já está sem o que saiu em sangrias. Não é o total de vendas.',
+      'Dinheiro em espécie que ficou no caixa no fim = o que foi deixado na gaveta para o próximo turno. Já inclui o troco de abertura (R$ 300,00) e o dinheiro recebido pelo Brendi (R$ 30,00), e já está sem o que saiu em sangrias.',
     )
     expect(notaDinheiroGaveta([f(0, 0)])).toContain('deixado na gaveta')
     expect(notaDinheiroGaveta([f(150, 0, 0)])).toBeNull()

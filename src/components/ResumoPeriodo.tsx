@@ -10,7 +10,6 @@ import { ABAS_RESUMOS } from '../lib/navegacao'
 import type { gerarPdfMensal } from '../lib/pdf'
 import { COR_DIFERENCA, formasDePagamento, notaDinheiroGaveta, relatorioPrincipalPorDia, statusPorDiferenca } from '../lib/relatorioResumo'
 import { buscarPeriodo, fraseDosResultados, linhasDaComparacao, resumirPeriodo, type DadosDoPeriodo, type LinhaComparacao, type Periodo, type ResumoDoPeriodo } from '../lib/resumoPeriodo'
-import { plural } from '../lib/texto'
 import { hojeDaLoja, parametroTurno } from '../lib/turno'
 import { useDados } from '../lib/useDados'
 import type { RelatorioDiario } from '../types/fechamento'
@@ -191,9 +190,8 @@ function Totais({ r, vales, mes }: { r: ResumoDoPeriodo; vales: number | null; m
     <section aria-label="Totais" className="cartao-destaque space-y-3.5 p-4 lg:p-5">
       <div className="grid grid-cols-2 gap-x-4 gap-y-3.5 lg:flex lg:flex-wrap lg:items-end lg:gap-x-12">
         <div className="col-span-2">
-          <NumeroDestaque grande rotulo="Total de vendas" valor={r.vendas.diasCom > 0 ? formatarMoeda(r.vendas.total) : '—'} />
+          <NumeroDestaque grande rotulo="Total do caixa" valor={formatarMoeda(r.caixa)} />
         </div>
-        <NumeroDestaque rotulo="Total do caixa" valor={formatarMoeda(r.caixa)} />
         <NumeroDestaque rotulo="Média por dia" valor={formatarMoeda(r.mediaDia)} />
         <NumeroDestaque rotulo="Sobras e faltas somadas" valor={formatarMoeda(r.diferenca)} />
         {r.marmitas > 0 && <NumeroDestaque rotulo="Marmitas vendidas" valor={r.marmitas} />}
@@ -204,13 +202,6 @@ function Totais({ r, vales, mes }: { r: ResumoDoPeriodo; vales: number | null; m
         )}
       </div>
       <p className="border-t border-white/15 pt-3 text-sm text-white/85">{fraseDosResultados(r.contagem)}</p>
-      {r.vendas.diasSem > 0 && (
-        <p className="text-xs text-white/75">
-          {r.vendas.diasCom === 0
-            ? 'Total de vendas: preencha o "Total de vendas" do LC no fechamento (dias antigos não têm).'
-            : `O total de vendas não conta ${plural(r.vendas.diasSem, 'dia antigo', 'dias antigos')}, sem o "Total de vendas" do LC.`}
-        </p>
-      )}
     </section>
   )
 }

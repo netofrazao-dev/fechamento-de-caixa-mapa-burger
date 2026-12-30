@@ -71,9 +71,8 @@ const DIA = '2026-11-03'
   await n.preencher(n.campo('PIX').nth(1), '60')
   await n.preencher(n.campo('Dinheiro'), '40')
   await n.preencher(n.campo('Total LC Sistema'), '460')
-  await n.preencher(n.campo('Total de vendas (LC)'), '450')
   await n.esperar('CAIXA FECHOU')
-  ok(/Vendas LC R\$ 450,00 \+ Brendi R\$ 100,00\s+R\$ 550,00/.test(await n.texto()), 'total de vendas = LC 450 + tudo do Brendi (PIX 60 + dinheiro 40) = R$ 550,00')
+  ok((await n.texto()).includes('4. Prints') && !/total de vendas/i.test(await n.texto()), 'o fechamento só pede o que entra na conferência (não tem mais o total de vendas)')
   await n.tela.ir('Enviar')
   const [recibo] = await Promise.all([n.page.waitForEvent('download'), n.tela.opcao('Recibo do caixa').click()])
   ok(recibo.suggestedFilename() === `fechamento_${DIA}_noite.pdf` && db.fechamentos.length === 0, 'recibo da noite baixado (não precisa salvar antes): ' + recibo.suggestedFilename())
@@ -82,9 +81,8 @@ const DIA = '2026-11-03'
   const f = db.fechamentos.find((x) => x.data === DIA)
   await n.page.goto(`${BASE}/fechamento/${f.id}`)
   await n.esperar('Quem fechou: Brenner')
-  ok(f && f.turno === 'noite' && f.total_lc === 500 && f.total_vendas_lc === 450, 'gravado como turno da noite (LC 500, vendas 450)')
+  ok(f && f.turno === 'noite' && f.total_lc === 500 && f.total_lc_sistema === 460, 'gravado como turno da noite (LC 500, sistema 460)')
   ok(f && f.total_brendi === 60 && f.total_caixa === 560 && f.total_sistema === 560, 'a conta do caixa não mudou: dinheiro do Brendi só no sistema (560 = 560)')
-  ok(/\+ Brendi \(com o dinheiro\)\s+R\$ 100,00/.test(await n.texto()) && /= Total de vendas do dia\s+R\$ 550,00/.test(await n.texto()), 'detalhe: vendas do Brendi R$ 100,00 e total de vendas R$ 550,00')
   ok((await n.texto()).includes('Quem fechou: Brenner') && (await n.page.getByRole('button', { name: 'Excluir fechamento' }).count()) === 0 &&
     !(await n.texto()).includes('Histórico de alterações'), 'detalhe: quem fechou, sem excluir e sem auditoria (são do dono)')
 
@@ -121,8 +119,8 @@ const DIA = '2026-11-03'
   ok(pdf.suggestedFilename().startsWith('Mapa-Burger_relatorio-da-noite_'), 'PDF da noite: ' + pdf.suggestedFilename())
   await pdf.saveAs(`${SHOTS}/noite.pdf`)
   const tPdf = execSync(`pdftotext -layout ${SHOTS}/noite.pdf -`).toString().replace(/ /g, ' ')
-  ok(/Relatório da noite/.test(tPdf) && /TOTAL DE VENDAS DA NOITE/.test(tPdf) && /= Total de vendas do dia\s+R\$ 550,00/.test(tPdf) && !/MARMITAS VENDIDAS/.test(tPdf) && /Neto/.test(tPdf),
-    'PDF: "Relatório da noite", total de vendas da noite, vale do Neto e sem marmitas')
+  ok(/Relatório da noite/.test(tPdf) && !/total de vendas|MARMITAS VENDIDAS/i.test(tPdf) && /Neto/.test(tPdf),
+    'PDF: "Relatório da noite", vale do Neto, sem total de vendas e sem marmitas')
 
   console.log('4. Ajuda')
   await n.page.getByRole('link', { name: 'Ajuda' }).last().click()
@@ -132,9 +130,9 @@ const DIA = '2026-11-03'
 
   console.log('5. O dono vê a mesma noite')
   const d = await aparelho('dono@teste.com', 'senha-forte-123')
-  await d.esperar('Vendas da noite')
+  await d.esperar('Total do caixa R$ 560,00')
   const tHoje = await d.texto()
-  ok(tHoje.includes('HOJE À NOITE') && /Fechamento\s+✓\s*Fechou\s+Vendas da noite R\$ 550,00 · por Brenner/.test(tHoje) && /Relatório\s+Feito por Brenner/.test(tHoje) && !/manhã/i.test(tHoje),
+  ok(tHoje.includes('HOJE À NOITE') && /Fechamento\s+✓\s*Fechou\s+Total do caixa R\$ 560,00 · por Brenner/.test(tHoje) && /Relatório\s+Feito por Brenner/.test(tHoje) && !/manhã/i.test(tHoje),
     'início do dono: só a noite (fechamento e relatório feitos, por quem e como fechou)')
   await d.esperar('Noite completa: tudo salvo e enviado.')
   ok(/Enviar\s+PDF baixado às 20:30 · por Brenner/.test(await d.texto()), 'e o dono vê, no aparelho dele, que a noite foi enviada, a hora e por quem')

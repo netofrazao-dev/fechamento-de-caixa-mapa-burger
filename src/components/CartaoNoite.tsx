@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Check, CheckCircle2, ChevronRight, CupSoda } from 'lucide-react'
-import { formatarMoeda, totalVendasDoDia } from '../lib/calculations'
+import { formatarMoeda } from '../lib/calculations'
 import { diaDaSemana, formatarDiaMes } from '../lib/datas'
 import { formatarHoraRascunho } from '../lib/draft'
 import { situacaoDoEnvio } from '../lib/envioNoite'
@@ -65,15 +65,11 @@ export default function CartaoNoite({ dia, fechamento, relatorio, rascunhos, car
   const contagem = produtos && progressoEstoque(montarLinhasEstoque(estoque, produtos))
 
   const naoSabe = carregando ? 'Carregando...' : falhou ? 'Não consegui conferir agora' : 'Falta preencher'
-  const vendas = fechamento ? totalVendasDoDia(fechamento) : null
   const caixa: PassoDaNoite = fechamento
     ? {
         tom: caixaMudou ? 'andamento' : 'feito',
         titulo: 'Fechamento',
-        texto: [
-          vendas !== null ? `Vendas da noite ${formatarMoeda(vendas)}` : `Total do caixa ${formatarMoeda(fechamento.resultado.totalCaixa)}`,
-          fechamento.responsavel && `por ${fechamento.responsavel}`,
-        ],
+        texto: [`Total do caixa ${formatarMoeda(fechamento.resultado.totalCaixa)}`, fechamento.responsavel && `por ${fechamento.responsavel}`],
         alerta: caixaMudou ? 'Tem alterações não salvas' : undefined,
         selo: <SeloResultado status={fechamento.resultado.status} diferenca={fechamento.resultado.diferencaFinal} />,
         para: dono ? `/fechamento/${fechamento.id}` : linkDaNoite('fechamento', dia),

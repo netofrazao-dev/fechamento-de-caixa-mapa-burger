@@ -109,7 +109,6 @@ const relat = (extra = {}) => ({ id: uid(), data: HOJE, turno: 'noite', created_
     await pc.page.getByRole('group', { name: 'Quem está fechando o caixa?' }).getByRole('button', { name: 'Brenner', exact: true }).click()
     await pc.preencher(pc.campo('Dinheiro no fechamento'), '300')
     await pc.preencher(pc.campo('Total LC Sistema'), '300')
-    await pc.preencher(pc.campo('Total de vendas (LC)'), '300')
     await pc.tela.ir('Enviar')
     await pc.tela.botao('Salvar e enviar').click()
     await pc.tela.botao('Está certo, enviar').click()

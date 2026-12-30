@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { CheckCircle2, ChevronRight, CircleAlert, FileText, Printer, Receipt, Save, Send, Store } from 'lucide-react'
-import { FALTA_SISTEMA, formatarMoeda, STATUS_COLOR, STATUS_LABEL, totalVendasDoDia } from '../lib/calculations'
+import { FALTA_SISTEMA, formatarMoeda, STATUS_COLOR, STATUS_LABEL } from '../lib/calculations'
 import type { Lugar } from '../lib/destino'
 import { formatarHoraRascunho } from '../lib/draft'
 import type { EnvioNoite, SituacaoEnvio } from '../lib/envioNoite'
@@ -296,7 +296,6 @@ function BotaoMudar({ texto, onClick }: { texto: string; onClick: () => void }) 
 
 function ResumoFechamento({ f, semCaixa, buscando, faltaSistema, onMudar }: Pick<Props, 'f' | 'semCaixa' | 'buscando' | 'faltaSistema'> & { onMudar: () => void }) {
   const { c, resultado } = f
-  const vendas = totalVendasDoDia(c)
   const linhas: [string, string][] = [
     ['Caixa', formatarMoeda(resultado.totalCaixa)],
     ['Sistema', formatarMoeda(resultado.totalSistema)],
@@ -327,10 +326,6 @@ function ResumoFechamento({ f, semCaixa, buscando, faltaSistema, onMudar }: Pick
             </div>
           )}
           <dl className="space-y-1.5 text-sm">
-            <div className="flex justify-between gap-3 text-gray-900 dark:text-gray-100">
-              <dt className="font-semibold">Vendas da noite</dt>
-              <dd className="font-bold tabular-nums">{vendas === null ? '—' : formatarMoeda(vendas)}</dd>
-            </div>
             {linhas.map(([rotulo, valor]) => (
               <div key={rotulo} className="flex justify-between gap-3 text-gray-600 dark:text-gray-300">
                 <dt>{rotulo}</dt>

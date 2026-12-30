@@ -12,7 +12,7 @@ function fechamento(data: string, caixa: number, sistema = caixa, turno: Turno =
   const brendi = { pix: 0, debito: 0, credito: 0, creditoOnline: 0, dinheiro: 0 }
   const ajuste = { tipo: null, valor: 0 }
   return {
-    id: `${data}-${turno}`, data, turno, createdAt: '', lc, brendi, sangrias: [], marmitas: [], totalLCSistema: sistema, totalVendasLC: 0, ajuste,
+    id: `${data}-${turno}`, data, turno, createdAt: '', lc, brendi, sangrias: [], marmitas: [], totalLCSistema: sistema, ajuste,
     observacoes: '', suprimento: 0, suprimentoObs: '', brendiObs: '', responsavel: '', resultado: calcularResultado({ lc, brendi, totalLCSistema: sistema, ajuste }),
   }
 }
